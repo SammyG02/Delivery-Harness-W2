@@ -92,3 +92,45 @@ def test_kill_switch_file_stops_model_calls(tmp_path, monkeypatch):
         raise AssertionError("kill switch did not stop the call")
     except llm.BudgetStop:
         pass
+
+
+def test_data_shapes_real_samples_win_examples_fill_gaps():
+    from harness.factory.examiner import data_shapes
+    base = {"payments_get_order": [{"returns": {"order_number": "EX", "lines": []}}],
+            "helpdesk_customer_returns": [{"returns": {"returns": []}}]}
+    samples = {"payments_get_order": {"order_number": "REAL-1", "delivered_on": "2026-12-01"}}
+    shapes = data_shapes(samples, base)
+    assert shapes["payments_get_order"] == samples["payments_get_order"]          # real sample wins
+    assert shapes["helpdesk_customer_returns"] == {"returns": []}                 # example fills the gap
+    assert data_shapes({}, {}) == {}
+
+
+def test_explorer_logs_proposals_and_skips_unsafe_ones(monkeypatch, tmp_path):
+    import json as _json
+    from types import SimpleNamespace
+    from harness.core import config, records
+
+    monkeypatch.setattr(config, "RECORDS", tmp_path)
+    proposals = iter([{"calls": [{"tool": "mark_build_complete", "args": {}},
+                                 {"tool": "payments_get_order", "args": {"order_number": "A-1"}},
+                                 "junk"]}, {"calls": []}])
+
+    async def fake_chat(*a, **k):
+        return SimpleNamespace(text=_json.dumps(next(proposals)))
+    monkeypatch.setattr(llm, "chat", fake_chat)
+
+    class W:
+        calls = []
+
+        async def call(self, name, args, retries=4):
+            self.calls.append(name)
+            return {"order_number": "A-1"}
+    w = W()
+    tools = [tool("payments_get_order", {"order_number": {}}, ["order_number"]), tool("mark_build_complete")]
+    samples = asyncio.run(explorer.sample(w, "p", tools, "", {}, ""))
+    assert w.calls == ["payments_get_order"] and samples == {"payments_get_order": {"order_number": "A-1"}}
+    log = records.read("conversations/p/explorer.jsonl")
+    events = [e["event"] for e in log]
+    assert "proposed" in events
+    assert any(e["event"] == "skipped" and e["tool"] == "mark_build_complete" for e in log)
+    assert any(e["event"] == "skipped" and e["why"] == "malformed proposal" for e in log)

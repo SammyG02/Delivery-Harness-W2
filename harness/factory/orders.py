@@ -82,18 +82,25 @@ def _surface_file(product_id: str) -> Path:
     return config.DATA / "products" / product_id / "surface.json"
 
 
-def _save_surface(product_id: str, brief: str, samples: dict[str, Any]) -> None:
+def _save_surface(product_id: str, brief: str, samples: dict[str, Any],
+                  shapes: dict[str, Any] | None = None) -> None:
+    """Kept outside the checks repository: the brief, real samples and the shared data formats."""
     f = _surface_file(product_id)
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"brief": brief, "samples": samples}, default=str))
+    f.write_text(json.dumps({"brief": brief, "samples": samples, "shapes": shapes if shapes is not None else samples},
+                            default=str))
 
 
-def _load_surface(product_id: str) -> tuple[str, dict[str, Any]]:
+def _load_surface(product_id: str) -> tuple[str, dict[str, Any], dict[str, Any]]:
     f = _surface_file(product_id)
     if not f.exists():
-        return "", {}
+        return "", {}, {}
     d = json.loads(f.read_text())
-    return d.get("brief", ""), d.get("samples", {})
+    return d.get("brief", ""), d.get("samples", {}), d.get("shapes") or d.get("samples", {})
+
+
+def _sources(samples: dict[str, Any], shapes: dict[str, Any]) -> dict[str, str]:
+    return {t: ("practice" if t in samples else "example") for t in shapes}
 
 
 async def process(order_id: str) -> None:
@@ -115,7 +122,8 @@ async def process(order_id: str) -> None:
 async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str, Any],
                           tools: list[dict[str, Any]], issues: list[dict[str, Any]], prev_app: Path | None,
                           checks_sha: str, repo: str, repeat_money: int, rounds: int,
-                          samples: dict[str, Any] | None = None, brief: str = ""
+                          samples: dict[str, Any] | None = None, brief: str = "",
+                          sample_sources: dict[str, str] | None = None
                           ) -> tuple[Path | None, dict[str, Any]]:
     """Run builder -> gate up to `rounds` times. Returns (staging dir with app/ + mold/, info) or (None, info)."""
     feedback: str | None = None
@@ -123,7 +131,8 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
     for rnd in range(1, rounds + 1):
         t0 = time.time()
         _set(order["order_id"], "building", "implement", f"build round {rnd}")
-        build_id, wd = builder.prepare(product_id, mold, tools, samples or {}, issues, feedback, prev_app, brief)
+        build_id, wd = builder.prepare(product_id, mold, tools, samples or {}, issues, feedback, prev_app, brief,
+                                       sample_sources)
         res = await builder.build(product_id, "implement", wd, build_id)
         _ledger_stage(product_id, order, "implement", t0, "finished" if res.finished else "stopped",
                       note=f"{build_id} round {rnd}: {res.steps} steps, own tests "
@@ -247,15 +256,19 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
         # examine (holdout checks) — before the build, so the checks cannot follow the code
         t0 = time.time()
         _set(order["order_id"], "building", "examine")
-        await examiner.write_base_fixtures(product_id, repo, mold, tools, samples)
-        checks, checks_sha = await examiner.write_checks(product_id, repo, mold, conv.transcript(), tools, samples,
+        base = await examiner.write_base_fixtures(product_id, repo, mold, tools, samples)
+        # one data format per read tool, shared by the builder and the shape check (real sample, else example)
+        shapes = examiner.data_shapes(samples, base)
+        _save_surface(product_id, brief, samples, shapes)
+        checks, checks_sha = await examiner.write_checks(product_id, repo, mold, conv.transcript(), tools, shapes,
                                                          brief=brief)
         _ledger_stage(product_id, order, "examine", t0, "ok" if checks else "no checks",
                       commit=checks_sha, note=f"{len(checks)} checks")
 
         # implement + gate
         staging, info = await _build_and_gate(order, product_id, mold, tools, issues, None, checks_sha, repo,
-                                              repeat_money=3, rounds=BUILD_ROUNDS, samples=samples, brief=brief)
+                                              repeat_money=3, rounds=BUILD_ROUNDS, samples=shapes, brief=brief,
+                                              sample_sources=_sources(samples, shapes))
     except Exception as e:   # a model outage must not keep the run from reaching the shift
         info = {"error": f"{type(e).__name__}: {e}"[:300]}
         records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "build_pipeline_failed",
@@ -288,7 +301,7 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     live_dir = Path(live["app_dir"])
     old_mold = yaml.safe_load((live_dir / "mold" / "mold.yaml").read_text())
     tools = await factory.list_tools()
-    brief, samples = _load_surface(product_id)
+    brief, samples, shapes = _load_surface(product_id)
     effective = order.get("virtual_now") or ""
 
     # analyse + plan: a structured diff, never a rewrite of the whole mold
@@ -327,7 +340,7 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     existing, superseded = examiner.supersede(examiner.load(p["repo"]), effective, order["order_id"])
     checks, checks_sha = (existing, "") if live_app is None else await examiner.write_checks(
         product_id, p["repo"], mold, f"Change order (effective {effective}): {order.get('request_text')}", tools,
-        samples, focus_rules=change.get("rules_changed") or None, existing=existing, brief=brief)
+        shapes, focus_rules=change.get("rules_changed") or None, existing=existing, brief=brief)
     _ledger_stage(product_id, order, "examine", t0, "ok", commit=checks_sha,
                   note=f"{len(checks)} checks; {superseded} older checks dated after the change set aside")
 
@@ -336,7 +349,8 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
         staging, info = None, {"build_id": "mold-only (generic runtime)", "gate": "not gated (generic runtime)"}
     elif change["kind"] == "logic":
         staging, info = await _build_and_gate(order, product_id, mold, tools, issues, live_app, checks_sha,
-                                              p["repo"], repeat_money=1, rounds=2, samples=samples, brief=brief)
+                                              p["repo"], repeat_money=1, rounds=2, samples=shapes, brief=brief,
+                                              sample_sources=_sources(samples, shapes))
     else:   # values only: same code, new policy version, still through the gate
         staging = config.DATA / "products" / product_id / "staging" / f"params-{order['order_id']}"
         shutil.rmtree(staging, ignore_errors=True)

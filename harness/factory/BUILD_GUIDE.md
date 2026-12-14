@@ -7,8 +7,9 @@ You are writing the code of one product app. The harness runs it; you write only
   `policy`: the policy values (numbers, limits, windows) as data, possibly in several versions with
   `effective_from`. **Read policy values from `ctx.policy` at run time; never hard-code them**, so a value
   change needs no code change.
-- `world_tools.json`: the world's tools: names, input schemas, output schemas and **real sample responses**
-  from the practice copy where known. Use exactly these field names; never guess field names.
+- `world_tools.json`: the world's tools: names, input schemas, output schemas and a **sample response** per
+  read tool: a real one from the practice copy (`sample_source: practice`) or, where none could be taken, the
+  agreed example format (`sample_source: example`). Use exactly these field names; never guess field names.
 - `BRIEF.md` (if present): the scenario brief from the world: the delivery kinds and their payloads.
 - `ISSUES.md`: what to build now, one issue per rule group. `FEEDBACK.md` (if present): what the last gate
   found wrong (rule id and observed difference).

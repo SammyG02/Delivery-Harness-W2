@@ -71,10 +71,18 @@ async def sample(world: World, product_id: str, tools: list[dict[str, Any]], bri
     samples: dict[str, Any] = {}
     calls = 0
 
+    def skip(name: str, args: Any, why: str) -> None:
+        records.append(f"conversations/{product_id}/explorer.jsonl", {
+            "at": records.now_iso(), "event": "skipped", "tool": name, "args": args, "why": why})
+
     async def try_call(name: str, args: dict[str, Any]) -> None:
         nonlocal calls
-        if calls >= MAX_SAMPLE_CALLS or name in samples or name not in {t["name"] for t in readers}:
-            return
+        if calls >= MAX_SAMPLE_CALLS:
+            return skip(name, args, "call budget used")
+        if name in samples:
+            return skip(name, args, "already sampled")
+        if name not in {t["name"] for t in readers}:
+            return skip(name, args, "not a read-only client tool")
         calls += 1
         try:
             out = await world.call(name, args, retries=1)
@@ -113,11 +121,18 @@ Reply with JSON only: {{"calls": [{{"tool": "...", "args": {{}}}}]}} (at most {M
                                purpose="explorer.plan", product=product_id, stage="analyse", max_tokens=2000,
                                timeout_s=180, models=routing.route("analyse")["models"])
             proposed = llm.parse_json(r.text).get("calls", [])
-        except Exception:
+        except Exception as e:
+            skip("-", None, f"planning failed: {type(e).__name__}")
+            break
+        records.append(f"conversations/{product_id}/explorer.jsonl", {
+            "at": records.now_iso(), "event": "proposed", "round": _round, "calls": proposed})
+        if not proposed:
             break
         for c in proposed:
             if isinstance(c, dict) and isinstance(c.get("args"), dict):
                 await try_call(str(c.get("tool")), c["args"])
+            else:
+                skip(str(c)[:80], None, "malformed proposal")
     records.append(f"conversations/{product_id}/explorer.jsonl", {
         "at": records.now_iso(), "event": "samples_done", "tools_sampled": sorted(samples), "world_calls": calls,
         "read_only_tools": sorted(t["name"] for t in readers)})

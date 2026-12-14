@@ -128,14 +128,20 @@ async def _ask(prompt: str, product_id: str, stage: str) -> list[dict[str, Any]]
 async def write_base_fixtures(product_id: str, product_repo: str, mold: dict[str, Any],
                               tools: list[dict[str, Any]], samples: dict[str, Any], stage: str = "examine"
                               ) -> dict[str, list[dict[str, Any]]]:
-    """Neutral default responses for every tool that only reads (e.g. "no earlier returns"), so a check
-    fails only on what it is about. A check's own fixtures come first and override these."""
-    readers = [t for t in tools if "idempotency_key" not in ((t.get("inputSchema") or {}).get("properties") or {})]
+    """Neutral default responses for every client read tool (e.g. "no earlier returns"), so a check fails
+    only on what it is about. A check's own fixtures come first and override these. Where the world gave no
+    real sample, these examples also define the data format that the builder and the checks share
+    (see data_shapes); they hold no scenario and no expected result."""
+    from harness.factory.explorer import WORLD_TOOLS
+    readers = [t for t in tools if t["name"] not in WORLD_TOOLS
+               and "idempotency_key" not in ((t.get("inputSchema") or {}).get("properties") or {})]
     prompt = f"""For each read-only tool below, write ONE neutral default response: the answer a normal, unremarkable
 case would get when the check does not care about this tool (for example: no earlier returns, no open dispute,
-an empty list). Use the shape of the sample response when one is given. Tools:
-{json.dumps([{"name": t["name"], "input": t.get("inputSchema"), "sample": samples.get(t["name"])} for t in readers],
-            default=str)[:12000]}
+an empty list). Use exactly the shape of the sample response or output schema when one is given. Where none is
+given, include every field a real response of this tool would contain, with realistic values: this example
+becomes the data format that both the app and its tests follow. Tools:
+{json.dumps([{"name": t["name"], "input": t.get("inputSchema"), "output_schema": t.get("outputSchema"),
+              "sample": samples.get(t["name"])} for t in readers], default=str)[:12000]}
 
 Context (the client's mold, abridged): {json.dumps(mold.get("rules"), ensure_ascii=False, default=str)[:4000]}
 
@@ -159,6 +165,15 @@ Reply with JSON only: {{"<tool name>": <default response>, ...}}"""
     (path / "base_fixtures.json").write_text(json.dumps(base, indent=1, ensure_ascii=False))
     CHECKS_FORGE.commit(repo, f"Neutral default data for {len(base)} read tools")
     return base
+
+
+def data_shapes(samples: dict[str, Any], base: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """One data format per read tool, shared by the builder and the shape check: the real practice sample
+    when there is one, else the examiner's neutral example. Only response shapes, never checks."""
+    shapes = {tool: entries[0]["returns"] for tool, entries in (base or {}).items()
+              if entries and isinstance(entries[0], dict) and "returns" in entries[0]}
+    shapes.update(samples or {})
+    return shapes
 
 
 def base_fixtures_path(product_repo: str) -> Path:

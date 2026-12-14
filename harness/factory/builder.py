@@ -76,13 +76,15 @@ def _sha(p: Path) -> str:
 
 def prepare(product_id: str, mold: dict[str, Any], tools: list[dict[str, Any]], samples: dict[str, Any],
             issues: list[dict[str, Any]], feedback: str | None, prev_app: Path | None,
-            brief: str = "") -> tuple[str, Path]:
+            brief: str = "", sample_sources: dict[str, str] | None = None) -> tuple[str, Path]:
     build_id = f"b-{time.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:4]}"
     wd = config.DATA / "builds" / product_id / build_id
     (wd / "app" / "tests").mkdir(parents=True)
     (wd / "mold.yaml").write_text(yaml.safe_dump(mold, sort_keys=False, allow_unicode=True))
     (wd / "world_tools.json").write_text(json.dumps(
-        [{**t, "sample_response": samples.get(t["name"])} for t in tools], indent=1, default=str))
+        [{**t, "sample_response": samples.get(t["name"]),
+          "sample_source": (sample_sources or {}).get(t["name"]) if t["name"] in samples else None}
+         for t in tools], indent=1, default=str))
     (wd / "ISSUES.md").write_text("\n\n".join(f"## #{i['number']} {i['title']}\n{i['body']}" for i in issues))
     if feedback:
         (wd / "FEEDBACK.md").write_text(feedback)
