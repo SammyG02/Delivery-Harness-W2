@@ -19,7 +19,8 @@ def _load_dotenv() -> None:
         os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-_load_dotenv()
+if os.environ.get("HARNESS_NO_DOTENV") != "1":   # agent-written code never gets the .env file's keys
+    _load_dotenv()
 
 
 def env(name: str, default: str = "") -> str:

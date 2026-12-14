@@ -82,7 +82,8 @@ class SharedGate:
 
     def __init__(self, name: str, rpm: int, build_rpm: int, path: Path | None = None):
         self.name, self.rpm, self.build_rpm = name, rpm, min(build_rpm, rpm)
-        self.path = path or (config.DATA / "rate-window.sqlite3")
+        self.path = path or (config.DATA / "rate" / "window.sqlite3")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def _try(self, lane: str) -> float:
         """Take a slot now (returns 0) or return how long to wait."""

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from harness.core import config, records
+from harness.core import config, isolation, records
 
 OTHER_PASS_RATE = 0.90
 
@@ -32,19 +32,37 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
         checks_sha: str, repeat_money: int = 3, timeout_s: int = 1200) -> GateResult:
     app_dir, checks_file, tools_file = app_dir.resolve(), checks_file.resolve(), tools_file.resolve()
     out = app_dir.parent / f"gate-{version}.json"
-    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": f"{app_dir}:{config.ROOT}",
-           "HARNESS_RECORDS": str(config.DATA / "gate-records"), "HARNESS_DATA": str(config.DATA)}
-    for k in ("OPENROUTER_API_KEY", "HARNESS_READER_MODELS", "SIMHOURS_MODEL_OPENAI_BASE_URL",
-              "SIMHOURS_MODEL_API_KEY", "HARNESS_FREE_ONLY"):
-        if config.env(k):
-            env[k] = config.env(k)
+    outdir = app_dir.parent / f"gate-{version}"
+    outdir.mkdir(parents=True, exist_ok=True)
+    model_env = {k: config.env(k) for k in ("OPENROUTER_API_KEY", "HARNESS_READER_MODELS", "HARNESS_FREE_ONLY",
+                                             "SIMHOURS_MODEL_OPENAI_BASE_URL", "SIMHOURS_MODEL_API_KEY")
+                 if config.env(k)}
+    rate_dir = config.DATA / "rate"
+    rate_dir.mkdir(parents=True, exist_ok=True)
+    iso = isolation.run(
+        ["-m", "harness.factory.checkrun", "/app", "/checks/" + checks_file.name, "/tools.json", "/work/result.json",
+         "--repeat-money", str(repeat_money)],
+        workdir=outdir, network=True, timeout_s=timeout_s,
+        mounts=[isolation.Mount(app_dir, "/app"), isolation.Mount(checks_file.parent, "/checks"),
+                isolation.Mount(tools_file, "/tools.json"), isolation.Mount(rate_dir, "/data/rate", read_only=False)],
+        env={"PYTHONPATH": "/app:/opt/harness", "HARNESS_DATA": "/data", "HARNESS_RECORDS": "/work/records",
+             "HOME": "/work", "HARNESS_NO_DOTENV": "1", **model_env})
+    mode = iso.mode
+    if iso.mode == "docker":
+        out = outdir / "result.json"
+    else:
+        env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": f"{app_dir}:{config.ROOT}", "HARNESS_NO_DOTENV": "1",
+               "HARNESS_RECORDS": str(config.DATA / "gate-records"), "HARNESS_DATA": str(config.DATA), **model_env}
+        try:
+            subprocess.run([sys.executable, "-m", "harness.factory.checkrun", str(app_dir), str(checks_file),
+                            str(tools_file), str(out), "--repeat-money", str(repeat_money)],
+                           env=env, cwd=app_dir, timeout=timeout_s, capture_output=True, text=True)
+        except subprocess.TimeoutExpired:
+            pass
     try:
-        subprocess.run([sys.executable, "-m", "harness.factory.checkrun", str(app_dir), str(checks_file),
-                        str(tools_file), str(out), "--repeat-money", str(repeat_money)],
-                       env=env, cwd=app_dir, timeout=timeout_s, capture_output=True, text=True)
         data = json.loads(out.read_text())
-    except (subprocess.TimeoutExpired, FileNotFoundError, json.JSONDecodeError) as e:
-        data = {"import_error": f"check run failed: {type(e).__name__}", "results": []}
+    except (FileNotFoundError, json.JSONDecodeError) as e:
+        data = {"import_error": f"check run failed: {type(e).__name__} ({mode}) {iso.output[-300:]}", "results": []}
     results = data.get("results", [])
     money = [r for r in results if r["money"]]
     other = [r for r in results if not r["money"]]
@@ -56,7 +74,7 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
         "at": records.now_iso(), "product": product_id, "version": version, "checks_commit": checks_sha,
         "released": released, "passed": sum(r["ok"] for r in results), "total": len(results),
         "money_checks": len(money), "money_failed": money_failed, "other_pass_rate": round(other_rate, 3),
-        "repeat_money": repeat_money, "import_error": data.get("import_error"),
+        "repeat_money": repeat_money, "import_error": data.get("import_error"), "isolation": mode,
         "failed": [{"id": r["id"], "rules": r["rules"], "problems": r["problems"][:3]} for r in results if not r["ok"]]})
     return GateResult(released, sum(r["ok"] for r in results), len(results), money_failed, feedback, results)
 

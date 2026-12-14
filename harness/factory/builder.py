@@ -20,7 +20,7 @@ from typing import Any
 
 import yaml
 
-from harness.core import config, records
+from harness.core import config, isolation, records
 from harness.models import llm, routing
 
 GUIDE = Path(__file__).with_name("BUILD_GUIDE.md")
@@ -112,13 +112,20 @@ def _safe(wd: Path, rel: str, write: bool = False) -> Path:
 
 
 def run_tests(wd: Path, timeout_s: int = 180) -> tuple[bool, str]:
+    """The builder's own tests: in a container that sees only the workdir, with no network; else a
+    subprocess without the .env keys. The output's first line names the isolation mode."""
+    cmd = ["-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "app/tests"]
+    out = isolation.run(cmd, workdir=wd, mounts=[], network=False, timeout_s=timeout_s,
+                        env={"PYTHONPATH": "/work:/opt/harness", "HARNESS_RECORDS": "/work/.records",
+                             "HARNESS_DATA": "/work/.data", "HOME": "/work", "HARNESS_NO_DOTENV": "1"})
+    if out.mode == "docker":
+        return out.returncode == 0, f"[isolation: docker, no network]\n{out.output[-4000:]}"
     env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": f"{wd}:{config.ROOT}", "HOME": str(wd),
-           "HARNESS_RECORDS": str(wd / ".records"), "HARNESS_DATA": str(wd / ".data")}
+           "HARNESS_RECORDS": str(wd / ".records"), "HARNESS_DATA": str(wd / ".data"), "HARNESS_NO_DOTENV": "1"}
     try:
-        p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "app/tests"],
-                           cwd=wd, env=env, capture_output=True, text=True, timeout=timeout_s)
-        out = (p.stdout + p.stderr)[-4000:]
-        return p.returncode == 0, out
+        p = subprocess.run([sys.executable, *cmd], cwd=wd, env=env, capture_output=True, text=True,
+                           timeout=timeout_s)
+        return p.returncode == 0, f"[isolation: none (subprocess)]\n{(p.stdout + p.stderr)[-4000:]}"
     except subprocess.TimeoutExpired:
         return False, f"tests timed out after {timeout_s}s"
 
@@ -203,7 +210,8 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
     records.append("ledger/builds.jsonl", {
         "at": records.now_iso(), "product": product_id, "build_id": build_id, "event": "result",
         "stage": stage, "steps": res.steps, "finished": res.finished, "tests_passed": res.tests_passed,
-        "summary": res.summary, "files_written_by_agent": res.files, "test_tail": out[-800:]})
+        "summary": res.summary, "files_written_by_agent": res.files, "test_tail": out[-800:],
+        "isolation": out.split("\n", 1)[0]})
     return res
 
 
