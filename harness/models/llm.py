@@ -1,0 +1,301 @@
+"""Model client for OpenAI-compatible chat APIs (OpenRouter, or the Sim Hours model service).
+
+- Free-only guard: with OpenRouter, only model ids ending in ':free' are allowed.
+- Fallback chain: on 429, 413, 5xx, timeouts or a bad body, the model is cooled down and the next one is tried.
+- Backoff: when every model is cooling down, wait (honouring Retry-After / X-RateLimit-Reset) within the deadline.
+- A shared request gate keeps us under the free tier's requests-per-minute limit.
+- Every attempt, failed or not, is written to ledger/llm-calls.jsonl with tokens, actual cost and reference cost.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+import uuid
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+
+from harness.core import config, records
+
+OPENROUTER_BASE = "https://openrouter.ai/api/v1"
+
+# Order matters: first is tried first. Checked live on 2026-12-14 (see private/research-notes.md).
+DEFAULT_FREE_CHAIN = [
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "z-ai/glm-5.3:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "google/gemma-4-26b-a4b-it:free",
+]
+
+
+class LLMError(Exception):
+    pass
+
+
+class BudgetStop(LLMError):
+    """Spending refused (402) or kill switch: stop making model calls."""
+
+
+@dataclass
+class Endpoint:
+    name: str
+    base_url: str
+    api_key: str
+    free_only: bool
+    rpm: int
+
+
+@dataclass
+class Result:
+    message: dict[str, Any]
+    model: str
+    provider: str | None
+    usage: dict[str, Any]
+    cost_actual: float
+    cost_reference: float
+    latency_s: float
+    attempts: int
+    call_id: str
+
+    @property
+    def text(self) -> str:
+        return self.message.get("content") or ""
+
+    @property
+    def tool_calls(self) -> list[dict[str, Any]]:
+        return self.message.get("tool_calls") or []
+
+
+@dataclass
+class _Gate:
+    """Sliding one-minute window shared by all callers of one endpoint."""
+    rpm: int
+    sent: deque = field(default_factory=deque)
+    lock: asyncio.Lock | None = None
+
+    async def acquire(self, deadline: float) -> bool:
+        if self.lock is None:
+            self.lock = asyncio.Lock()
+        async with self.lock:
+            while True:
+                now = time.monotonic()
+                while self.sent and now - self.sent[0] > 60:
+                    self.sent.popleft()
+                if len(self.sent) < self.rpm:
+                    self.sent.append(now)
+                    return True
+                wait = 60 - (now - self.sent[0]) + 0.05
+                if now + wait > deadline:
+                    return False
+                await asyncio.sleep(wait)
+
+
+_cooldown: dict[str, float] = {}   # model -> monotonic time it may be used again
+_gates: dict[str, _Gate] = {}
+_prices: dict[str, tuple[float, float]] | None = None
+_killed = False
+_attempts_this_process = 0
+# Hard cap on model requests per process (a run or a test). Protects the 1,000/day free quota from loops.
+REQUEST_CAP = int(config.env("HARNESS_REQUEST_CAP", "400"))
+
+
+def kill(reason: str = "manual") -> None:
+    """Kill switch: refuse all further model calls in this process."""
+    global _killed
+    _killed = True
+    records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "kill_switch", "reason": reason})
+
+
+def default_endpoint() -> Endpoint:
+    # Inside the Sim Hours sandbox the model service is given by env vars.
+    if config.env("SIMHOURS_MODEL_OPENAI_BASE_URL") and config.env("SIMHOURS_MODEL_API_KEY"):
+        return Endpoint("simhours", config.env("SIMHOURS_MODEL_OPENAI_BASE_URL").rstrip("/"),
+                        config.env("SIMHOURS_MODEL_API_KEY"), free_only=False,
+                        rpm=int(config.env("HARNESS_RPM", "60")))
+    return Endpoint("openrouter", OPENROUTER_BASE, config.env("OPENROUTER_API_KEY"),
+                    free_only=config.env("HARNESS_FREE_ONLY", "1") == "1",
+                    rpm=int(config.env("HARNESS_RPM", "18")))
+
+
+def chain() -> list[str]:
+    raw = config.env("HARNESS_MODELS")
+    return [m.strip() for m in raw.split(",") if m.strip()] if raw else list(DEFAULT_FREE_CHAIN)
+
+
+def reference_prices() -> dict[str, tuple[float, float]]:
+    """Paid-variant prices (USD per token, in/out) from OpenRouter's public model list, cached with its date."""
+    global _prices
+    if _prices is not None:
+        return _prices
+    cache = config.DATA / "prices.json"
+    data: dict[str, Any] | None = None
+    if cache.exists() and time.time() - cache.stat().st_mtime < 24 * 3600:
+        data = json.loads(cache.read_text())
+    else:
+        try:
+            r = httpx.get(f"{OPENROUTER_BASE}/models", timeout=60)
+            r.raise_for_status()
+            data = {"fetched_at": records.now_iso(),
+                    "prices": {m["id"]: [float(m["pricing"]["prompt"]), float(m["pricing"]["completion"])]
+                               for m in r.json()["data"] if m.get("pricing")}}
+            cache.write_text(json.dumps(data))
+        except Exception:  # offline: fall back to an older cache if any
+            if cache.exists():
+                data = json.loads(cache.read_text())
+    _prices = {k: (v[0], v[1]) for k, v in (data or {}).get("prices", {}).items()}
+    return _prices
+
+
+def reference_cost(model: str, usage: dict[str, Any]) -> float:
+    paid = model.removesuffix(":free").lstrip("~")
+    p = reference_prices().get(paid)
+    if not p:
+        return 0.0
+    return round(usage.get("prompt_tokens", 0) * p[0] + usage.get("completion_tokens", 0) * p[1], 8)
+
+
+def _retry_after(resp: httpx.Response) -> float:
+    ra = resp.headers.get("retry-after")
+    if ra:
+        try:
+            return max(1.0, float(ra))
+        except ValueError:
+            pass
+    reset = resp.headers.get("x-ratelimit-reset")
+    if reset:
+        try:
+            r = float(reset)
+            r = r / 1000 if r > 1e11 else r  # ms epoch or s epoch
+            return min(120.0, max(1.0, r - time.time()))
+        except ValueError:
+            pass
+    return 20.0
+
+
+async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | None = None,
+               stage: str | None = None, tools: list[dict[str, Any]] | None = None,
+               tool_choice: Any = None, max_tokens: int = 2000, temperature: float = 0.0,
+               timeout_s: float = 90.0, models: list[str] | None = None,
+               endpoint: Endpoint | None = None, json_mode: bool = False) -> Result:
+    if _killed:
+        raise BudgetStop("kill switch is on")
+    ep = endpoint or default_endpoint()
+    if not ep.api_key:
+        raise LLMError(f"no API key for endpoint {ep.name}")
+    models = models or chain()
+    if ep.free_only:
+        bad = [m for m in models if not m.endswith(":free")]
+        if bad:
+            raise LLMError(f"free-only guard refused paid models: {bad}")
+    gate = _gates.setdefault(ep.name, _Gate(ep.rpm))
+    deadline = time.monotonic() + timeout_s
+    call_id = uuid.uuid4().hex[:12]
+    attempts = 0
+    last_err = "no attempt"
+    body_base: dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": temperature}
+    if tools:
+        body_base["tools"] = tools
+        if tool_choice is not None:
+            body_base["tool_choice"] = tool_choice
+    if json_mode:
+        body_base["response_format"] = {"type": "json_object"}
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s, connect=15)) as client:
+        while time.monotonic() < deadline:
+            ready = [m for m in models if _cooldown.get(m, 0) <= time.monotonic()]
+            if not ready:
+                wait = min(_cooldown.get(m, 0) for m in models) - time.monotonic()
+                if time.monotonic() + wait >= deadline:
+                    break
+                await asyncio.sleep(max(0.2, wait))
+                continue
+            for model in ready:
+                remaining = deadline - time.monotonic()
+                if remaining <= 1:
+                    break
+                global _attempts_this_process
+                if _attempts_this_process >= REQUEST_CAP:
+                    records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "request_cap_reached",
+                                                           "cap": REQUEST_CAP, "purpose": purpose})
+                    raise BudgetStop(f"request cap reached ({REQUEST_CAP} model requests in this process)")
+                if not await gate.acquire(deadline):
+                    last_err = "local rate gate: no slot before deadline"
+                    break
+                _attempts_this_process += 1
+                attempts += 1
+                t0 = time.monotonic()
+                status: int | str = "error"
+                outcome = "error"
+                usage: dict[str, Any] = {}
+                provider = None
+                try:
+                    resp = await client.post(
+                        f"{ep.base_url}/chat/completions",
+                        headers={"Authorization": f"Bearer {ep.api_key}", "Content-Type": "application/json",
+                                 "X-Title": config.NAME},
+                        json={**body_base, "model": model}, timeout=max(1.0, remaining))
+                    status = resp.status_code
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        if data.get("error") or not data.get("choices"):
+                            last_err = f"{model}: error in body: {str(data.get('error'))[:200]}"
+                            _cooldown[model] = time.monotonic() + 10
+                        else:
+                            msg = data["choices"][0]["message"]
+                            usage = data.get("usage") or {}
+                            provider = data.get("provider")
+                            if tools and tool_choice not in (None, "auto", "none") and not msg.get("tool_calls"):
+                                last_err = f"{model}: no tool call when one was required"
+                                outcome = "no_tool_call"
+                                _cooldown[model] = time.monotonic() + 5
+                            else:
+                                outcome = "ok"
+                                res = Result(msg, model, provider, usage, float(usage.get("cost") or 0.0),
+                                             reference_cost(model, usage), time.monotonic() - t0, attempts, call_id)
+                                return res
+                    elif resp.status_code == 402:
+                        outcome = "budget"
+                        raise BudgetStop(f"402 from {ep.name}: {resp.text[:200]}")
+                    elif resp.status_code == 429:
+                        outcome = "rate_limited"
+                        _cooldown[model] = time.monotonic() + _retry_after(resp)
+                        last_err = f"{model}: 429 {resp.text[:160]}"
+                    elif resp.status_code == 413:
+                        outcome = "too_large"
+                        _cooldown[model] = time.monotonic() + 5
+                        last_err = f"{model}: 413"
+                    else:
+                        outcome = f"http_{resp.status_code}"
+                        _cooldown[model] = time.monotonic() + (15 if resp.status_code >= 500 else 60)
+                        last_err = f"{model}: {resp.status_code} {resp.text[:160]}"
+                except (httpx.TimeoutException, httpx.TransportError) as e:
+                    outcome = "timeout" if isinstance(e, httpx.TimeoutException) else "network"
+                    _cooldown[model] = time.monotonic() + 10
+                    last_err = f"{model}: {type(e).__name__}"
+                finally:
+                    records.append("ledger/llm-calls.jsonl", {
+                        "at": records.now_iso(), "call_id": call_id, "attempt": attempts, "endpoint": ep.name,
+                        "model": model, "provider": provider, "purpose": purpose, "product": product,
+                        "stage": stage, "status": status, "outcome": outcome,
+                        "prompt_tokens": usage.get("prompt_tokens", 0),
+                        "completion_tokens": usage.get("completion_tokens", 0),
+                        "cost_actual_usd": float(usage.get("cost") or 0.0),
+                        "cost_reference_usd": reference_cost(model, usage) if usage else 0.0,
+                        "latency_s": round(time.monotonic() - t0, 3)})
+    raise LLMError(f"all models failed within {timeout_s:.0f}s after {attempts} attempts; last: {last_err}")
+
+
+def parse_json(text: str) -> Any:
+    """Parse JSON from a model reply that may wrap it in prose or ``` fences."""
+    t = text.strip()
+    if "```" in t:
+        seg = t.split("```")[1]
+        t = seg.split("\n", 1)[1] if seg.lstrip().lower().startswith(("json", "yaml")) else seg
+    start = min([i for i in (t.find("{"), t.find("[")) if i >= 0], default=0)
+    end = max(t.rfind("}"), t.rfind("]"))
+    return json.loads(t[start:end + 1])
