@@ -6,15 +6,21 @@ and decision carries its source (who said it) or is marked as a default with a r
 from __future__ import annotations
 
 import json
+import math
+import re
+import time
 from typing import Any
 
 from harness.models import llm, routing
-from harness.core import records
+from harness.core import config, records
 from harness.world import World, WorldError
 
-MAX_QUESTIONS = 45          # Sim Hours allows 60 per order; keep a margin for change orders
-ROUND1_MAX = 28
-ROUND2_MAX = 15
+# Limits (the world allows "up to 60 questions per order", each up to 500 characters; brief line 86).
+MAX_QUESTIONS = min(58, int(config.env("HARNESS_MAX_QUESTIONS", "55")))
+BATCH = 6                      # questions per adaptive round: each round sees every answer so far
+MAX_ROUNDS = 12
+TIME_CAP_S = float(config.env("HARNESS_DISCOVERY_TIME_CAP_S", "1500"))   # discovery never runs longer
+PER_PERSON_SHARE = 0.4         # no single person gets more than 40% of the questions (no rabbit holes)
 
 MOLD_SHAPE = """{
   "client": "...", "summary": "what the app does, one paragraph",
@@ -40,9 +46,6 @@ class Conversation:
         self.path = f"conversations/{product_id}/{order_id}.jsonl"
         # resume after a restart: answers already logged for this order are reused, never asked again
         self.log: list[dict[str, Any]] = [e for e in records.read(self.path) if e.get("order_id") == order_id]
-
-    def asked_in_round(self, round_no: int) -> bool:
-        return any(e.get("round") == round_no for e in self.log)
 
     async def ask(self, persona_id: str, question: str, round_no: int) -> str:
         question = question.strip()[:500]
@@ -76,77 +79,99 @@ def _pid(p: dict[str, Any]) -> str:
     return str(p.get("persona_id") or p.get("id") or p.get("name"))
 
 
-async def _plan(prompt: str, product_id: str, max_q: int, known_ids: set[str]) -> list[dict[str, str]]:
-    r = await llm.chat([{"role": "system", "content": "You plan requirement-discovery interviews. Reply with JSON only."},
+def _norm(q: str) -> str:
+    return re.sub(r"[^a-z0-9 ]+", "", q.lower()).strip()
+
+
+def accept(proposed: list[Any], conv: "Conversation", ids: set[str], limit: int, per_person_cap: int
+           ) -> list[dict[str, str]]:
+    """Keep only valid, new questions within the limits (enforced in code, not left to the model)."""
+    # a repeat is the same question to the same person (asking two people the same thing is a valid cross-check)
+    seen = {(e["persona_id"], _norm(e["question"] or "")) for e in conv.log}
+    per = {pid: sum(1 for e in conv.log if e["persona_id"] == pid) for pid in ids}
+    out: list[dict[str, str]] = []
+    for q in proposed:
+        if not isinstance(q, dict):
+            continue
+        pid, text = str(q.get("persona_id")), str(q.get("question") or "").strip()[:500]
+        if pid not in ids or not text or (pid, _norm(text)) in seen or per.get(pid, 0) >= per_person_cap:
+            continue
+        seen.add((pid, _norm(text)))
+        per[pid] = per.get(pid, 0) + 1
+        out.append({"persona_id": pid, "question": text})
+        if len(out) >= limit:
+            break
+    return out
+
+
+async def _plan_round(prompt: str, product_id: str) -> dict[str, Any]:
+    r = await llm.chat([{"role": "system", "content": "You run requirement-discovery interviews. Reply with JSON only."},
                         {"role": "user", "content": prompt}],
                        purpose="discovery.plan", product=product_id, stage="analyse", max_tokens=4000,
                        timeout_s=240, models=routing.route("analyse")["models"])
-    qs = llm.parse_json(r.text).get("questions", [])
-    out = [{"persona_id": str(q["persona_id"]), "question": str(q["question"])}
-           for q in qs if isinstance(q, dict) and str(q.get("persona_id")) in known_ids and q.get("question")]
-    return out[:max_q]
+    out = llm.parse_json(r.text)
+    return out if isinstance(out, dict) else {}
 
 
 async def discover(world: World, product_id: str, order_id: str, request_text: str, client_name: str,
                    view: Any, tools: list[dict[str, Any]], brief: str = "") -> tuple[dict[str, Any], Conversation]:
+    """Adaptive interview: a coverage checklist first, then small rounds, each planned from every answer so far.
+    Follow-ups on vague answers, numbers, exceptions and approvals come first; then uncovered checklist items.
+    Stops at the question limit, the time cap, the round limit, or when the model says nothing important is left."""
     conv = Conversation(world, product_id, order_id)
     people = _people(view)
     ids = {_pid(p) for p in people}
+    per_person_cap = max(4, math.ceil(MAX_QUESTIONS * PER_PERSON_SHARE))
     tool_list = "\n".join(f"- {t['name']}: {t['description'][:160]}" for t in tools)
     base = (f"Client: {client_name}\nRequest:\n{request_text}\n\nPeople you can ask (JSON):\n"
             f"{json.dumps(people, ensure_ascii=False)[:4000]}\n\nThe world's tools:\n{tool_list}\n\n"
             f"World view (JSON):\n{json.dumps(view, ensure_ascii=False)[:3000]}\n"
             f"Scenario brief from the world (already known; do not ask people what it already says):\n"
             f"{brief[:8000] or '(none found)'}\n")
+    agenda_file = f"conversations/{product_id}/{order_id}.agenda.json"
+    agenda: list[Any] = (records.read(agenda_file) or [{}])[-1].get("agenda", []) if conv.log else []
+    t_end = time.monotonic() + TIME_CAP_S
+    for rnd in range(1, MAX_ROUNDS + 1):
+        left = MAX_QUESTIONS - len(conv.log)
+        if left <= 0 or time.monotonic() > t_end:
+            break
+        first = not conv.log
+        ask_n = min(BATCH + (2 if first else 0), left)
+        prompt = base + f"""
+We must build software for this request and get every rule exactly right, including rules the request does not
+state ("some rules matter only if you ask the right person the right question").
+{"First, write a coverage checklist: for every person, the areas they own (rules, exact numbers and limits, time windows and how days are counted, exceptions and edge cases, approvals, what goes to a person, reply style, systems, errors and retries, event kinds and scheduled jobs)." if first else "Coverage checklist: " + json.dumps(agenda, ensure_ascii=False)[:3000]}
 
-    # Round 1: cover every person and every area the request touches.
-    if conv.asked_in_round(1):
-        qs = []
-    else:
-        qs = await _round1(base, product_id, ids)
-    for q in qs:
-        await conv.ask(q["persona_id"], q["question"], 1)
+Interview so far ({len(conv.log)} of {MAX_QUESTIONS} questions used):
+{conv.transcript()[-30000:] or "(nothing asked yet)"}
 
-    # Round 2: follow up on gaps and contradictions.
-    left = MAX_QUESTIONS - len(conv.log)
-    qs2 = [] if conv.asked_in_round(2) or left <= 0 else await _round2(base, conv, product_id, ids, left)
-    for q in qs2:
-        await conv.ask(q["persona_id"], q["question"], 2)
-
+Plan the next {ask_n} questions. Priorities:
+1. Follow up where an answer was vague, said "it depends", contradicted another answer, or mentioned a number,
+   limit, fee, exception, approval or hand-off without full detail.
+2. Then checklist items nobody has answered yet; make sure every person is asked about their own area.
+3. Never repeat a question already asked. One topic per question, under 400 characters, to the person who owns it.
+Set "done" to true only if nothing important is left to learn.
+Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first else ''}"questions": [{{"persona_id": "...", "question": "..."}}], "done": false}}"""
+        try:
+            out = await _plan_round(prompt, product_id)
+        except Exception:
+            out = {}
+        if first and isinstance(out.get("agenda"), list):
+            agenda = out["agenda"]
+            records.append(agenda_file, {"at": records.now_iso(), "agenda": agenda})
+        qs = accept(out.get("questions") or [], conv, ids, ask_n, per_person_cap)
+        if not qs and first:   # planning failed: one broad question per person, so discovery never stops empty
+            qs = accept([{"persona_id": i, "question": "For the software we are building for this request: what "
+                          "exact rules, numbers, limits, exceptions and edge cases in your area must it follow, and "
+                          "what should go to a person instead?"} for i in sorted(ids)], conv, ids, left, per_person_cap)
+        if not qs:
+            break
+        for q in qs:
+            await conv.ask(q["persona_id"], q["question"], rnd)
+        if out.get("done"):
+            break
     mold = await write_mold(product_id, client_name, request_text, people, tools, conv, brief)
     return mold, conv
-
-
-async def _round1(base: str, product_id: str, ids: set[str]) -> list[dict[str, str]]:
-    try:
-        qs = await _plan(base + f"""
-We must build software for this request and get every rule exactly right, including rules the request does
-not state. Plan up to {ROUND1_MAX} questions. Ask each person about their own area. Ask for exact numbers,
-limits, time windows (and how days are counted), exceptions, edge cases, who approves what, what goes to a
-person, reply style, error and retry behaviour of systems, and the kinds of events and scheduled jobs.
-One topic per question, under 400 characters. Reply as JSON: {{"questions": [{{"persona_id": "...",
-"question": "..."}}]}}""", product_id, ROUND1_MAX, ids)
-    except Exception:
-        qs = []
-    if not qs:  # fallback: one broad question per person
-        qs = [{"persona_id": i, "question": "For the software we are building for this request: what exact rules, "
-               "numbers, limits, exceptions and edge cases in your area must it follow, and what should go to a "
-               "person instead?"} for i in ids]
-    return qs
-
-
-async def _round2(base: str, conv: Conversation, product_id: str, ids: set[str], left: int) -> list[dict[str, str]]:
-    try:
-        return await _plan(base + f"""
-Interview so far:
-{conv.transcript()}
-
-List follow-up questions (up to {min(ROUND2_MAX, left)}) only where an answer was vague, contradicted
-another, left out a number or edge case, or an area has not been covered. If nothing is missing, return
-an empty list. Reply as JSON: {{"questions": [{{"persona_id": "...", "question": "..."}}]}}""",
-                          product_id, min(ROUND2_MAX, left), ids)
-    except Exception:
-        return []
 
 
 async def write_mold(product_id: str, client_name: str, request_text: str, people: list[dict[str, Any]],
