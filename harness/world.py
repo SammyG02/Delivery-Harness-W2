@@ -1,0 +1,117 @@
+"""Client for the Sim Hours world (an MCP server). The token goes in the Authorization header, and also
+as a `token` argument when a tool's schema asks for one."""
+from __future__ import annotations
+
+import asyncio
+import json
+from typing import Any
+
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+from mcp.shared._httpx_utils import create_mcp_http_client
+
+from harness.core import records
+
+TRANSIENT = ("503", "unavailable", "temporarily", "timeout", "try again", "rate limit", "429", "502", "504")
+
+
+class WorldError(Exception):
+    def __init__(self, tool: str, message: str, transient: bool = False):
+        super().__init__(f"{tool}: {message}")
+        self.tool, self.message, self.transient = tool, message, transient
+
+
+class World:
+    def __init__(self, mcp_url: str, token: str, label: str = "world", log_path: str | None = None):
+        self.url, self.token, self.label, self.log_path = mcp_url, token, label, log_path
+        self._schemas: dict[str, dict[str, Any]] | None = None
+
+    def _client(self) -> Client:
+        http = create_mcp_http_client(headers={"Authorization": f"Bearer {self.token}"})
+        return Client(streamable_http_client(self.url, http_client=http), read_timeout_seconds=60)
+
+    async def list_tools(self) -> list[dict[str, Any]]:
+        async with self._client() as c:
+            res = await c.list_tools()
+        tools = [{"name": t.name, "description": t.description or "", "inputSchema": t.input_schema,
+                  "outputSchema": getattr(t, "output_schema", None)} for t in res.tools]
+        self._schemas = {t["name"]: t["inputSchema"] for t in tools}
+        return tools
+
+    async def list_resources(self) -> list[dict[str, Any]]:
+        """MCP resources the world offers (for example a scenario brief). Empty if it offers none."""
+        try:
+            async with self._client() as c:
+                res = await c.list_resources()
+            return [{"uri": str(r.uri), "name": r.name, "description": getattr(r, "description", None),
+                     "mimeType": getattr(r, "mime_type", None)} for r in res.resources]
+        except Exception:
+            return []
+
+    async def read_resource(self, uri: str) -> str:
+        async with self._client() as c:
+            res = await c.read_resource(uri)
+        return "\n".join(getattr(x, "text", "") or "" for x in res.contents)
+
+    async def call(self, tool: str, args: dict[str, Any] | None = None, *, retries: int = 4,
+                   context: dict[str, Any] | None = None) -> Any:
+        """Call a world tool. Transient errors (503 and the like) are retried with backoff.
+        Safe to retry because every call that changes something carries a fixed idempotency_key."""
+        args = dict(args or {})
+        if self._schemas is None:
+            try:
+                await self.list_tools()
+            except Exception:
+                self._schemas = {}
+        props = ((self._schemas or {}).get(tool) or {}).get("properties", {})
+        if "token" in props and "token" not in args:
+            args["token"] = self.token
+        delay = 1.0
+        last: WorldError | None = None
+        for attempt in range(retries + 1):
+            try:
+                async with self._client() as c:
+                    res = await c.call_tool(tool, args)
+                data = _result_data(res)
+                if res.is_error:
+                    text = json.dumps(data) if not isinstance(data, str) else data
+                    transient = any(s in text.lower() for s in TRANSIENT)
+                    raise WorldError(tool, text[:500], transient)
+                self._log(tool, args, data, attempt, None)
+                return data
+            except WorldError as e:
+                last = e
+                self._log(tool, args, None, attempt, e.message)
+                if not e.transient or attempt == retries:
+                    raise
+            except Exception as e:  # network or protocol errors: treat as transient
+                last = WorldError(tool, f"{type(e).__name__}: {e}"[:500], True)
+                self._log(tool, args, None, attempt, last.message)
+                if attempt == retries:
+                    raise last from e
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 8)
+        raise last or WorldError(tool, "unknown")
+
+    def _log(self, tool: str, args: dict[str, Any], data: Any, attempt: int, error: str | None) -> None:
+        if not self.log_path:
+            return
+        safe_args = {k: v for k, v in args.items() if k != "token"}
+        records.append(self.log_path, {"at": records.now_iso(), "who": self.label, "tool": tool,
+                                       "args": safe_args, "attempt": attempt, "error": error,
+                                       "result": data if error is None else None})
+
+
+def _result_data(res: Any) -> Any:
+    if res.structured_content is not None:
+        sc = res.structured_content
+        # Servers that wrap a non-object return value put it under "result".
+        if isinstance(sc, dict) and set(sc) == {"result"}:
+            return sc["result"]
+        return sc
+    texts = [getattr(c, "text", "") for c in res.content or []]
+    joined = "\n".join(t for t in texts if t)
+    try:
+        return json.loads(joined)
+    except (json.JSONDecodeError, TypeError):
+        return joined
