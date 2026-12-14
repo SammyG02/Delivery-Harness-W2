@@ -1,6 +1,9 @@
 """Front door: an MCP server implementing Factory contract v1 (describe, submit_order, order_status, deliver).
 
-Every call must carry `Authorization: Bearer <registration secret>` and a fresh, valid X-SimHours-Signature.
+Every call must carry a fresh, valid Standard Webhooks signature (webhook-id, webhook-timestamp,
+webhook-signature) made with the registration secret; there is no bearer token (lead tutor, 14 Dec).
+The brief's original form (Bearer + X-SimHours-Signature) is also accepted, verified just as strictly.
+A repeated webhook-id never causes new work: the first response is sent again (core/webhook_ids.py).
 Before a secret is configured (first registration), only describe and the MCP handshake are answered.
 """
 from __future__ import annotations
@@ -8,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from contextlib import asynccontextmanager
 from typing import Any
 
 import uvicorn
@@ -16,7 +18,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel
 
-from harness.core import config, engine, records, sign, store
+from harness.core import config, engine, records, sign, store, webhook_ids
 from harness import deploy, traffic
 from harness.models import routing
 from harness.factory import orders
@@ -111,6 +113,7 @@ async def deliver(product_id: str, request_id: str, kind: str, virtual_now: str 
 _mcp_app = mcp.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0",
                                    transport_security=TransportSecuritySettings(
                                        enable_dns_rebinding_protection=False))
+_webhook_ids = webhook_ids.WebhookIds()
 UNSIGNED_OK = {"initialize", "notifications/initialized", "tools/list", "ping"}
 
 
@@ -160,14 +163,31 @@ async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
     body = b"".join(chunks)
     headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
     secret = config.secret()
+    webhook_id: str | None = None
     if secret:
-        ok, reason = sign.verify(secret, headers.get("authorization"), headers.get("x-simhours-signature"), body)
+        ok, reason, webhook_id = sign.authenticate(secret, headers, body)
     else:
         ok, reason = _unsigned_allowed(body), "no secret configured: handshake/describe only"
     if not ok:
-        records.append("ledger/frontdoor-rejects.jsonl", {"at": records.now_iso(), "path": path,
-                                                          "method": scope.get("method"), "reason": reason})
-        return await _respond(send, 401, {"error": "unauthorized", "reason": reason})
+        return await _reject(send, 401, path, scope, reason)
+
+    # a repeated webhook-id never causes new work (see harness/core/webhook_ids.py)
+    if webhook_id:
+        state = _webhook_ids.begin(webhook_id, body)
+        if state == "different_body":
+            return await _reject(send, 409, path, scope, "webhook-id reused with a different body")
+        if state != "new":
+            if webhook_ids.mode() == "reject":
+                return await _reject(send, 409, path, scope, "repeated webhook-id")
+            stored = _webhook_ids.stored(webhook_id) if state == "done" else await _webhook_ids.wait_stored(webhook_id)
+            records.append("ledger/frontdoor-repeats.jsonl", {"at": records.now_iso(), "webhook_id": webhook_id,
+                                                              "state": state, "replayed": stored is not None})
+            if stored is None:
+                return await _reject(send, 409, path, scope, "repeated webhook-id still being processed")
+            status, hdrs, resp = stored
+            await send({"type": "http.response.start", "status": status, "headers": hdrs})
+            await send({"type": "http.response.body", "body": resp})
+            return
 
     sent = False
 
@@ -179,12 +199,31 @@ async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
         await asyncio.Event().wait()  # no more body; wait until cancelled
         return {"type": "http.disconnect"}
 
-    await _mcp_app(scope, replay, send)
+    captured: dict[str, Any] = {"status": None, "headers": [], "body": b""}
+
+    async def capture(msg: dict[str, Any]) -> None:
+        if msg["type"] == "http.response.start":
+            captured["status"], captured["headers"] = msg["status"], list(msg.get("headers") or [])
+        elif msg["type"] == "http.response.body":
+            captured["body"] += msg.get("body", b"")
+        await send(msg)
+
+    try:
+        await _mcp_app(scope, replay, capture if webhook_id else send)
+    finally:
+        if webhook_id:
+            # keep only successful answers for replay; a failed attempt is released so a retry runs again
+            # (safe: submit_order and deliver are idempotent by order_id / request_id themselves)
+            if captured["status"] is not None and 200 <= captured["status"] < 300:
+                _webhook_ids.finish(webhook_id, captured["status"], captured["headers"], captured["body"])
+            else:
+                _webhook_ids.abandon(webhook_id)
 
 
-@asynccontextmanager
-async def _lifespan_hooks():  # pragma: no cover - used by main()
-    yield
+async def _reject(send: Any, status: int, path: str, scope: dict[str, Any], reason: str) -> None:
+    records.append("ledger/frontdoor-rejects.jsonl", {"at": records.now_iso(), "path": path, "status": status,
+                                                      "method": scope.get("method"), "reason": reason})
+    await _respond(send, status, {"error": "unauthorized" if status == 401 else "conflict", "reason": reason})
 
 
 def main() -> None:
