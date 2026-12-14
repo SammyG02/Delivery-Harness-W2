@@ -5,6 +5,7 @@ Environment: see harness/deploy.py (APP_PORT, APP_VERSION, APP_PRODUCT_ID, APP_S
 """
 from __future__ import annotations
 
+import asyncio
 import importlib
 import os
 import sys
@@ -39,6 +40,18 @@ READER = [m for m in os.environ.get("HARNESS_READER_MODELS", "").split(",") if m
 handlers = importlib.import_module("app.handlers")
 
 
+async def _load_tools() -> None:
+    """The world's tool list tells which calls need an idempotency key. Retried; if the world stays
+    unreachable, ctx.call refuses every call (never a side effect without its key) and the case is deferred."""
+    for delay in (0, 1, 2, 4):
+        await asyncio.sleep(delay)
+        try:
+            await WORLD.list_tools()
+            return
+        except Exception:
+            continue
+
+
 async def health(_: Request) -> JSONResponse:
     return JSONResponse({"ok": True, "version": VERSION, "product": PRODUCT})
 
@@ -46,7 +59,7 @@ async def health(_: Request) -> JSONResponse:
 async def deliver(request: Request) -> JSONResponse:
     body = await request.json()
     if WORLD._schemas is None:
-        await WORLD.list_tools()
+        await _load_tools()
     ctx = Ctx(product_id=PRODUCT, version=VERSION, delivery=body, mold=MOLD, world=WORLD, state=STATE,
               reader_models=READER)
     try:

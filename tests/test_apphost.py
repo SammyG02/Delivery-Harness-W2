@@ -80,3 +80,12 @@ def test_rejected_approval_moves_no_money(tmp_path):
                           {}, SCHEMAS, MOLD, tmp_path)
     with pytest.raises(GuardError):
         run(ctx.call("refund", {"amount": 5}, key="r:x"))
+
+
+def test_no_world_call_without_the_tool_list(tmp_path):
+    from harness.world import WorldError
+    ctx, world = make_ctx({"kind": "ticket.created"}, {}, SCHEMAS, MOLD, tmp_path)
+    world._schemas = None            # the world's tool list could not be loaded
+    with pytest.raises(WorldError):
+        run(ctx.call("refund", {"amount": 5}, key="r:1"))
+    assert world.calls == []

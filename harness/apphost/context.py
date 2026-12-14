@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from harness.models import llm
-from harness.world import World
+from harness.world import World, WorldError
 
 from harness.apphost.money import days_between, money
 from harness.apphost.state import State
@@ -82,7 +82,9 @@ class Ctx:
         return self.state.get(f"effect:{self.product_id}:{key}") is not None
 
     def _takes_key(self, tool: str) -> bool:
-        schemas = getattr(self.world, "_schemas", None) or {}
+        schemas = getattr(self.world, "_schemas", None)
+        if schemas is None:   # unknown which calls change something: refuse rather than risk a keyless side effect
+            raise WorldError(tool, "the world's tool list is unavailable; try again later", transient=True)
         props = ((schemas.get(tool) or {}).get("properties")) or {}
         return "idempotency_key" in props
 

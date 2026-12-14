@@ -21,7 +21,7 @@ import yaml
 
 from harness import deploy
 from harness.core import config, records, store
-from harness.factory import builder, discovery, examiner, explorer, gate, planner
+from harness.factory import builder, discovery, examiner, explorer, gate, planner, smoke
 from harness.forge import LocalForge, slug
 from harness.models import routing
 from harness.world import World
@@ -140,7 +140,18 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
                       note=f"{build_id}: {g.passed}/{g.total} checks; money failed {g.money_failed}")
         info = {"build_id": build_id, "gate": f"{g.passed}/{g.total}", "rounds": rnd, "files": res.files}
         if g.released:
-            return staging, info
+            # practice smoke run: the gated app on the client's practice systems (crashes block release)
+            t2 = time.time()
+            data = (store.get_product(product_id) or {}).get("data") or {}
+            sm = await smoke.run(product_id, staging, data["world_url"], data["factory_token"], brief,
+                                 samples or {}, mold, order.get("virtual_now", ""))
+            _ledger_stage(product_id, order, "evaluate", t2, "ok" if sm["ok"] else "crashed",
+                          note=f"practice smoke: {sm.get('skipped') or str(len(sm['results'])) + ' deliveries'}")
+            info["smoke"] = sm.get("skipped") or f"{len(sm['results']) - sm.get('crashed', 0)}/{len(sm['results'])} ok"
+            if sm["ok"]:
+                return staging, info
+            feedback, prev_app = smoke.feedback(sm), wd / "app"
+            continue
         feedback, prev_app = g.feedback, wd / "app"
     return None, info
 
