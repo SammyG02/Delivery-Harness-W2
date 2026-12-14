@@ -26,7 +26,12 @@ async def plan(product_id: str, mold: dict[str, Any]) -> tuple[dict[str, Any], l
 Mold:
 {json.dumps(mold, ensure_ascii=False, default=str)[:20000]}
 
-Reply with JSON only: {{"params": {{}}, "issues": [{{"title": "...", "body": "...", "rules": ["R1"]}}]}}"""
+3. "untestable": rules whose effect cannot be seen from outside the app within one shift: no tool call, reply,
+   status or answer shows it (for example weekly metrics, audit-log retention, reports, success targets). Give each
+   an id and a reason. Rules that move money, set limits, fees or approvals are always testable: never list them.
+
+Reply with JSON only: {{"params": {{}}, "issues": [{{"title": "...", "body": "...", "rules": ["R1"]}}],
+"untestable": [{{"id": "R14", "reason": "..."}}]}}"""
     out: dict[str, Any] = {}
     for _attempt in range(2):   # a broken or cut-off reply is asked once more
         try:
@@ -47,6 +52,7 @@ Reply with JSON only: {{"params": {{}}, "issues": [{{"title": "...", "body": "..
     if limit_name:
         guards["approval_limit_param"] = limit_name
     mold["guards"] = guards
+    mold["untestable_rules"] = [u for u in out.get("untestable") or [] if isinstance(u, dict) and u.get("id")]
     issues = [i for i in out.get("issues") or [] if isinstance(i, dict) and i.get("title")]
     return mold, issues
 

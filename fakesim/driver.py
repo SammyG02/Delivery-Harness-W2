@@ -169,26 +169,33 @@ async def run(a: argparse.Namespace) -> int:
     checks: dict[str, bool] = {}
     t_start = time.monotonic()
 
-    d, dt, _ = await sim.call("describe", {})
-    print(f"describe ({dt:.2f}s): {d}")
-    checks["describe answers within 5 s"] = dt < 5 and (d or {}).get("contract_version") == "1"
-
-    run_id = f"fake-{uuid.uuid4().hex[:6]}"
-    order_id = f"ord-{run_id}"
     world = {"mcp_url": f"{a.world}/mcp", "factory_token": "fac-token", "app_token": "app-token",
              "expires_at": "2026-12-31T00:00:00Z"}
-    order = {"order_id": order_id, "run_id": run_id, "kind": "new_product", "client_name": "Halden Trail",
-             "request_text": REQUEST, "world": world, "virtual_now": "2026-12-14T08:00:00Z"}
-    body = json.dumps({"jsonrpc": "2.0", "id": "order-1", "method": "tools/call",
-                       "params": {"name": "submit_order", "arguments": order}}).encode()
-    acc, dt, raw1 = await sim.call("submit_order", order, webhook_id="msg_order_1", body=body)
-    print(f"submit_order ({dt:.2f}s): {acc}")
-    checks["submit_order answers within 10 s"] = dt < 10 and bool((acc or {}).get("accepted"))
-    _, _, raw2 = await sim.call("submit_order", order, webhook_id="msg_order_1", body=body)   # retry, same id
-    checks["retried webhook-id gets the identical answer"] = raw1 == raw2
-    again, _, _ = await sim.call("submit_order", order)                                        # same order, new id
-    checks["same order_id twice is one order"] = "already" in str((again or {}).get("message", ""))
-    pid = (acc or {})["product_id"]
+    if a.resume_order:
+        # attach to an order already submitted (e.g. after the driver process stopped): skip the order phase
+        order_id = a.resume_order
+        run_id = order_id.removeprefix("ord-")
+        st0, _, _ = await sim.call("order_status", {"order_id": order_id})
+        pid = a.product or ((st0 or {}).get("release") or {}).get("product_id") or ""
+        print(f"resuming order {order_id} (product {pid}): {st0}")
+    else:
+        d, dt, _ = await sim.call("describe", {})
+        print(f"describe ({dt:.2f}s): {d}")
+        checks["describe answers within 5 s"] = dt < 5 and (d or {}).get("contract_version") == "1"
+        run_id = f"fake-{uuid.uuid4().hex[:6]}"
+        order_id = f"ord-{run_id}"
+        order = {"order_id": order_id, "run_id": run_id, "kind": "new_product", "client_name": "Halden Trail",
+                 "request_text": REQUEST, "world": world, "virtual_now": "2026-12-14T08:00:00Z"}
+        body = json.dumps({"jsonrpc": "2.0", "id": "order-1", "method": "tools/call",
+                           "params": {"name": "submit_order", "arguments": order}}).encode()
+        acc, dt, raw1 = await sim.call("submit_order", order, webhook_id="msg_order_1", body=body)
+        print(f"submit_order ({dt:.2f}s): {acc}")
+        checks["submit_order answers within 10 s"] = dt < 10 and bool((acc or {}).get("accepted"))
+        _, _, raw2 = await sim.call("submit_order", order, webhook_id="msg_order_1", body=body)   # retry, same id
+        checks["retried webhook-id gets the identical answer"] = raw1 == raw2
+        again, _, _ = await sim.call("submit_order", order)                                        # same order, new id
+        checks["same order_id twice is one order"] = "already" in str((again or {}).get("message", ""))
+        pid = (acc or {})["product_id"]
 
     st, waited = await wait_state(sim, order_id, a.build_timeout)
     phases["order -> live"] = waited
@@ -319,6 +326,8 @@ def main() -> None:
     p.add_argument("--mode", choices=sorted(TICKETS), default="full")
     p.add_argument("--build-timeout", type=float, default=3600)
     p.add_argument("--deadline", type=float, default=120.0, help="per-delivery deadline of the scenario (s)")
+    p.add_argument("--resume-order", default="", help="attach to an already submitted order id (skip ordering)")
+    p.add_argument("--product", default="", help="product id of the resumed order")
     raise SystemExit(asyncio.run(run(p.parse_args())))
 
 

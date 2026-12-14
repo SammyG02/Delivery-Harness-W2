@@ -25,16 +25,22 @@ from harness.apphost.testing import make_ctx
 
 
 def _num_eq(a: Any, b: Any) -> bool:
+    """Numbers to the cent; ids exactly; text (anything with a space) by fragment: the expected text must
+    appear in the actual text, so a check can ask for "R9" or "$172.00" without fixing the whole wording."""
     try:
         return abs(float(a) - float(b)) < 0.005
     except (TypeError, ValueError):
-        return str(a).strip().lower() == str(b).strip().lower()
+        actual, want = str(a).strip().lower(), str(b).strip().lower()
+        if " " in actual or " " in want:
+            return want in actual
+        return actual == want
 
 
 def _matches(effect: dict[str, Any], want: dict[str, Any]) -> bool:
     if effect["tool"] != want.get("tool"):
         return False
-    return all(k in effect["args"] and _num_eq(effect["args"][k], v) for k, v in (want.get("args") or {}).items())
+    return all(k in effect["args"] and _num_eq(effect["args"][k], v)
+               for k, v in (want.get("args") or {}).items() if k != "idempotency_key")
 
 
 def _merge(own: dict[str, Any], base: dict[str, Any]) -> dict[str, Any]:
@@ -63,8 +69,9 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
                 continue
             exp = step.get("expect") or {}
             new = world.effects[before:]
-            if exp.get("status") and (res or {}).get("status") not in exp["status"]:
-                problems.append(f"step {i}: status {(res or {}).get('status')} not in {exp['status']}")
+            want_status = exp.get("delivery_status") or exp.get("status")
+            if want_status and (res or {}).get("status") not in want_status:
+                problems.append(f"step {i}: status {(res or {}).get('status')} not in {want_status}")
                 public.append(f"a {d.get('kind')} delivery ended with status {(res or {}).get('status')}, "
                               f"which the rule does not allow here")
             seen = [{'tool': e['tool'], **{k: v for k, v in e['args'].items() if k != 'idempotency_key'}}
@@ -98,7 +105,7 @@ async def main_async(a: argparse.Namespace) -> None:
         return
     results = []
     for c in checks:
-        if c.get("shape_mismatch") or c.get("superseded_by"):
+        if c.get("shape_mismatch") or c.get("set_aside") or c.get("superseded_by"):
             continue   # bad test data, or written before a change that made it outdated; listed in COVERAGE.md
         runs = [await run_check(handle, c, schemas, mold, base) for _ in range(a.repeat_money if c.get("money") else 1)]
         r = runs[0] if all(x["ok"] for x in runs) else next(x for x in runs if not x["ok"])

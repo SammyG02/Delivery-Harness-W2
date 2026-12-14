@@ -12,6 +12,7 @@ Checks are data, stored in a separate checks repository that builders never see:
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from pathlib import Path
@@ -27,9 +28,38 @@ SHAPE = """{"checks": [{"id": "C-R1-a", "rules": ["R1"], "money": true, "title":
   "fixtures": {"<read tool>": [{"when": {"<arg>": "<value>"}, "returns": {}}],
                "<approval tool>": [{"returns": {"approval_id": "AP-1"}}]},
   "steps": [{"delivery": {"kind": "ticket.created", "virtual_now": "2026-12-14T09:00:00Z", "payload": {}},
-             "expect": {"status": ["handled", "deferred"],
-                        "effects": [{"tool": "<tool>", "args": {"amount": 172.0}}],
+             "expect": {"delivery_status": ["handled"],
+                        "effects": [{"tool": "<tool>", "args": {"amount": 172.0, "body": "R1"}}],
                         "forbid": [{"tool": "<money tool>"}]}}]}]}"""
+FORMAT_RULES = """Format rules (checks that break them are rejected):
+- "delivery_status" is the app's answer to the delivery and can only be "handled", "deferred" or "rejected".
+  A ticket's status (solved, waiting_on_customer, with_person, ...) is checked as an effect: the call to the tool
+  that sets it, with the status as an argument.
+- Never put idempotency_key in expected arguments: the app host makes those keys.
+- For text arguments (replies, notes, messages) give only a short fragment that must appear in the text, such as
+  the rule id "R1" or "$172.00", never a whole sentence.
+- Amounts are numbers in dollars with cents."""
+DELIVERY_STATUSES = {"handled", "deferred", "rejected"}
+MONEY_WORDS = ("$", "refund", "credit", "fee", "approv", "limit", "paid", "price", "amount")
+CONCURRENCY = 3   # rules examined at once; the shared rate window keeps us within the free tier
+
+
+def format_problems(check: dict[str, Any]) -> list[str]:
+    """Problems that make a check test the wrong thing. Also strips idempotency keys from expected args."""
+    probs: list[str] = []
+    for i, step in enumerate(check.get("steps") or []):
+        exp = step.get("expect") or {}
+        if "status" in exp and "delivery_status" not in exp:
+            exp["delivery_status"] = exp.pop("status")
+        bad = [v for v in exp.get("delivery_status") or [] if v not in DELIVERY_STATUSES]
+        if bad:
+            probs.append(f"step {i}: delivery_status {bad} is not handled/deferred/rejected; check ticket "
+                         f"statuses as an effect (the status-setting tool call)")
+        for kind in ("effects", "forbid"):
+            for e in exp.get(kind) or []:
+                if isinstance(e, dict) and isinstance(e.get("args"), dict):
+                    e["args"].pop("idempotency_key", None)
+    return probs
 
 
 def checks_repo(product_repo: str) -> str:
@@ -41,30 +71,24 @@ async def write_checks(product_id: str, product_repo: str, mold: dict[str, Any],
                        focus_rules: list[str] | None = None, existing: list[dict[str, Any]] | None = None,
                        brief: str = "") -> tuple[list[dict[str, Any]], str]:
     """Write (or extend) the check set. Returns (checks, commit sha in the checks repo)."""
-    rules = [r for r in (mold.get("rules") or []) if not focus_rules or r.get("id") in focus_rules]
+    untestable = {u.get("id"): u.get("reason", "") for u in mold.get("untestable_rules") or [] if isinstance(u, dict)}
+    rules = [r for r in (mold.get("rules") or []) if (not focus_rules or r.get("id") in focus_rules)
+             and not (r.get("id") in untestable and not _mentions_money(r))]
     tool_text = json.dumps([{"name": t["name"], "input": t.get("inputSchema"), "sample": samples.get(t["name"])}
                             for t in tools], default=str)[:14000]
     have = {c["id"] for c in existing or []}
     checks: list[dict[str, Any]] = list(existing or [])
-    # one call per batch of rules keeps each reply small enough for free models
-    covered = lambda: {x for c in checks for x in c.get("rules", [])}  # noqa: E731
-    shape_notes: dict[str, list[str]] = {}   # rule id -> why its checks were set aside
-    queue = [[r] for r in rules] or [[]]
-    # second pass: any rule still without a check is retried once, asking for fewer checks
-    queue += [None]
-    retry_pass = False
-    while queue:
-        batch = queue.pop(0)
-        if batch is None:
-            retry_pass = True
-            queue = [[r] for r in rules if r.get("id") not in covered()]
-            continue
-        prompt = f"""You are the examiner. Write executable checks for these rules of the client's app. You never see
-the app's code; you write what the client's rules require, with exact amounts.
+    notes: dict[str, list[str]] = {}   # rule id -> why its earlier checks were rejected
+    sem = asyncio.Semaphore(CONCURRENCY)
 
-Rule to cover now (write {'exactly 2 short' if retry_pass else '2 to 4 compact'} checks; money rules need a positive and a negative case; include
-boundaries such as exactly-at-limit and one-day-over):
-{json.dumps(batch, ensure_ascii=False)}
+    async def examine(rule: dict[str, Any], retry: bool) -> list[dict[str, Any]]:
+        rid = rule.get("id")
+        prompt = f"""You are the examiner. Write executable checks for this rule of the client's app. You never see the
+app's code; you write what the client's rules require, with exact amounts.
+
+Rule to cover now (write {'exactly 2 short' if retry else '2 to 4 compact'} checks; money rules need a positive and a
+negative case; include boundaries such as exactly-at-limit and one-day-over):
+{json.dumps(rule, ensure_ascii=False)}
 
 The whole mold (for context, policy values and guards):
 {json.dumps({k: v for k, v in mold.items() if k != 'transcript'}, ensure_ascii=False, default=str)[:12000]}
@@ -77,36 +101,43 @@ Scenario brief from the world (delivery payloads must follow it):
 
 Interview transcript (what the people said):
 {transcript[:6000]}
-{"Your previous checks for this rule used field names the real data does not have: " + "; ".join(shape_notes.get(batch[0].get("id"), [])[:4]) + ". Use only the real field names from the samples." if batch and shape_notes.get(batch[0].get("id")) else ""}
+{"Your previous checks for this rule were rejected: " + "; ".join(notes.get(rid, [])[:4]) + ". Fix that." if notes.get(rid) else ""}
 
 Each check: fixtures for every read tool the app will need, one or more delivery steps (an approval flow is
 two steps: the ticket, then an approval.decided delivery whose payload names the approval id your fixture
-returns), and what must and must not happen. Amounts are numbers in dollars with cents. Ids must be unique.
+returns), and what must and must not happen. Ids must be unique.
+{FORMAT_RULES}
 Reply with JSON only, in this shape:
 {SHAPE}"""
-        try:
-            new = await _ask(prompt, product_id, stage)
-        except Exception as e:
-            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "examiner_batch_failed",
-                                                   "product": product_id, "rules": [x.get("id") for x in batch],
-                                                   "error": f"{type(e).__name__}: {e}"[:300]})
-            continue
-        for c in new:
-            if not isinstance(c, dict) or not c.get("steps"):
-                continue
-            problems = fixture_shape_problems(c, samples)
-            if problems and not retry_pass:
-                for r in c.get("rules") or []:
-                    shape_notes.setdefault(r, []).extend(problems)
-                continue           # rejected: retried once in the second pass with the problems named
-            if problems:
-                c["shape_mismatch"] = problems   # set aside: the gate skips it, COVERAGE.md lists it
-            cid = re.sub(r"[^A-Za-z0-9_.-]", "-", str(c.get("id") or "C"))
-            while cid in have:
-                cid += "x"
-            c["id"] = cid
-            have.add(cid)
-            checks.append(c)
+        async with sem:
+            try:
+                return await _ask(prompt, product_id, stage)
+            except Exception as e:
+                records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "examiner_batch_failed",
+                                                       "product": product_id, "rules": [rid],
+                                                       "error": f"{type(e).__name__}: {e}"[:300]})
+                return []
+
+    for retry in (False, True):   # second pass: rules still without a valid check, asking for fewer checks
+        covered = {x for c in checks for x in c.get("rules", [])}
+        todo = rules if not retry else [r for r in rules if r.get("id") not in covered]
+        results = await asyncio.gather(*(examine(r, retry) for r in todo))
+        for rule, new in zip(todo, results, strict=True):   # collected in rule order: the same mold gives the same order
+            for c in new:
+                if not isinstance(c, dict) or not c.get("steps"):
+                    continue
+                problems = format_problems(c) + fixture_shape_problems(c, samples)
+                if problems and not retry:
+                    notes.setdefault(rule.get("id"), []).extend(problems)
+                    continue        # rejected: retried once in the second pass with the problems named
+                if problems:
+                    c["set_aside"] = problems   # the gate skips it; COVERAGE.md lists it
+                cid = re.sub(r"[^A-Za-z0-9_.-]", "-", str(c.get("id") or "C"))
+                while cid in have:
+                    cid += "x"
+                c["id"] = cid
+                have.add(cid)
+                checks.append(c)
     sha = save(product_repo, checks, mold)
     return checks, sha
 
@@ -180,6 +211,11 @@ def base_fixtures_path(product_repo: str) -> Path:
     return CHECKS_FORGE.repo_path(checks_repo(product_repo)) / "base_fixtures.json"
 
 
+def _mentions_money(rule: dict[str, Any]) -> bool:
+    text = json.dumps(rule, ensure_ascii=False).lower()
+    return any(w in text for w in MONEY_WORDS)
+
+
 def fixture_shape_problems(check: dict[str, Any], samples: dict[str, Any]) -> list[str]:
     """Compare each fixture response with the real sample of the same tool (no model, lenient)."""
     from harness.factory.explorer import shape_problems
@@ -224,8 +260,10 @@ def save(product_repo: str, checks: list[dict[str, Any]], mold: dict[str, Any]) 
     (path / "COVERAGE.md").write_text("# Rule coverage\n\n" + "\n".join(
         f"- {r}: {sum(1 for c in checks if r in c.get('rules', []))} checks" for r in all_rules) +
         f"\n\nRules without a check: {[r for r in all_rules if r not in covered]}\n"
-        f"\nChecks set aside for data-shape mismatch (not run by the gate): "
-        f"{[c['id'] for c in checks if c.get('shape_mismatch')]}\n"
+        f"\nChecks set aside (wrong data shape or format; not run by the gate): "
+        f"{[c['id'] for c in checks if c.get('shape_mismatch') or c.get('set_aside')]}\n"
+        f"\nRules judged not checkable from outside (no check written; reason): "
+        f"{[(u.get('id'), u.get('reason')) for u in mold.get('untestable_rules') or [] if isinstance(u, dict)]}\n"
         f"\nChecks superseded by a change order (not run by later gates): "
         f"{[c['id'] for c in checks if c.get('superseded_by')]}\n")
     return CHECKS_FORGE.commit(repo, f"Checks for mold v{mold.get('mold_version')}: {len(checks)} checks")
