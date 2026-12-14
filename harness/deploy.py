@@ -26,7 +26,8 @@ from harness.core import config, records, store
 _procs: dict[tuple[str, str], subprocess.Popen] = {}
 inflight: dict[tuple[str, str], int] = {}
 
-MODEL_ENV = ("OPENROUTER_API_KEY", "HARNESS_MODELS", "HARNESS_FREE_ONLY", "HARNESS_RPM",
+MODEL_ENV = ("OPENROUTER_API_KEY", "HARNESS_MODELS", "HARNESS_FREE_ONLY", "HARNESS_RPM", "HARNESS_BUILD_RPM",
+             "HARNESS_REQUEST_CAP", "HARNESS_READER_MODELS",          # apps obey the run's cap and limits too
              "SIMHOURS_MODEL_OPENAI_BASE_URL", "SIMHOURS_MODEL_ANTHROPIC_BASE_URL", "SIMHOURS_MODEL_API_KEY",
              "SIMHOURS_BUDGET_USD")
 

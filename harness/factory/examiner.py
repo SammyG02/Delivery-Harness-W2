@@ -140,11 +140,19 @@ an empty list). Use the shape of the sample response when one is given. Tools:
 Context (the client's mold, abridged): {json.dumps(mold.get("rules"), ensure_ascii=False, default=str)[:4000]}
 
 Reply with JSON only: {{"<tool name>": <default response>, ...}}"""
-    r = await llm.chat([{"role": "system", "content": "You write neutral test data. JSON only."},
-                        {"role": "user", "content": prompt}],
-                       purpose="examiner.base_fixtures", product=product_id, stage=stage, max_tokens=6000,
-                       timeout_s=300, models=routing.route("examine")["models"])
-    data = llm.parse_json(r.text)
+    try:
+        r = await llm.chat([{"role": "system", "content": "You write neutral test data. JSON only."},
+                            {"role": "user", "content": prompt}],
+                           purpose="examiner.base_fixtures", product=product_id, stage=stage, max_tokens=6000,
+                           timeout_s=300, models=routing.route("examine")["models"])
+    except llm.LLMError as e:   # no defaults: checks then rely on their own fixtures only
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "base_fixtures_failed",
+                                               "product": product_id, "error": str(e)[:300]})
+        return {}
+    try:
+        data = llm.parse_json(r.text)
+    except ValueError:
+        data = {}
     base = {k: [{"returns": v}] for k, v in data.items() if k in {t["name"] for t in readers}}
     repo = checks_repo(product_repo)
     path, _ = CHECKS_FORGE.ensure_repo(repo, "Examiner checks (holdout). Builders have no access to this repository.")
@@ -170,6 +178,28 @@ def fixture_shape_problems(check: dict[str, Any], samples: dict[str, Any]) -> li
     return probs
 
 
+def supersede(checks: list[dict[str, Any]], effective_from: str, order_id: str) -> tuple[list[dict[str, Any]], int]:
+    """A change makes older checks dated at or after its effective time possibly wrong (they expect the old
+    policy). Those are set aside for later gates (kept in the repo, marked, listed in COVERAGE.md); the
+    examiner writes new checks for the changed rules. Checks dated before the change stay valid."""
+    eff = _ts(effective_from)
+    n = 0
+    for c in checks:
+        dates = [_ts((s.get("delivery") or {}).get("virtual_now", "")) for s in c.get("steps") or []]
+        if eff and not c.get("superseded_by") and any(d and d >= eff for d in dates):
+            c["superseded_by"] = order_id
+            n += 1
+    return checks, n
+
+
+def _ts(s: str) -> float | None:
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
 def save(product_repo: str, checks: list[dict[str, Any]], mold: dict[str, Any]) -> str:
     repo = checks_repo(product_repo)
     path, _ = CHECKS_FORGE.ensure_repo(repo, "Examiner checks (holdout). Builders have no access to this repository.")
@@ -180,7 +210,9 @@ def save(product_repo: str, checks: list[dict[str, Any]], mold: dict[str, Any]) 
         f"- {r}: {sum(1 for c in checks if r in c.get('rules', []))} checks" for r in all_rules) +
         f"\n\nRules without a check: {[r for r in all_rules if r not in covered]}\n"
         f"\nChecks set aside for data-shape mismatch (not run by the gate): "
-        f"{[c['id'] for c in checks if c.get('shape_mismatch')]}\n")
+        f"{[c['id'] for c in checks if c.get('shape_mismatch')]}\n"
+        f"\nChecks superseded by a change order (not run by later gates): "
+        f"{[c['id'] for c in checks if c.get('superseded_by')]}\n")
     return CHECKS_FORGE.commit(repo, f"Checks for mold v{mold.get('mold_version')}: {len(checks)} checks")
 
 

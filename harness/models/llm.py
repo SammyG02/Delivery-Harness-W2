@@ -208,7 +208,7 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                tool_choice: Any = None, max_tokens: int = 2000, temperature: float = 0.0,
                timeout_s: float = 90.0, models: list[str] | None = None,
                endpoint: Endpoint | None = None, json_mode: bool = False) -> Result:
-    if _killed:
+    if _killed or (config.DATA / "KILL").exists():   # kill switch: touch <HARNESS_DATA>/KILL
         raise BudgetStop("kill switch is on")
     ep = endpoint or default_endpoint()
     if not ep.api_key:

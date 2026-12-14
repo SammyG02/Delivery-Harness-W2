@@ -1,7 +1,5 @@
 import asyncio
 
-import pytest
-
 from harness.factory import explorer
 from harness.factory.examiner import fixture_shape_problems
 from harness.models import llm
@@ -73,3 +71,24 @@ def test_explorer_reads_brief_and_samples_only_safe_tools(monkeypatch, tmp_path)
     samples = asyncio.run(explorer.sample(w, "p", tools, brief, {}, ""))
     assert samples == {"helpdesk_list_tickets": {"tickets": [{"ticket_id": "T-1"}]}}
     assert w.calls == ["helpdesk_list_tickets"]     # never practice_reset, mark_build_complete or refund
+
+
+def test_change_supersedes_checks_dated_at_or_after_it():
+    from harness.factory.examiner import supersede
+    checks = [{"id": "before", "steps": [{"delivery": {"virtual_now": "2026-12-14T09:00:00Z"}}]},
+              {"id": "after", "steps": [{"delivery": {"virtual_now": "2026-12-20T09:00:00Z"}}]},
+              {"id": "flow", "steps": [{"delivery": {"virtual_now": "2026-12-14T09:00:00Z"}},
+                                       {"delivery": {"virtual_now": "2026-12-14T15:00:00Z"}}]}]
+    out, n = supersede(checks, "2026-12-14T14:00:00Z", "chg-1")
+    assert n == 2 and [c["id"] for c in out if c.get("superseded_by")] == ["after", "flow"]
+
+
+def test_kill_switch_file_stops_model_calls(tmp_path, monkeypatch):
+    from harness.core import config
+    monkeypatch.setattr(config, "DATA", tmp_path)
+    (tmp_path / "KILL").write_text("stop")
+    try:
+        asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="test"))
+        raise AssertionError("kill switch did not stop the call")
+    except llm.BudgetStop:
+        pass

@@ -67,14 +67,22 @@ async def deliver(product_id: str, request_id: str, kind: str, virtual_now: str,
     if eid:
         _inflight[f"{product_id}:event:{eid}"] = fut
     t0 = time.monotonic()
+    budget_end = time.monotonic() + deadline_s(product_id)   # one budget for the whole answer
     try:
-        res = await _forward(product_id, request_id, kind, virtual_now, payload)
+        res = await _forward(product_id, request_id, kind, virtual_now, payload, budget_end)
+        # the version process could not be reached (e.g. it died): one more try on the current live version,
+        # only with time left in the same budget, so the answer is never pushed past the deadline
+        if res.get("_error") and res.get("_unreachable") and budget_end - time.monotonic() > 5:
+            res = await _forward(product_id, request_id, kind, virtual_now, payload, budget_end)
     except Exception as e:  # never let an exception lose the delivery
         res = {"request_id": request_id, "status": "rejected", "served_by_version": None,
-               "summary": f"harness error: {type(e).__name__}"}
-    store.put_delivery(key, product_id, request_id, res, res.get("served_by_version"))
-    if eid:
-        store.put_delivery(f"{product_id}:event:{eid}", product_id, request_id, res, res.get("served_by_version"))
+               "summary": f"harness error: {type(e).__name__}", "_error": True}
+    res.pop("_unreachable", None)
+    failed = res.pop("_error", False)
+    if not failed:   # a failure is not stored, so Sim Hours' retry (same request_id) gets a real second chance
+        store.put_delivery(key, product_id, request_id, res, res.get("served_by_version"))
+        if eid:
+            store.put_delivery(f"{product_id}:event:{eid}", product_id, request_id, res, res.get("served_by_version"))
     fut.set_result(res)
     _inflight.pop(key, None)
     if eid:
@@ -84,7 +92,7 @@ async def deliver(product_id: str, request_id: str, kind: str, virtual_now: str,
 
 
 async def _forward(product_id: str, request_id: str, kind: str, virtual_now: str,
-                   payload: dict[str, Any]) -> dict[str, Any]:
+                   payload: dict[str, Any], budget_end: float) -> dict[str, Any]:
     p = store.get_product(product_id)
     if not p or not p.get("live_version"):
         return {"request_id": request_id, "status": "rejected", "served_by_version": None,
@@ -92,22 +100,26 @@ async def _forward(product_id: str, request_id: str, kind: str, virtual_now: str
     version = p["live_version"]
     v = store.get_version(product_id, version)
     assert v is not None
-    budget = deadline_s(product_id)
+    budget = max(1.0, budget_end - time.monotonic())
     body = {"request_id": request_id, "kind": kind, "virtual_now": virtual_now, "payload": payload}
     deploy.inflight[(product_id, version)] = deploy.inflight.get((product_id, version), 0) + 1
     task = asyncio.get_running_loop().create_task(_post(v["port"], body))
     try:
         app_res = await asyncio.wait_for(asyncio.shield(task), timeout=budget)
         status = app_res.get("status") if app_res.get("status") in ("handled", "deferred", "rejected") else "handled"
-        return {"request_id": request_id, "status": status, "served_by_version": version,
-                "summary": str(app_res.get("summary", ""))[:2000]}
+        out = {"request_id": request_id, "status": status, "served_by_version": version,
+               "summary": str(app_res.get("summary", ""))[:2000]}
+        if app_res.get("retryable"):   # e.g. the world was down: answer now, but let a retry try again
+            out["_error"] = True
+        return out
     except asyncio.TimeoutError:
         task.add_done_callback(lambda t: _late(product_id, request_id, version, t))
         return {"request_id": request_id, "status": "deferred", "served_by_version": version,
                 "summary": "accepted; the app is still working on it and will finish it"}
     except Exception as e:
         return {"request_id": request_id, "status": "rejected", "served_by_version": version,
-                "summary": f"app error: {type(e).__name__}"}
+                "summary": f"app error: {type(e).__name__}", "_error": True,
+                "_unreachable": isinstance(e, (httpx.ConnectError, httpx.RemoteProtocolError))}
     finally:
         if task.done():
             deploy.inflight[(product_id, version)] -= 1

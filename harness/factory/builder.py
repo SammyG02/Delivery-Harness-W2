@@ -7,6 +7,7 @@ separate repository. The list and hashes of every input file are written to ledg
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import shutil
@@ -194,7 +195,8 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
                          "long). Write smaller files: split code into several modules of under 300 lines."})
         for tc, args in calls:
             name = tc["function"]["name"]
-            out = _do(wd, name, args, res)
+            # in a thread: run_tests can take minutes and must not block live deliveries on the engine loop
+            out = await asyncio.to_thread(_do, wd, name, args, res)
             msgs.append({"role": "tool", "tool_call_id": tc.get("id", name), "content": out[:READ_CHUNK + 400]})
             _log(wd, build_id, step, name, args, out)
             if name == "write_file":
@@ -205,7 +207,7 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
             msgs.append({"role": "user", "content": "You have read enough. Write app/handlers.py now (the whole "
                          "file), then tests, then run_tests."})
             res.last_write_step = step
-    res.tests_passed, out = run_tests(wd)
+    res.tests_passed, out = await asyncio.to_thread(run_tests, wd)
     res.files = {str(p.relative_to(wd)): _sha(p) for p in sorted((wd / "app").rglob("*.py"))}
     records.append("ledger/builds.jsonl", {
         "at": records.now_iso(), "product": product_id, "build_id": build_id, "event": "result",

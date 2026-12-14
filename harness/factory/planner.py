@@ -27,11 +27,17 @@ Mold:
 {json.dumps(mold, ensure_ascii=False, default=str)[:20000]}
 
 Reply with JSON only: {{"params": {{}}, "issues": [{{"title": "...", "body": "...", "rules": ["R1"]}}]}}"""
-    r = await llm.chat([{"role": "system", "content": "You plan software builds precisely. JSON only."},
-                        {"role": "user", "content": prompt}],
-                       purpose="planner", product=product_id, stage="plan", max_tokens=6000, timeout_s=420,
-                       models=routing.route("plan")["models"])
-    out = llm.parse_json(r.text)
+    out: dict[str, Any] = {}
+    for _attempt in range(2):   # a broken or cut-off reply is asked once more
+        try:
+            r = await llm.chat([{"role": "system", "content": "You plan software builds precisely. JSON only."},
+                                {"role": "user", "content": prompt}],
+                               purpose="planner", product=product_id, stage="plan", max_tokens=6000, timeout_s=420,
+                               models=routing.route("plan")["models"])
+            out = llm.parse_json(r.text)
+            break
+        except ValueError:
+            continue
     params = out.get("params") or {}
     mold = dict(mold)
     mold["policy"] = {"versions": [{"effective_from": None, "params": params, "source": "mold v1 rules"}]}

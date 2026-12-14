@@ -224,42 +224,53 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
                                           order.get("client_name", ""), view, tools, brief)
     samples = await explorer.sample(factory, product_id, tools, brief, view, conv.transcript())
     _save_surface(product_id, brief, samples)
-    deadline = mold.get("delivery_deadline_s") or (view.get("delivery_deadline_s") if isinstance(view, dict) else None)
+    # the world's own value wins; the mold's (written by a model) is only a fallback
+    deadline = (view.get("delivery_deadline_s") if isinstance(view, dict) else None) or mold.get("delivery_deadline_s")
     if deadline:
         store.update_product_data(product_id, delivery_deadline_s=deadline)
     _ledger_stage(product_id, order, "analyse", t0, "ok",
                   note=f"{len(conv.log)} questions; brief {len(brief)} chars; samples from {sorted(samples)}")
 
-    # plan: policy values as data + issues
-    t0 = time.time()
-    _set(order["order_id"], "building", "plan")
-    mold, plan_issues = await planner.plan(product_id, mold)
-    FORGE.ensure_repo(repo)
-    issues = [{"number": FORGE.create_issue(repo, i["title"], i.get("body", "") + f"\n\nRules: {i.get('rules')}"),
-               "title": i["title"], "body": i.get("body", "")} for i in plan_issues]
-    _ledger_stage(product_id, order, "plan", t0, "ok", note=f"{len(issues)} issues")
+    issues: list[dict[str, Any]] = []
+    staging: Path | None = None
+    info: dict[str, Any] = {}
+    try:
+        # plan: policy values as data + issues
+        t0 = time.time()
+        _set(order["order_id"], "building", "plan")
+        mold, plan_issues = await planner.plan(product_id, mold)
+        FORGE.ensure_repo(repo)
+        issues = [{"number": FORGE.create_issue(repo, i["title"], i.get("body", "") + f"\n\nRules: {i.get('rules')}"),
+                   "title": i["title"], "body": i.get("body", "")} for i in plan_issues]
+        _ledger_stage(product_id, order, "plan", t0, "ok", note=f"{len(issues)} issues")
 
-    # examine (holdout checks) — before the build, so the checks cannot follow the code
-    t0 = time.time()
-    _set(order["order_id"], "building", "examine")
-    await examiner.write_base_fixtures(product_id, repo, mold, tools, samples)
-    checks, checks_sha = await examiner.write_checks(product_id, repo, mold, conv.transcript(), tools, samples,
-                                                     brief=brief)
-    _ledger_stage(product_id, order, "examine", t0, "ok" if checks else "no checks",
-                  commit=checks_sha, note=f"{len(checks)} checks")
+        # examine (holdout checks) — before the build, so the checks cannot follow the code
+        t0 = time.time()
+        _set(order["order_id"], "building", "examine")
+        await examiner.write_base_fixtures(product_id, repo, mold, tools, samples)
+        checks, checks_sha = await examiner.write_checks(product_id, repo, mold, conv.transcript(), tools, samples,
+                                                         brief=brief)
+        _ledger_stage(product_id, order, "examine", t0, "ok" if checks else "no checks",
+                      commit=checks_sha, note=f"{len(checks)} checks")
 
-    # implement + gate
-    staging, info = await _build_and_gate(order, product_id, mold, tools, issues, None, checks_sha, repo,
-                                          repeat_money=3, rounds=BUILD_ROUNDS, samples=samples, brief=brief)
+        # implement + gate
+        staging, info = await _build_and_gate(order, product_id, mold, tools, issues, None, checks_sha, repo,
+                                              repeat_money=3, rounds=BUILD_ROUNDS, samples=samples, brief=brief)
+    except Exception as e:   # a model outage must not keep the run from reaching the shift
+        info = {"error": f"{type(e).__name__}: {e}"[:300]}
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "build_pipeline_failed",
+                                               "order_id": order["order_id"], "error": traceback.format_exc()[-3000:]})
     if staging is None and ON_GATE_FAIL != "runtime":
-        raise RuntimeError(f"no build passed the gate after {info.get('rounds')} rounds ({info.get('gate')})")
-    title = "Initial release" if staging else "Initial release on the generic runtime (no build passed the gate)"
+        raise RuntimeError(f"no build passed the gate ({info.get('gate') or info.get('error')})")
+    title = "Initial release" if staging else \
+        f"Initial release on the generic runtime (no gated build: {info.get('gate') or info.get('error')})"
     version, sha, app_dir, repo_url = _release(order, product_id, mold, staging / "app" if staging else None,
                                                [i["number"] for i in issues], title, info)
     await _start(order, product_id, version, app_dir)
     await deploy.switch(product_id, version)
     release = {"product_id": product_id, "version": version, "repo_url": repo_url, "commit_sha": sha,
-               "notes": f"{'built app' if staging else 'generic runtime fallback'}; gate {info.get('gate')}; "
+               "notes": f"{'built app' if staging else 'generic runtime fallback'}; "
+                        f"gate {info.get('gate') or info.get('error')}; "
                         f"{len(conv.log)} questions; mold v{mold.get('mold_version')}"}
     await factory.call("mark_build_complete", {"order_id": order["order_id"], "release": release})
     _record_release(order, release)
@@ -286,7 +297,18 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     records.append(f"conversations/{product_id}/{order['order_id']}.jsonl", {
         "at": records.now_iso(), "order_id": order["order_id"], "round": 0, "persona_id": "change_order",
         "question": None, "answer": order.get("request_text"), "virtual_now": effective})
-    change = await planner.plan_change(product_id, old_mold, order.get("request_text", ""), effective)
+    live_app = live_dir / "app" if (live_dir / "app" / "handlers.py").exists() else None
+    try:
+        try:
+            change = await planner.plan_change(product_id, old_mold, order.get("request_text", ""), effective)
+        except Exception:   # one retry: a model hiccup must not lose the change
+            change = await planner.plan_change(product_id, old_mold, order.get("request_text", ""), effective)
+    except Exception:
+        if live_app is not None:
+            raise          # a built app needs a planned change; the old version stays live
+        # the generic runtime reads the change text from the mold, so no plan is needed to apply it
+        change = {"kind": "logic", "params": {}, "new_params": {}, "rules_changed": [],
+                  "issue": {"title": f"Change order {order['order_id']}", "body": order.get("request_text", "")}}
     mold = planner.add_policy_version(old_mold, {**(change.get("params") or {}), **(change.get("new_params") or {})},
                                       effective, f"change:{order['order_id']}")
     mold.setdefault("changes", []).append({"order_id": order["order_id"], "effective_from": effective,
@@ -299,17 +321,20 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
                                 f"{order.get('request_text')}\n\n{issue.get('body', '')}\nEffective from {effective}.")
     _ledger_stage(product_id, order, "plan", t0, change["kind"], note=f"rules {change.get('rules_changed')}")
 
-    # examine: add checks for the changed rules (cases opened after the change)
+    # examine: add checks for the changed rules (cases opened after the change); the generic runtime is not gated
     t0 = time.time()
     _set(order["order_id"], "building", "examine")
-    checks, checks_sha = await examiner.write_checks(
+    existing, superseded = examiner.supersede(examiner.load(p["repo"]), effective, order["order_id"])
+    checks, checks_sha = (existing, "") if live_app is None else await examiner.write_checks(
         product_id, p["repo"], mold, f"Change order (effective {effective}): {order.get('request_text')}", tools,
-        samples, focus_rules=change.get("rules_changed") or None, existing=examiner.load(p["repo"]), brief=brief)
-    _ledger_stage(product_id, order, "examine", t0, "ok", commit=checks_sha, note=f"{len(checks)} checks")
+        samples, focus_rules=change.get("rules_changed") or None, existing=existing, brief=brief)
+    _ledger_stage(product_id, order, "examine", t0, "ok", commit=checks_sha,
+                  note=f"{len(checks)} checks; {superseded} older checks dated after the change set aside")
 
-    live_app = live_dir / "app" if (live_dir / "app" / "handlers.py").exists() else None
     issues = [{"number": number, "title": issue.get("title", "change"), "body": issue.get("body", "")}]
-    if change["kind"] == "logic" or live_app is None:
+    if live_app is None:   # generic runtime: it reads the mold, so the new mold is the whole change
+        staging, info = None, {"build_id": "mold-only (generic runtime)", "gate": "not gated (generic runtime)"}
+    elif change["kind"] == "logic":
         staging, info = await _build_and_gate(order, product_id, mold, tools, issues, live_app, checks_sha,
                                               p["repo"], repeat_money=1, rounds=2, samples=samples, brief=brief)
     else:   # values only: same code, new policy version, still through the gate
@@ -327,11 +352,11 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
                       note=f"params change: {g.passed}/{g.total} checks")
         info = {"gate": f"{g.passed}/{g.total}", "build_id": "params-only"}
         staging = staging if g.released else None
-    if staging is None:
+    if staging is None and live_app is not None:
         raise RuntimeError(f"change blocked by the gate ({info.get('gate')}); the old version stays live")
 
-    version, sha, app_dir, repo_url = _release(order, product_id, mold, staging / "app", [number],
-                                               f"Change order {order['order_id']}", info)
+    version, sha, app_dir, repo_url = _release(order, product_id, mold, staging / "app" if staging else None,
+                                               [number], f"Change order {order['order_id']}", info)
     await _start(order, product_id, version, app_dir)          # new version beside the old one
     t0 = time.time()
     old = await deploy.switch(product_id, version)

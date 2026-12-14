@@ -9,7 +9,6 @@ baseline the builder's generated code replaces. Guards here are code, not prompt
 """
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import os
@@ -288,7 +287,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                         out = f"ERROR: {e.message}"
             messages.append({"role": "tool", "tool_call_id": tc.get("id", name),
                              "content": out if isinstance(out, str) else json.dumps(out, default=str)[:6000]})
-    return {"status": "deferred", "summary": "step limit reached without finishing; left for a person"}
+    return {"status": "rejected", "summary": "step limit reached without finishing; not handled"}
 
 
 async def health(_: Request) -> JSONResponse:
@@ -300,7 +299,7 @@ async def deliver(request: Request) -> JSONResponse:
     try:
         res = await handle(body)
     except llm.LLMError as e:
-        res = {"status": "deferred", "summary": f"model unavailable ({type(e).__name__}); left for a person"}
+        res = {"status": "rejected", "summary": f"model unavailable ({type(e).__name__}); not handled"}
     records.append(f"deliveries/app-{PRODUCT}.jsonl", {"at": records.now_iso(), "version": VERSION,
                                                        "request_id": body.get("request_id"), "result": res})
     return JSONResponse(res)

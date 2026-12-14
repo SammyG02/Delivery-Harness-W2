@@ -22,7 +22,7 @@ from starlette.routing import Route
 
 from harness.core import records
 from harness.models import routing
-from harness.world import World
+from harness.world import World, WorldError
 
 from harness.apphost.context import Ctx, GuardError
 from harness.apphost.state import State
@@ -66,11 +66,15 @@ async def deliver(request: Request) -> JSONResponse:
         res = await handlers.handle(ctx)
         if not isinstance(res, dict) or res.get("status") not in ("handled", "deferred", "rejected"):
             res = {"status": "handled", "summary": str(res)[:500]}
-    except GuardError as e:
-        res = {"status": "deferred", "summary": f"stopped by the money guard: {e}"}
+    except GuardError as e:   # "rejected": nothing will finish this case later (unlike "deferred")
+        res = {"status": "rejected", "summary": f"stopped by the money guard: {e}"}
         _issue("guard", body, str(e))
+    except WorldError as e:   # the world failed even after retries: a later retry of this delivery may work
+        res = {"status": "rejected", "summary": f"app error (world unavailable: {e.tool}); not handled",
+               "retryable": e.transient}
+        _issue("world", body, str(e))
     except Exception as e:
-        res = {"status": "deferred", "summary": f"app error ({type(e).__name__}); left for a person"}
+        res = {"status": "rejected", "summary": f"app error ({type(e).__name__}); not handled"}
         _issue("error", body, traceback.format_exc()[-2000:])
     records.append(f"deliveries/app-{PRODUCT}.jsonl", {"at": records.now_iso(), "version": VERSION,
                                                        "request_id": body.get("request_id"),

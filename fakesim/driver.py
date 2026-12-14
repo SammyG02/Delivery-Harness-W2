@@ -224,7 +224,6 @@ async def run(a: argparse.Namespace) -> int:
     print("change order (traffic continues)")
     ch = {"order_id": f"chg-{run_id}", "run_id": run_id, "kind": "change", "product_id": pid,
           "client_name": "Halden Trail", "request_text": CHANGE_TEXT, "world": world, "virtual_now": CHANGE_AT}
-    t_change = time.monotonic()
     acc2, _, _ = await sim.call("submit_order", ch)
     print(f"  submit_order(change): {acc2}")
     during_task = asyncio.gather(*(shift.ticket(t) for t in during))

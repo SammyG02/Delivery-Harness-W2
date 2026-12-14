@@ -142,7 +142,14 @@ async def _respond(send: Any, status: int, obj: dict[str, Any]) -> None:
 
 async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
     if scope["type"] == "lifespan":
-        return await _mcp_app(scope, receive, send)
+        async def lifespan_receive() -> dict[str, Any]:
+            msg = await receive()
+            if msg["type"] == "lifespan.shutdown":
+                # stop every app version here: uvicorn re-raises SIGTERM after shutdown, so code after
+                # uvicorn.run() (a finally block) never runs
+                deploy.stop_all()
+            return msg
+        return await _mcp_app(scope, lifespan_receive, send)
     if scope["type"] != "http":
         return await _mcp_app(scope, receive, send)
     path = scope.get("path", "")
@@ -234,10 +241,7 @@ def main() -> None:
         records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "resume_order",
                                                "order_id": o["order_id"], "state": o["state"]})
         engine.submit(orders.process(o["order_id"]))
-    try:
-        uvicorn.run(app, host="0.0.0.0", port=config.PORT, log_level="info", timeout_keep_alive=30)
-    finally:
-        deploy.stop_all()
+    uvicorn.run(app, host="0.0.0.0", port=config.PORT, log_level="info", timeout_keep_alive=30)
 
 
 if __name__ == "__main__":
