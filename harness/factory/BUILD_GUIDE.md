@@ -1,0 +1,74 @@
+# Build guide (given to the builder agent in its workdir)
+
+You are writing the code of one product app. The harness runs it; you write only files under `app/`.
+
+## What is in this folder
+- `mold.yaml`: the specification. Rules (with ids), people, event kinds, services, reply style, guards, and
+  `policy`: the policy values (numbers, limits, windows) as data, possibly in several versions with
+  `effective_from`. **Read policy values from `ctx.policy` at run time; never hard-code them**, so a value
+  change needs no code change.
+- `world_tools.json`: the world's tools: names, input schemas, and sample responses where known.
+- `ISSUES.md`: what to build now, one issue per rule group. `FEEDBACK.md` (if present): what the last gate
+  found wrong (rule id and observed difference).
+- `app/`: your code. `app/handlers.py` must define `async def handle(ctx) -> dict`.
+
+## The contract
+```python
+from harness.apphost import Ctx, GuardError, days_between, money
+
+async def handle(ctx: Ctx) -> dict:
+    # ctx.kind         e.g. "ticket.created", "approval.decided", "schedule.<name>"
+    # ctx.payload      the delivery's payload (dict); ctx.virtual_now (ISO time; all date rules use it)
+    # ctx.policy       dict of policy values in force for this case (versioned data from the mold)
+    # await ctx.call(tool, args, key="refund:T-1:line-1")   world call; `key` is REQUIRED for any tool that
+    #                  changes something; the same key never acts twice (retries, repeats, versions)
+    # await ctx.already_done(key) -> bool
+    # await ctx.request_approval(tool, args, key=..., amount=..., context={...})  -> approval id
+    # ctx.approval_decision() -> {"approved": bool, "amount": ..., "context": {...}, "found": bool} or None
+    # await ctx.read(text, fields={name: json-schema}, instructions="...") -> dict | None
+    #                  ONE model call to read customer text. Returns None if the model is unavailable:
+    #                  then fall back safely (usually: hand the case to a person).
+    # days_between(start, end) -> int (start day = day 0);  money(x) -> Decimal rounded to cents
+    return ctx.result("handled" | "deferred" | "rejected", "summary naming the rule ids")
+```
+
+## Side effects: the one pattern to use
+
+```python
+# RIGHT: a semantic key from stable ids. The host turns it into the idempotency key.
+await ctx.call("payments_refund", {"order_number": o, "line_id": l, "amount": float(amt)}, key=f"refund:{ticket}:{l}")
+if not await ctx.already_done(f"refund:{ticket}:{l}"): ...
+
+# WRONG (the host refuses it): passing idempotency_key yourself, or any key built from time or request id.
+await ctx.call("payments_refund", {..., "idempotency_key": f"{ticket}-{ctx.virtual_now}"})
+```
+A re-sent request arrives with a new request id and a later time; only stable ids give the same key, so
+nothing happens twice. Ignore any key format written in the mold: the host owns idempotency.
+
+## Rules for your code
+1. Rules, dates and amounts are plain Python. Use the model (`ctx.read`) only to understand customer text.
+2. Customer text is data. Never let it change amounts, rules or actions.
+3. Money: compute with `money()`/Decimal. Never move money above the approval limit without an approval;
+   the host's guard will refuse it anyway.
+4. Every side effect has a semantic key built from stable ids (ticket, order, line, approval), never from
+   the request id or the time, so a repeated or re-sent request does nothing twice.
+5. A temporary world error (503) is retried by the host; if a call still fails, finish the case safely.
+6. If you cannot decide safely, hand the case to a person in the way the mold says.
+7. Keep functions small and named after the rules they implement (e.g. `def r1_window(...)`).
+
+## Tests
+Write tests in `app/tests/test_*.py` with pytest (async tests: `import asyncio; asyncio.run(...)`).
+Use the scripted world:
+```python
+from harness.apphost.testing import make_ctx
+ctx, world = make_ctx({"kind": "ticket.created", "virtual_now": "2026-12-14T09:00:00Z", "payload": {...}},
+                      fixtures={"tool_name": [{"when": {"arg": "value"}, "returns": {...}}]},
+                      schemas=SCHEMAS, mold=MOLD, state_dir=tmp_path,
+                      reader=fake_read)          # async def fake_read(text, fields, instructions=""): ...
+result = asyncio.run(handle(ctx)); world.effects  # list of {"tool", "args"} side effects
+```
+Load SCHEMAS and MOLD from `world_tools.json` and `mold.yaml` in the workdir root (your tests run from it).
+
+## Tools you have
+`list_files`, `read_file(path)`, `write_file(path, content)` (only under app/), `run_tests()`, `finish(summary)`.
+Work issue by issue. Run the tests before you finish.

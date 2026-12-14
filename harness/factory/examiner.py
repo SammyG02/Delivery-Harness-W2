@@ -1,0 +1,166 @@
+"""Examiner: writes checks from the client's rules, on a different model from the builder.
+
+It reads only the mold, the discovery transcript and the world's tool schemas (never the app's code).
+Checks are data, stored in a separate checks repository that builders never see:
+
+{"id": "C-R1-a", "rules": ["R1", "R5"], "money": true, "title": "...",
+ "fixtures": {"tool": [{"when": {...}, "returns": {...}}]},
+ "steps": [{"delivery": {"kind": "...", "virtual_now": "...", "payload": {...}},
+            "expect": {"status": ["handled"],
+                       "effects": [{"tool": "...", "args": {...}}],      # must happen (argument subset)
+                       "forbid": [{"tool": "...", "args": {...}}]}}]}    # must not happen
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from harness.core import config, records
+from harness.models import llm, routing
+from harness.forge import LocalForge
+
+CHECKS_FORGE = LocalForge(config.DATA / "checks-repos")
+
+SHAPE = """{"checks": [{"id": "C-R1-a", "rules": ["R1"], "money": true, "title": "short",
+  "fixtures": {"<read tool>": [{"when": {"<arg>": "<value>"}, "returns": {}}],
+               "<approval tool>": [{"returns": {"approval_id": "AP-1"}}]},
+  "steps": [{"delivery": {"kind": "ticket.created", "virtual_now": "2026-12-14T09:00:00Z", "payload": {}},
+             "expect": {"status": ["handled", "deferred"],
+                        "effects": [{"tool": "<tool>", "args": {"amount": 172.0}}],
+                        "forbid": [{"tool": "<money tool>"}]}}]}]}"""
+
+
+def checks_repo(product_repo: str) -> str:
+    return f"{product_repo}-checks"
+
+
+async def write_checks(product_id: str, product_repo: str, mold: dict[str, Any], transcript: str,
+                       tools: list[dict[str, Any]], samples: dict[str, Any], stage: str = "examine",
+                       focus_rules: list[str] | None = None, existing: list[dict[str, Any]] | None = None
+                       ) -> tuple[list[dict[str, Any]], str]:
+    """Write (or extend) the check set. Returns (checks, commit sha in the checks repo)."""
+    rules = [r for r in (mold.get("rules") or []) if not focus_rules or r.get("id") in focus_rules]
+    tool_text = json.dumps([{"name": t["name"], "input": t.get("inputSchema"), "sample": samples.get(t["name"])}
+                            for t in tools], default=str)[:14000]
+    have = {c["id"] for c in existing or []}
+    checks: list[dict[str, Any]] = list(existing or [])
+    # one call per batch of rules keeps each reply small enough for free models
+    covered = lambda: {x for c in checks for x in c.get("rules", [])}  # noqa: E731
+    queue = [[r] for r in rules] or [[]]
+    # second pass: any rule still without a check is retried once, asking for fewer checks
+    queue += [None]
+    retry_pass = False
+    while queue:
+        batch = queue.pop(0)
+        if batch is None:
+            retry_pass = True
+            queue = [[r] for r in rules if r.get("id") not in covered()]
+            continue
+        prompt = f"""You are the examiner. Write executable checks for these rules of the client's app. You never see
+the app's code; you write what the client's rules require, with exact amounts.
+
+Rule to cover now (write {'exactly 2 short' if retry_pass else '2 to 4 compact'} checks; money rules need a positive and a negative case; include
+boundaries such as exactly-at-limit and one-day-over):
+{json.dumps(batch, ensure_ascii=False)}
+
+The whole mold (for context, policy values and guards):
+{json.dumps({k: v for k, v in mold.items() if k != 'transcript'}, ensure_ascii=False, default=str)[:12000]}
+
+The world's tools (input schemas and sample responses; fixtures must look like the samples):
+{tool_text}
+
+Interview transcript (what the people said):
+{transcript[:6000]}
+
+Each check: fixtures for every read tool the app will need, one or more delivery steps (an approval flow is
+two steps: the ticket, then an approval.decided delivery whose payload names the approval id your fixture
+returns), and what must and must not happen. Amounts are numbers in dollars with cents. Ids must be unique.
+Reply with JSON only, in this shape:
+{SHAPE}"""
+        try:
+            new = await _ask(prompt, product_id, stage)
+        except Exception as e:
+            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "examiner_batch_failed",
+                                                   "product": product_id, "rules": [x.get("id") for x in batch],
+                                                   "error": f"{type(e).__name__}: {e}"[:300]})
+            continue
+        for c in new:
+            if not isinstance(c, dict) or not c.get("steps"):
+                continue
+            cid = re.sub(r"[^A-Za-z0-9_.-]", "-", str(c.get("id") or "C"))
+            while cid in have:
+                cid += "x"
+            c["id"] = cid
+            have.add(cid)
+            checks.append(c)
+    sha = save(product_repo, checks, mold)
+    return checks, sha
+
+
+async def _ask(prompt: str, product_id: str, stage: str) -> list[dict[str, Any]]:
+    last: Exception | None = None
+    for _ in range(2):   # a long reply can be cut off or malformed: ask once more
+        try:
+            r = await llm.chat([{"role": "system", "content": "You write precise acceptance checks. JSON only."},
+                                {"role": "user", "content": prompt}],
+                               purpose="examiner.checks", product=product_id, stage=stage, max_tokens=20000,
+                               timeout_s=420, models=routing.route("examine")["models"])
+            return llm.parse_json(r.text).get("checks", [])
+        except (ValueError, AttributeError) as e:
+            last = e
+    raise last or ValueError("no checks")
+
+
+async def write_base_fixtures(product_id: str, product_repo: str, mold: dict[str, Any],
+                              tools: list[dict[str, Any]], samples: dict[str, Any], stage: str = "examine"
+                              ) -> dict[str, list[dict[str, Any]]]:
+    """Neutral default responses for every tool that only reads (e.g. "no earlier returns"), so a check
+    fails only on what it is about. A check's own fixtures come first and override these."""
+    readers = [t for t in tools if "idempotency_key" not in ((t.get("inputSchema") or {}).get("properties") or {})]
+    prompt = f"""For each read-only tool below, write ONE neutral default response: the answer a normal, unremarkable
+case would get when the check does not care about this tool (for example: no earlier returns, no open dispute,
+an empty list). Use the shape of the sample response when one is given. Tools:
+{json.dumps([{"name": t["name"], "input": t.get("inputSchema"), "sample": samples.get(t["name"])} for t in readers],
+            default=str)[:12000]}
+
+Context (the client's mold, abridged): {json.dumps(mold.get("rules"), ensure_ascii=False, default=str)[:4000]}
+
+Reply with JSON only: {{"<tool name>": <default response>, ...}}"""
+    r = await llm.chat([{"role": "system", "content": "You write neutral test data. JSON only."},
+                        {"role": "user", "content": prompt}],
+                       purpose="examiner.base_fixtures", product=product_id, stage=stage, max_tokens=6000,
+                       timeout_s=300, models=routing.route("examine")["models"])
+    data = llm.parse_json(r.text)
+    base = {k: [{"returns": v}] for k, v in data.items() if k in {t["name"] for t in readers}}
+    repo = checks_repo(product_repo)
+    path, _ = CHECKS_FORGE.ensure_repo(repo, "Examiner checks (holdout). Builders have no access to this repository.")
+    (path / "base_fixtures.json").write_text(json.dumps(base, indent=1, ensure_ascii=False))
+    CHECKS_FORGE.commit(repo, f"Neutral default data for {len(base)} read tools")
+    return base
+
+
+def base_fixtures_path(product_repo: str) -> Path:
+    return CHECKS_FORGE.repo_path(checks_repo(product_repo)) / "base_fixtures.json"
+
+
+def save(product_repo: str, checks: list[dict[str, Any]], mold: dict[str, Any]) -> str:
+    repo = checks_repo(product_repo)
+    path, _ = CHECKS_FORGE.ensure_repo(repo, "Examiner checks (holdout). Builders have no access to this repository.")
+    (path / "checks.json").write_text(json.dumps(checks, indent=1, ensure_ascii=False))
+    covered = sorted({r for c in checks for r in c.get("rules", [])})
+    all_rules = [r.get("id") for r in mold.get("rules") or []]
+    (path / "COVERAGE.md").write_text("# Rule coverage\n\n" + "\n".join(
+        f"- {r}: {sum(1 for c in checks if r in c.get('rules', []))} checks" for r in all_rules) +
+        f"\n\nRules without a check: {[r for r in all_rules if r not in covered]}\n")
+    return CHECKS_FORGE.commit(repo, f"Checks for mold v{mold.get('mold_version')}: {len(checks)} checks")
+
+
+def load(product_repo: str) -> list[dict[str, Any]]:
+    p = CHECKS_FORGE.repo_path(checks_repo(product_repo)) / "checks.json"
+    return json.loads(p.read_text()) if p.exists() else []
+
+
+def checks_path(product_repo: str) -> Path:
+    return CHECKS_FORGE.repo_path(checks_repo(product_repo)) / "checks.json"

@@ -1,0 +1,238 @@
+"""Builder: a small coding-agent loop that writes a product's app/ from the mold.
+
+The agent works in an isolated workdir that holds only: mold.yaml, world_tools.json, ISSUES.md,
+FEEDBACK.md (gate findings, if any), BUILD_GUIDE.md and app/. Its file tools are confined to that workdir
+(writes only under app/). It holds no credentials and cannot read the examiner's checks, which live in a
+separate repository. The list and hashes of every input file are written to ledger/builds.jsonl.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from harness.core import config, records
+from harness.models import llm, routing
+
+GUIDE = Path(__file__).with_name("BUILD_GUIDE.md")
+MAX_STEPS = 40
+READ_CHUNK = 24000
+NUDGE_AFTER = 6   # steps without writing any file
+CONTRACT_TEST = '''"""Contract test written by the harness (not by the builder agent). Do not edit."""
+import inspect
+import pathlib
+
+import app.handlers as handlers
+
+APP = pathlib.Path(__file__).resolve().parents[1]
+
+
+def test_handle_is_async():
+    assert inspect.iscoroutinefunction(handlers.handle)
+
+
+def test_no_hand_made_idempotency_keys():
+    for f in APP.rglob("*.py"):
+        if "tests" in f.parts:
+            continue
+        src = f.read_text()
+        assert "idempotency_key" not in src, f"{f.name}: use ctx.call(..., key=...) and never idempotency_key"
+        assert "virtual_now" not in src or "key=" not in src.split("virtual_now")[0][-200:], \
+            f"{f.name}: a key must not contain the time"
+'''
+STUB = '''from harness.apphost import Ctx
+
+
+async def handle(ctx: Ctx) -> dict:
+    return ctx.result("deferred", "not built yet")
+'''
+
+
+@dataclass
+class BuildResult:
+    build_id: str
+    workdir: Path
+    finished: bool
+    summary: str
+    files: dict[str, str] = field(default_factory=dict)   # path -> sha256 of the agent's files
+    tests_passed: bool = False
+    steps: int = 0
+    last_write_step: int = 0
+
+
+def _sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+
+
+def prepare(product_id: str, mold: dict[str, Any], tools: list[dict[str, Any]], samples: dict[str, Any],
+            issues: list[dict[str, Any]], feedback: str | None, prev_app: Path | None) -> tuple[str, Path]:
+    build_id = f"b-{time.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:4]}"
+    wd = config.DATA / "builds" / product_id / build_id
+    (wd / "app" / "tests").mkdir(parents=True)
+    (wd / "mold.yaml").write_text(yaml.safe_dump(mold, sort_keys=False, allow_unicode=True))
+    (wd / "world_tools.json").write_text(json.dumps(
+        [{**t, "sample_response": samples.get(t["name"])} for t in tools], indent=1, default=str))
+    (wd / "ISSUES.md").write_text("\n\n".join(f"## #{i['number']} {i['title']}\n{i['body']}" for i in issues))
+    if feedback:
+        (wd / "FEEDBACK.md").write_text(feedback)
+    shutil.copy(GUIDE, wd / "BUILD_GUIDE.md")
+    if prev_app and prev_app.exists():
+        shutil.copytree(prev_app, wd / "app", dirs_exist_ok=True)
+    else:
+        (wd / "app" / "__init__.py").write_text("")
+        (wd / "app" / "tests" / "__init__.py").write_text("")
+        (wd / "app" / "handlers.py").write_text(STUB)
+    (wd / "app" / "tests" / "test_contract.py").write_text(CONTRACT_TEST)
+    (wd / "conftest.py").write_text("import sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).parent))\n")
+    records.append("ledger/builds.jsonl", {
+        "at": records.now_iso(), "product": product_id, "build_id": build_id, "event": "inputs",
+        "inputs": {str(p.relative_to(wd)): _sha(p) for p in sorted(wd.rglob("*")) if p.is_file()},
+        "note": "the builder's whole view; the checks repository is not in it"})
+    return build_id, wd
+
+
+def _safe(wd: Path, rel: str, write: bool = False) -> Path:
+    p = (wd / rel).resolve()
+    root = (wd / "app").resolve() if write else wd.resolve()
+    if p != root and root not in p.parents:
+        raise PermissionError(f"{rel} is outside {'app/' if write else 'the workdir'}")
+    return p
+
+
+def run_tests(wd: Path, timeout_s: int = 180) -> tuple[bool, str]:
+    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": f"{wd}:{config.ROOT}", "HOME": str(wd),
+           "HARNESS_RECORDS": str(wd / ".records"), "HARNESS_DATA": str(wd / ".data")}
+    try:
+        p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "app/tests"],
+                           cwd=wd, env=env, capture_output=True, text=True, timeout=timeout_s)
+        out = (p.stdout + p.stderr)[-4000:]
+        return p.returncode == 0, out
+    except subprocess.TimeoutExpired:
+        return False, f"tests timed out after {timeout_s}s"
+
+
+TOOLS = [
+    {"type": "function", "function": {"name": "list_files", "description": "List files in the workdir.",
+                                      "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "read_file", "description":
+        f"Read a file (path relative to workdir). Returns up to {READ_CHUNK} characters starting at `offset`; "
+        "the reply says if there is more.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "offset": {"type": "integer"}},
+                       "required": ["path"]}}},
+    {"type": "function", "function": {"name": "write_file", "description": "Write a whole file under app/.",
+                                      "parameters": {"type": "object", "properties": {
+                                          "path": {"type": "string"}, "content": {"type": "string"}},
+                                          "required": ["path", "content"]}}},
+    {"type": "function", "function": {"name": "run_tests", "description": "Run pytest on app/tests.",
+                                      "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "finish", "description": "Finish the build with a short summary.",
+                                      "parameters": {"type": "object", "properties": {"summary": {"type": "string"}},
+                                                     "required": ["summary"]}}},
+]
+
+SYSTEM = """You are a careful software engineer in a delivery harness. You write one product app in Python.
+Read BUILD_GUIDE.md first, then mold.yaml, world_tools.json, ISSUES.md and FEEDBACK.md if it exists.
+Write app/handlers.py (and helper modules under app/) and tests under app/tests/. Implement every rule in
+the mold exactly, reading policy values from ctx.policy. Run the tests, fix failures, then call finish.
+Use tools only; keep each file complete when you write it."""
+
+
+async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s: float = 2400) -> BuildResult:
+    r = routing.route("implement")
+    t_end = time.monotonic() + deadline_s
+    msgs: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM},
+                                  {"role": "user", "content": "Start. The workdir files are: " +
+                                   ", ".join(str(p.relative_to(wd)) for p in sorted(wd.rglob("*"))
+                                             if p.is_file() and ".records" not in p.parts)}]
+    res = BuildResult(build_id, wd, False, "")
+    for step in range(MAX_STEPS):
+        if time.monotonic() > t_end:
+            res.summary = "build deadline reached"
+            break
+        try:
+            reply = await llm.chat(msgs, purpose="builder", product=product_id, stage=stage, tools=TOOLS,
+                                   tool_choice="required", max_tokens=16000,
+                                   timeout_s=min(600, t_end - time.monotonic()), models=r["models"])
+        except llm.LLMError as e:
+            res.summary = f"model unavailable: {e}"[:500]
+            break
+        res.steps = step + 1
+        calls, bad = [], []
+        for tc in reply.tool_calls:
+            try:
+                args = json.loads(tc["function"].get("arguments") or "{}")
+                calls.append((tc, args))
+            except json.JSONDecodeError:
+                bad.append(tc)
+        # keep only well-formed calls in the history: a malformed one makes the provider reject the next request
+        msgs.append({"role": "assistant", "content": reply.text or None,
+                     "tool_calls": [tc for tc, _ in calls] or None})
+        if bad and not calls:
+            msgs[-1].pop("tool_calls")
+            msgs[-1]["content"] = (reply.text or "") + " [tool call dropped: invalid JSON arguments]"
+            msgs.append({"role": "user", "content": "Your last tool call had invalid JSON arguments (probably too "
+                         "long). Write smaller files: split code into several modules of under 300 lines."})
+        for tc, args in calls:
+            name = tc["function"]["name"]
+            out = _do(wd, name, args, res)
+            msgs.append({"role": "tool", "tool_call_id": tc.get("id", name), "content": out[:READ_CHUNK + 400]})
+            _log(wd, build_id, step, name, args, out)
+            if name == "write_file":
+                res.last_write_step = step
+        if res.finished:
+            break
+        if step - res.last_write_step >= NUDGE_AFTER:
+            msgs.append({"role": "user", "content": "You have read enough. Write app/handlers.py now (the whole "
+                         "file), then tests, then run_tests."})
+            res.last_write_step = step
+    res.tests_passed, out = run_tests(wd)
+    res.files = {str(p.relative_to(wd)): _sha(p) for p in sorted((wd / "app").rglob("*.py"))}
+    records.append("ledger/builds.jsonl", {
+        "at": records.now_iso(), "product": product_id, "build_id": build_id, "event": "result",
+        "stage": stage, "steps": res.steps, "finished": res.finished, "tests_passed": res.tests_passed,
+        "summary": res.summary, "files_written_by_agent": res.files, "test_tail": out[-800:]})
+    return res
+
+
+def _log(wd: Path, build_id: str, step: int, tool: str, args: dict[str, Any], out: str) -> None:
+    """The builder's conversation, kept next to (not inside) its workdir."""
+    shown = {k: (v if k != "content" else f"<{len(str(v))} chars>") for k, v in args.items()}
+    with open(wd.parent / f"{build_id}.transcript.jsonl", "a") as f:
+        f.write(json.dumps({"at": records.now_iso(), "step": step, "tool": tool, "args": shown,
+                            "result_head": out[:300]}) + "\n")
+
+
+def _do(wd: Path, name: str, args: dict[str, Any], res: BuildResult) -> str:
+    try:
+        if name == "list_files":
+            return "\n".join(str(p.relative_to(wd)) for p in sorted(wd.rglob("*"))
+                             if p.is_file() and not any(x.startswith(".") for x in p.relative_to(wd).parts))
+        if name == "read_file":
+            text = _safe(wd, args["path"]).read_text()
+            off = max(0, int(args.get("offset") or 0))
+            part = text[off:off + READ_CHUNK]
+            more = len(text) - (off + len(part))
+            return part + (f"\n[... {more} more characters: call read_file with offset={off + len(part)}]" if more > 0 else "")
+        if name == "write_file":
+            p = _safe(wd, args["path"], write=True)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(args["content"])
+            return f"wrote {args['path']} ({len(args['content'])} chars)"
+        if name == "run_tests":
+            ok, out = run_tests(wd)
+            return ("PASSED\n" if ok else "FAILED\n") + out
+        if name == "finish":
+            res.finished, res.summary = True, str(args.get("summary", ""))[:2000]
+            return "ok"
+        return f"unknown tool {name}"
+    except Exception as e:
+        return f"ERROR: {type(e).__name__}: {e}"

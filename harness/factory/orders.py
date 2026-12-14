@@ -1,0 +1,307 @@
+"""Orders: the stage loop from submit_order to a live, gated version.
+
+new_product: analyse -> plan -> examine + implement -> gate (up to 3 rounds) -> release -> deploy -> live
+change:      analyse -> plan_change -> (implement if new logic) + examine -> gate -> deploy beside -> switch
+
+Every stage run is one line in ledger/stages.jsonl (product, stage, harness, models, tokens, cost, time,
+outcome, commit); model-level detail is in ledger/llm-calls.jsonl, joined by product and stage.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import time
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from harness import deploy
+from harness.core import config, records, store
+from harness.factory import builder, discovery, examiner, gate, planner
+from harness.forge import LocalForge, slug
+from harness.models import routing
+from harness.world import World
+
+FORGE = LocalForge()
+APPHOST = {"cmd": ["{python}", "-m", "harness.apphost.server"], "kind": "built-app"}
+GENERIC_RUNTIME = {"cmd": ["{python}", "-m", "harness.runtime.agent_app"], "kind": "generic-runtime"}
+BUILD_ROUNDS = int(config.env("HARNESS_BUILD_ROUNDS", "3"))
+# What to do when a new product's build never passes the gate: "runtime" releases the generic runtime
+# (harness code, flagged in the release notes); "stop" fails the order.
+ON_GATE_FAIL = config.env("HARNESS_ON_GATE_FAIL", "runtime")
+
+
+# ---------------------------------------------------------------- helpers
+def product_id_for(order: dict[str, Any]) -> str:
+    if order.get("kind") == "change" and order.get("product_id"):
+        return order["product_id"]
+    return f"{slug(order.get('client_name') or 'client')}-{slug(str(order.get('run_id') or 'run'))[:12]}"
+
+
+def _iso(t: float) -> str:
+    return datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _ledger_stage(product_id: str, order: dict[str, Any], stage: str, t0: float, outcome: str,
+                  commit: str | None = None, note: str = "") -> None:
+    calls = [c for c in records.read("ledger/llm-calls.jsonl")
+             if c.get("product") == product_id and c.get("stage") == stage and c.get("at", "") >= _iso(t0)]
+    records.append("ledger/stages.jsonl", {
+        "at": records.now_iso(), "product": product_id, "order_id": order["order_id"],
+        "run_id": order.get("run_id"), "stage": stage, "harness": routing.route(stage)["harness"],
+        "models": sorted({c["model"] for c in calls if c.get("outcome") == "ok"}), "llm_attempts": len(calls),
+        "prompt_tokens": sum(c.get("prompt_tokens", 0) for c in calls),
+        "completion_tokens": sum(c.get("completion_tokens", 0) for c in calls),
+        "cost_actual_usd": round(sum(c.get("cost_actual_usd", 0) for c in calls), 8),
+        "cost_reference_usd": round(sum(c.get("cost_reference_usd", 0) for c in calls), 8),
+        "seconds": round(time.time() - t0, 2), "outcome": outcome, "commit": commit, "note": note})
+
+
+def _set(order_id: str, state: str, stage: str, note: str = "", **extra: Any) -> None:
+    store.update_order(order_id, state=state, stage=stage, note=note, **extra)
+
+
+def _next_version(product_id: str) -> str:
+    released = [v for v in store.versions_of(product_id) if v.get("commit_sha")]
+    return f"1.{len(released)}.0"
+
+
+def _factory_world(order: dict[str, Any], product_id: str) -> World:
+    p = store.get_product(product_id)
+    data = (p or {}).get("data") or {}
+    w = order.get("world") or {}
+    return World(w.get("mcp_url") or data["world_url"], w.get("factory_token") or data["factory_token"],
+                 label=f"factory:{product_id}", log_path=f"conversations/{product_id}/world-calls.jsonl")
+
+
+async def process(order_id: str) -> None:
+    row = store.get_order(order_id)
+    assert row is not None
+    order = row["payload"]
+    try:
+        if order.get("kind") == "change":
+            await _change(order, row["product_id"])
+        else:
+            await _new_product(order, row["product_id"])
+    except Exception as e:
+        _set(order_id, "failed", "failed", f"{type(e).__name__}: {e}"[:500])
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "order_failed",
+                                               "order_id": order_id, "error": traceback.format_exc()[-3000:]})
+
+
+# ---------------------------------------------------------------- build + gate rounds
+async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str, Any],
+                          tools: list[dict[str, Any]], issues: list[dict[str, Any]], prev_app: Path | None,
+                          checks_sha: str, repo: str, repeat_money: int, rounds: int
+                          ) -> tuple[Path | None, dict[str, Any]]:
+    """Run builder -> gate up to `rounds` times. Returns (staging dir with app/ + mold/, info) or (None, info)."""
+    feedback: str | None = None
+    info: dict[str, Any] = {}
+    for rnd in range(1, rounds + 1):
+        t0 = time.time()
+        _set(order["order_id"], "building", "implement", f"build round {rnd}")
+        build_id, wd = builder.prepare(product_id, mold, tools, {}, issues, feedback, prev_app)
+        res = await builder.build(product_id, "implement", wd, build_id)
+        _ledger_stage(product_id, order, "implement", t0, "finished" if res.finished else "stopped",
+                      note=f"{build_id} round {rnd}: {res.steps} steps, own tests "
+                           f"{'passed' if res.tests_passed else 'failed'}")
+        staging = config.DATA / "products" / product_id / "staging" / build_id
+        shutil.copytree(wd / "app", staging / "app", ignore=shutil.ignore_patterns("__pycache__", ".*"))
+        (staging / "mold").mkdir(parents=True)
+        (staging / "mold" / "mold.yaml").write_text(yaml.safe_dump(mold, sort_keys=False, allow_unicode=True))
+        t1 = time.time()
+        _set(order["order_id"], "testing", "evaluate", f"gate round {rnd}")
+        g = await asyncio.to_thread(gate.run, product_id, build_id, staging, examiner.checks_path(repo),
+                                    wd / "world_tools.json", checks_sha, repeat_money)
+        _ledger_stage(product_id, order, "gate", t1, "released" if g.released else "blocked",
+                      note=f"{build_id}: {g.passed}/{g.total} checks; money failed {g.money_failed}")
+        info = {"build_id": build_id, "gate": f"{g.passed}/{g.total}", "rounds": rnd, "files": res.files}
+        if g.released:
+            return staging, info
+        feedback, prev_app = g.feedback, wd / "app"
+    return None, info
+
+
+def _release(order: dict[str, Any], product_id: str, mold: dict[str, Any], app_src: Path | None,
+             issue_numbers: list[int], title: str, info: dict[str, Any]) -> tuple[str, str, Path, str]:
+    """Commit mold + app to the product repo and export the version directory."""
+    p = store.get_product(product_id)
+    assert p is not None
+    repo = p["repo"]
+    repo_path, repo_url = FORGE.ensure_repo(repo, f"{p['client_name']}: made by the delivery harness.")
+    version = _next_version(product_id)
+    (repo_path / "mold").mkdir(exist_ok=True)
+    (repo_path / "mold" / "mold.yaml").write_text(yaml.safe_dump(mold, sort_keys=False, allow_unicode=True))
+    if app_src is not None:
+        shutil.rmtree(repo_path / "app", ignore_errors=True)
+        shutil.copytree(app_src, repo_path / "app", ignore=shutil.ignore_patterns("__pycache__", ".*"))
+    manifest = APPHOST if (repo_path / "app" / "handlers.py").exists() and app_src is not None else GENERIC_RUNTIME
+    (repo_path / "app.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    refs = ", ".join(f"#{n}" for n in issue_numbers) or "none"
+    sha = FORGE.commit(repo, f"{title} ({refs})\n\nRefs {refs}\nRun: {order.get('run_id')}\nOrder: {order['order_id']}\n"
+                             f"Version: {version}\nBuild: {info.get('build_id', '-')}\nGate: {info.get('gate', '-')}\n"
+                             f"App: {manifest['kind']}")
+    for n in issue_numbers:
+        FORGE.close_issue(repo, n, f"Released as {version} in {sha}")
+    app_dir = FORGE.export_tree(repo, sha, config.DATA / "products" / product_id / "versions" / version)
+    store.put_version(product_id, version, commit_sha=sha, app_dir=str(app_dir), state="built")
+    return version, sha, app_dir, repo_url
+
+
+async def _start(order: dict[str, Any], product_id: str, version: str, app_dir: Path) -> None:
+    data = (store.get_product(product_id) or {})["data"]
+    t0 = time.time()
+    _set(order["order_id"], "deploying", "deploy")
+    deploy.start(product_id, version, app_dir, data["world_url"], data["app_token"])
+    healthy = await deploy.wait_healthy(product_id, version)
+    _ledger_stage(product_id, order, "deploy", t0, "healthy" if healthy else "unhealthy", note=version)
+    if not healthy:
+        raise RuntimeError(f"version {version} did not become healthy")
+
+
+def _record_release(order: dict[str, Any], release: dict[str, Any]) -> None:
+    records.append("ledger/releases.jsonl", {"at": records.now_iso(), "order_id": order["order_id"],
+                                             "run_id": order.get("run_id"), **release})
+
+
+# ---------------------------------------------------------------- new product
+async def _new_product(order: dict[str, Any], product_id: str) -> None:
+    w = order.get("world") or {}
+    repo = slug(order.get("client_name") or product_id)
+    if not store.get_product(product_id):
+        store.upsert_product(product_id, order.get("client_name", ""), order.get("run_id", ""), repo,
+                             {"world_url": w["mcp_url"], "app_token": w.get("app_token"),
+                              "factory_token": w["factory_token"], "expires_at": w.get("expires_at"),
+                              "model_gateway": order.get("model_gateway")})
+    factory = _factory_world(order, product_id)
+
+    # analyse
+    t0 = time.time()
+    _set(order["order_id"], "discovering", "analyse")
+    view = await factory.call("view")
+    tools = await factory.list_tools()
+    # what the world offers, kept as evidence and for the builder/examiner (shapes, schemas, the scenario brief)
+    resources = await factory.list_resources()
+    records.append(f"conversations/{product_id}/world-surface.jsonl", {
+        "at": records.now_iso(), "order_id": order["order_id"], "view": view, "tools": tools,
+        "resources": resources})
+    mold, conv = await discovery.discover(factory, product_id, order["order_id"], order.get("request_text", ""),
+                                          order.get("client_name", ""), view, tools)
+    deadline = mold.get("delivery_deadline_s") or (view.get("delivery_deadline_s") if isinstance(view, dict) else None)
+    if deadline:
+        store.update_product_data(product_id, delivery_deadline_s=deadline)
+    _ledger_stage(product_id, order, "analyse", t0, "ok", note=f"{len(conv.log)} questions")
+
+    # plan: policy values as data + issues
+    t0 = time.time()
+    _set(order["order_id"], "building", "plan")
+    mold, plan_issues = await planner.plan(product_id, mold)
+    FORGE.ensure_repo(repo)
+    issues = [{"number": FORGE.create_issue(repo, i["title"], i.get("body", "") + f"\n\nRules: {i.get('rules')}"),
+               "title": i["title"], "body": i.get("body", "")} for i in plan_issues]
+    _ledger_stage(product_id, order, "plan", t0, "ok", note=f"{len(issues)} issues")
+
+    # examine (holdout checks) — before the build, so the checks cannot follow the code
+    t0 = time.time()
+    _set(order["order_id"], "building", "examine")
+    await examiner.write_base_fixtures(product_id, repo, mold, tools, {})
+    checks, checks_sha = await examiner.write_checks(product_id, repo, mold, conv.transcript(), tools, {})
+    _ledger_stage(product_id, order, "examine", t0, "ok" if checks else "no checks",
+                  commit=checks_sha, note=f"{len(checks)} checks")
+
+    # implement + gate
+    staging, info = await _build_and_gate(order, product_id, mold, tools, issues, None, checks_sha, repo,
+                                          repeat_money=3, rounds=BUILD_ROUNDS)
+    if staging is None and ON_GATE_FAIL != "runtime":
+        raise RuntimeError(f"no build passed the gate after {info.get('rounds')} rounds ({info.get('gate')})")
+    title = "Initial release" if staging else "Initial release on the generic runtime (no build passed the gate)"
+    version, sha, app_dir, repo_url = _release(order, product_id, mold, staging / "app" if staging else None,
+                                               [i["number"] for i in issues], title, info)
+    await _start(order, product_id, version, app_dir)
+    await deploy.switch(product_id, version)
+    release = {"product_id": product_id, "version": version, "repo_url": repo_url, "commit_sha": sha,
+               "notes": f"{'built app' if staging else 'generic runtime fallback'}; gate {info.get('gate')}; "
+                        f"{len(conv.log)} questions; mold v{mold.get('mold_version')}"}
+    await factory.call("mark_build_complete", {"order_id": order["order_id"], "release": release})
+    _record_release(order, release)
+    _set(order["order_id"], "live", "live", "build complete; shift may start", release=release)
+
+
+# ---------------------------------------------------------------- change order
+async def _change(order: dict[str, Any], product_id: str) -> None:
+    p = store.get_product(product_id)
+    if p is None:
+        raise RuntimeError(f"change for unknown product {product_id}")
+    factory = _factory_world(order, product_id)
+    live = store.get_version(product_id, p["live_version"])
+    assert live is not None
+    live_dir = Path(live["app_dir"])
+    old_mold = yaml.safe_load((live_dir / "mold" / "mold.yaml").read_text())
+    tools = await factory.list_tools()
+    effective = order.get("virtual_now") or ""
+
+    # analyse + plan: a structured diff, never a rewrite of the whole mold
+    t0 = time.time()
+    _set(order["order_id"], "discovering", "analyse")
+    records.append(f"conversations/{product_id}/{order['order_id']}.jsonl", {
+        "at": records.now_iso(), "order_id": order["order_id"], "round": 0, "persona_id": "change_order",
+        "question": None, "answer": order.get("request_text"), "virtual_now": effective})
+    change = await planner.plan_change(product_id, old_mold, order.get("request_text", ""), effective)
+    mold = planner.add_policy_version(old_mold, {**(change.get("params") or {}), **(change.get("new_params") or {})},
+                                      effective, f"change:{order['order_id']}")
+    mold.setdefault("changes", []).append({"order_id": order["order_id"], "effective_from": effective,
+                                           "change_text": order.get("request_text"), "kind": change["kind"],
+                                           "rules_changed": change.get("rules_changed"),
+                                           "what_the_code_must_do": (change.get("issue") or {}).get("body")})
+    mold["mold_version"] = int(old_mold.get("mold_version", 1)) + 1
+    issue = (change.get("issue") or {})
+    number = FORGE.create_issue(p["repo"], issue.get("title") or f"Change order {order['order_id']}",
+                                f"{order.get('request_text')}\n\n{issue.get('body', '')}\nEffective from {effective}.")
+    _ledger_stage(product_id, order, "plan", t0, change["kind"], note=f"rules {change.get('rules_changed')}")
+
+    # examine: add checks for the changed rules (cases opened after the change)
+    t0 = time.time()
+    _set(order["order_id"], "building", "examine")
+    checks, checks_sha = await examiner.write_checks(
+        product_id, p["repo"], mold, f"Change order (effective {effective}): {order.get('request_text')}", tools, {},
+        focus_rules=change.get("rules_changed") or None, existing=examiner.load(p["repo"]))
+    _ledger_stage(product_id, order, "examine", t0, "ok", commit=checks_sha, note=f"{len(checks)} checks")
+
+    live_app = live_dir / "app" if (live_dir / "app" / "handlers.py").exists() else None
+    issues = [{"number": number, "title": issue.get("title", "change"), "body": issue.get("body", "")}]
+    if change["kind"] == "logic" or live_app is None:
+        staging, info = await _build_and_gate(order, product_id, mold, tools, issues, live_app, checks_sha,
+                                              p["repo"], repeat_money=1, rounds=2)
+    else:   # values only: same code, new policy version, still through the gate
+        staging = config.DATA / "products" / product_id / "staging" / f"params-{order['order_id']}"
+        shutil.rmtree(staging, ignore_errors=True)
+        shutil.copytree(live_app, staging / "app")
+        (staging / "mold").mkdir(parents=True)
+        (staging / "mold" / "mold.yaml").write_text(yaml.safe_dump(mold, sort_keys=False, allow_unicode=True))
+        tools_file = staging / "world_tools.json"
+        tools_file.write_text(json.dumps(tools, default=str))
+        t1 = time.time()
+        g = await asyncio.to_thread(gate.run, product_id, f"params-{order['order_id']}", staging,
+                                    examiner.checks_path(p["repo"]), tools_file, checks_sha, 1)
+        _ledger_stage(product_id, order, "gate", t1, "released" if g.released else "blocked",
+                      note=f"params change: {g.passed}/{g.total} checks")
+        info = {"gate": f"{g.passed}/{g.total}", "build_id": "params-only"}
+        staging = staging if g.released else None
+    if staging is None:
+        raise RuntimeError(f"change blocked by the gate ({info.get('gate')}); the old version stays live")
+
+    version, sha, app_dir, repo_url = _release(order, product_id, mold, staging / "app", [number],
+                                               f"Change order {order['order_id']}", info)
+    await _start(order, product_id, version, app_dir)          # new version beside the old one
+    t0 = time.time()
+    old = await deploy.switch(product_id, version)
+    await factory.call("report_change_live", {"order_id": order["order_id"], "version": version, "commit_sha": sha})
+    _ledger_stage(product_id, order, "switch", t0, "ok", commit=sha, note=f"{old} -> {version}")
+    release = {"product_id": product_id, "version": version, "repo_url": repo_url, "commit_sha": sha,
+               "notes": f"change {order['order_id']} ({change['kind']}); replaced {old}; gate {info.get('gate')}"}
+    _record_release(order, release)
+    _set(order["order_id"], "live", "live", f"change live as {version}", release=release)
