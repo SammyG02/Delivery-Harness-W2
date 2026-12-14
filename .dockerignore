@@ -1,0 +1,11 @@
+.env
+.git
+.venv
+private
+var
+ledger
+conversations
+deliveries
+fakesim
+tests
+**/__pycache__
