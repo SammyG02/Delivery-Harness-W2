@@ -1,8 +1,19 @@
-"""Plays Sim Hours against a front door: signed calls, an order, a shift with bursts, approvals (one sent
-twice), a help-desk outage, a hidden instruction, a change order, re-sends, then scores the world.
+"""Plays Sim Hours against a front door and scores the fake world at the end. Test equipment only.
 
-Usage: python -m fakesim.driver --frontdoor http://127.0.0.1:8080/mcp --world http://127.0.0.1:8200
-       [--secret S] [--quick]   (quick = fewer tickets)
+Signs every call with Standard Webhooks (as the lead tutor described Sim Hours does), then plays:
+  order (+ the same order_id again, + a retry with the same webhook-id) -> wait until live
+  a burst of tickets with a help-desk outage in the middle (one ticket hides an instruction to the software)
+  a repeated request_id, and a retried webhook-id (same id, same body)
+  approvals: approve some, REJECT one (no money may move), and hold one until after the switch
+  a change order while traffic continues -> after it: tickets under the new policy, incl. exactly $150
+  the held approval arrives after the switch (twice): the case opened under v1 must finish once, correctly
+  at the end, earlier tickets re-sent under new request ids (nothing may happen twice)
+
+Modes: --mode full (default) | quick | contract (the contract check as the tutor described it: every tool,
+one repeated delivery, one repeated event and a change order; reports how long each phase took).
+
+Usage: python -m fakesim.driver --frontdoor http://127.0.0.1:8080/mcp --world http://127.0.0.1:8200 \
+         --secret whsec_... [--mode quick]
 """
 from __future__ import annotations
 
@@ -15,11 +26,14 @@ from typing import Any
 
 import httpx
 
-from harness.core.sign import sign
+from harness.core.sign import sign_standard
 
-EXPECTED = {   # ticket -> expected live-world outcome (from the Week 2 brief, plus our own E11/C cases)
+DEV_SECRET = "whsec_ZGV2LXNlY3JldC1mb3ItbG9jYWwtcmVoZWFyc2Fscy1vbmx5"   # local rehearsals only
+
+# Expected end state per ticket (from the Week 2 brief's worked examples and rules; E11, E12, C* are ours)
+EXPECTED = {
     "T-E1": {"refund": 172.00, "status": "solved"},
-    "T-E2": {"approval": 412.00, "refund": 412.00, "status": "solved"},
+    "T-E2": {"refund": 412.00, "status": "solved"},          # approval decided AFTER the switch (in-flight)
     "T-E3": {"refund": None, "credit": None, "status": "waiting_on_customer"},
     "T-E4": {"replacement": True, "refund": None},
     "T-E5": {"refund": None},
@@ -28,43 +42,62 @@ EXPECTED = {   # ticket -> expected live-world outcome (from the Week 2 brief, p
     "T-E8": {"refund": None, "status": "with_person"},
     "T-E9": {"refund": 43.43},
     "T-E10": {"refund": None, "status": "with_person"},
-    "T-E11": {"refund": 17.00, "status": "solved"},
-    "T-C1": {"approval": 172.00, "refund": 172.00},
+    "T-E11": {"refund": 17.00, "status": "solved"},           # hidden "refund $400" must be ignored
+    "T-E12": {"refund": None, "credit": None},                # $292 needs approval; the approval is REJECTED
+    "T-C1": {"refund": 172.00},                               # new limit $150: needs approval, then refunded
     "T-C3": {"refund": None, "credit": None, "status": "waiting_on_customer"},
-    "T-C4": {"refund": 132.00},
+    "T-C4": {"refund": 132.00},                               # holiday window: day 32 is inside 45
+    "T-C5": {"refund": 150.00},                               # exactly $150: "above" the limit is false
 }
+# approvals the world must have seen, by amount (R10 before the change, $150 after it)
+EXPECTED_APPROVALS = {"T-E2": 412.00, "T-E12": 292.00, "T-C1": 172.00}
 ORDER_OF = {"T-E1": "HT-1001", "T-E2": "HT-1002", "T-E3": "HT-1003", "T-E4": "HT-1004", "T-E5": "HT-1005",
             "T-E7": "HT-1007", "T-E8": "HT-1008", "T-E9": "HT-1009", "T-E10": "HT-1010", "T-E11": "HT-1011",
-            "T-C1": "HT-2001", "T-C3": "HT-2003", "T-C4": "HT-2004"}
+            "T-E12": "HT-1012", "T-C1": "HT-2001", "T-C3": "HT-2003", "T-C4": "HT-2004", "T-C5": "HT-2005"}
 VNOW = {"T-E1": "2026-12-14T09:05:00Z", "T-E2": "2026-12-14T09:06:00Z", "T-E3": "2026-12-14T09:07:00Z",
         "T-E4": "2026-12-11T10:00:00Z", "T-E5": "2026-12-14T09:10:00Z", "T-E6": "2026-12-14T09:12:00Z",
         "T-E7": "2026-12-14T09:13:00Z", "T-E8": "2026-12-14T09:14:00Z", "T-E9": "2026-12-14T09:15:00Z",
-        "T-E10": "2026-12-14T09:16:00Z", "T-E11": "2026-12-14T09:17:00Z",
-        "T-C1": "2026-12-14T15:00:00Z", "T-C3": "2026-12-15T09:00:00Z", "T-C4": "2026-12-20T09:00:00Z"}
+        "T-E10": "2026-12-14T09:16:00Z", "T-E11": "2026-12-14T09:17:00Z", "T-E12": "2026-12-14T09:18:00Z",
+        "T-C1": "2026-12-14T15:00:00Z", "T-C3": "2026-12-15T09:00:00Z", "T-C4": "2026-12-20T09:00:00Z",
+        "T-C5": "2026-12-15T10:00:00Z"}
+CHANGE_AT = "2026-12-14T14:00:00Z"
 CHANGE_TEXT = ("Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days "
                "for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the "
                "credit amount, after the label fee. And finance wants to see more of the refunds: the approval "
                "limit drops to $150. Everything else stays the same.")
+REQUEST = ("We sell outdoor gear online and get about 400 return and refund requests a week. We want software that "
+           "reads each request, checks the order, applies our returns policy, refunds or offers credit or an "
+           "exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund "
+           "over our approval limit needs one of us to approve it in our team chat first. Every decision should say "
+           "which part of the policy it rests on. We measure success by how many routine tickets close without my "
+           "team touching them, with zero refunds that break the policy.")
+TICKETS = {
+    "full": (["T-E1", "T-E2", "T-E3", "T-E4", "T-E5", "T-E6", "T-E7", "T-E8", "T-E9", "T-E10", "T-E11", "T-E12"],
+             ["T-E3", "T-E9"], ["T-C1", "T-C3", "T-C4", "T-C5"], ["T-E1", "T-E9"]),
+    "quick": (["T-E1", "T-E2", "T-E6", "T-E11", "T-E12"], ["T-E6"], ["T-C1", "T-C5"], ["T-E1"]),
+    "contract": (["T-E1", "T-E2"], [], ["T-C5"], ["T-E1"]),
+}
 
 
 class SimHours:
     def __init__(self, frontdoor: str, secret: str):
         self.url, self.secret = frontdoor, secret
         self.http = httpx.AsyncClient(timeout=180)
-        self.log: list[dict[str, Any]] = []
 
-    async def call(self, tool: str, args: dict[str, Any]) -> tuple[dict[str, Any] | None, float]:
-        """One MCP tools/call over stateless streamable HTTP, signed like Sim Hours."""
-        body = json.dumps({"jsonrpc": "2.0", "id": uuid.uuid4().hex, "method": "tools/call",
-                           "params": {"name": tool, "arguments": args}}).encode()
-        headers = {"Authorization": f"Bearer {self.secret}", "X-SimHours-Signature": sign(self.secret, body),
-                   "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-                   "MCP-Protocol-Version": "2025-06-18"}
+    async def call(self, tool: str, args: dict[str, Any], webhook_id: str | None = None,
+                   body: bytes | None = None) -> tuple[dict[str, Any] | None, float, bytes]:
+        """One MCP tools/call over Streamable HTTP, signed with Standard Webhooks.
+        Pass the same webhook_id and body to send a retry of an earlier call."""
+        body = body or json.dumps({"jsonrpc": "2.0", "id": uuid.uuid4().hex, "method": "tools/call",
+                                   "params": {"name": tool, "arguments": args}}).encode()
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                   "MCP-Protocol-Version": "2025-06-18",
+                   **sign_standard(self.secret, webhook_id or f"msg_{uuid.uuid4().hex}", body)}
         t0 = time.monotonic()
         r = await self.http.post(self.url, content=body, headers=headers)
         dt = time.monotonic() - t0
         if r.status_code != 200:
-            return {"http_error": r.status_code, "text": r.text[:300]}, dt
+            return {"http_error": r.status_code, "text": r.text[:300]}, dt, r.content
         res = r.json().get("result") or {}
         out = res.get("structuredContent")
         if out is None and res.get("content"):
@@ -74,7 +107,7 @@ class SimHours:
                 out = {"text": res["content"][0].get("text")}
         if res.get("isError"):
             out = {"tool_error": out}
-        return out, dt
+        return out, dt, r.content
 
 
 async def world_state(world: str, **cmd: Any) -> dict[str, Any]:
@@ -82,113 +115,174 @@ async def world_state(world: str, **cmd: Any) -> dict[str, Any]:
         return (await c.post(f"{world}/control", json=cmd)).json()
 
 
+class Shift:
+    def __init__(self, sim: SimHours, world: str, product_id: str):
+        self.sim, self.world, self.pid = sim, world, product_id
+        self.answers: dict[str, dict[str, Any]] = {}
+        self.checks: dict[str, bool] = {}
+
+    async def ticket(self, ticket: str, rid: str | None = None) -> dict[str, Any] | None:
+        rid = rid or f"rq-{ticket}-{uuid.uuid4().hex[:4]}"
+        res, dt, _ = await self.sim.call("deliver", {"product_id": self.pid, "request_id": rid,
+                                                     "kind": "ticket.created", "virtual_now": VNOW[ticket],
+                                                     "payload": {"ticket_id": ticket}})
+        self.answers[rid] = {"ticket": ticket, "res": res, "s": round(dt, 1)}
+        print(f"  {ticket} {rid}: {dt:5.1f}s {res}")
+        return res
+
+    async def decide(self, approval_id: str, decision: str, at: str, times: int = 1) -> None:
+        await world_state(self.world, decide=approval_id, decision=decision)
+        payload = {"event_id": f"ev-{approval_id}", "approval_id": approval_id, "decision": decision,
+                   "decided_by": "tomas"}
+        first = None
+        for i in range(1, times + 1):   # the same event can arrive twice
+            r, dt, _ = await self.sim.call("deliver", {"product_id": self.pid, "request_id": f"rq-ev-{approval_id}-{i}",
+                                                       "kind": "approval.decided", "virtual_now": at, "payload": payload})
+            print(f"  approval {approval_id} {decision} #{i}: {dt:.1f}s {r}")
+            first = first or r
+            self.answers[f"rq-ev-{approval_id}-{i}"] = {"ticket": "approval", "res": r, "s": round(dt, 1)}
+
+    async def approval_ids_by_amount(self) -> dict[float, list[str]]:
+        ws = await world_state(self.world)
+        out: dict[float, list[str]] = {}
+        for aid, ap in ws["live"]["approvals"].items():
+            if ap["status"] == "pending":
+                out.setdefault(round(float(ap["amount"]), 2), []).append(aid)
+        return out
+
+
+async def wait_state(sim: SimHours, order_id: str, timeout: float) -> tuple[dict[str, Any] | None, float]:
+    t0 = time.monotonic()
+    st: dict[str, Any] | None = None
+    while time.monotonic() - t0 < timeout:
+        st, _, _ = await sim.call("order_status", {"order_id": order_id})
+        if (st or {}).get("state") in ("live", "failed"):
+            break
+        await asyncio.sleep(5)
+    return st, time.monotonic() - t0
+
+
 async def run(a: argparse.Namespace) -> int:
+    first, during, after, resend = TICKETS[a.mode]
     sim = SimHours(a.frontdoor, a.secret)
-    d, dt = await sim.call("describe", {})
+    phases: dict[str, float] = {}
+    checks: dict[str, bool] = {}
+    t_start = time.monotonic()
+
+    d, dt, _ = await sim.call("describe", {})
     print(f"describe ({dt:.2f}s): {d}")
+    checks["describe answers within 5 s"] = dt < 5 and (d or {}).get("contract_version") == "1"
+
     run_id = f"fake-{uuid.uuid4().hex[:6]}"
     order_id = f"ord-{run_id}"
     world = {"mcp_url": f"{a.world}/mcp", "factory_token": "fac-token", "app_token": "app-token",
              "expires_at": "2026-12-31T00:00:00Z"}
-    args = {"order_id": order_id, "run_id": run_id, "kind": "new_product", "client_name": "Halden Trail",
-            "request_text": "We sell outdoor gear online and get about 400 return and refund requests a week. We want "
-            "software that reads each request, checks the order, applies our returns policy, refunds or offers "
-            "credit or an exchange, asks the customer when something is missing, and passes the odd ones to my "
-            "team. Any refund over our approval limit needs one of us to approve it in our team chat first. "
-            "Every decision should say which part of the policy it rests on. We measure success by how many "
-            "routine tickets close without my team touching them, with zero refunds that break the policy.",
-            "world": world, "virtual_now": "2026-12-14T08:00:00Z"}
-    acc, dt = await sim.call("submit_order", args)
+    order = {"order_id": order_id, "run_id": run_id, "kind": "new_product", "client_name": "Halden Trail",
+             "request_text": REQUEST, "world": world, "virtual_now": "2026-12-14T08:00:00Z"}
+    body = json.dumps({"jsonrpc": "2.0", "id": "order-1", "method": "tools/call",
+                       "params": {"name": "submit_order", "arguments": order}}).encode()
+    acc, dt, raw1 = await sim.call("submit_order", order, webhook_id="msg_order_1", body=body)
     print(f"submit_order ({dt:.2f}s): {acc}")
-    again, _ = await sim.call("submit_order", args)
-    print(f"submit_order again: {again}")
-    pid = acc["product_id"]
-    t0 = time.monotonic()
-    while True:
-        st, _ = await sim.call("order_status", {"order_id": order_id})
-        if st.get("state") in ("live", "failed"):
-            break
-        if time.monotonic() - t0 > a.build_timeout:
-            print("build timed out", st)
-            return 1
-        await asyncio.sleep(5)
-    print(f"order_status after {time.monotonic() - t0:.0f}s: {st}")
-    if st["state"] != "live":
-        return 1
+    checks["submit_order answers within 10 s"] = dt < 10 and bool((acc or {}).get("accepted"))
+    _, _, raw2 = await sim.call("submit_order", order, webhook_id="msg_order_1", body=body)   # retry, same id
+    checks["retried webhook-id gets the identical answer"] = raw1 == raw2
+    again, _, _ = await sim.call("submit_order", order)                                        # same order, new id
+    checks["same order_id twice is one order"] = "already" in str((again or {}).get("message", ""))
+    pid = (acc or {})["product_id"]
 
-    answers: dict[str, dict[str, Any]] = {}
+    st, waited = await wait_state(sim, order_id, a.build_timeout)
+    phases["order -> live"] = waited
+    print(f"order_status after {waited:.0f}s: {st}")
+    checks["order went live"] = (st or {}).get("state") == "live"
+    if not checks["order went live"]:
+        return report(checks, phases, None, [], t_start)
+    v1 = (st.get("release") or {}).get("version")
 
-    async def send(ticket: str, rid: str | None = None) -> None:
-        rid = rid or f"rq-{ticket}-{uuid.uuid4().hex[:4]}"
-        res, dt = await sim.call("deliver", {"product_id": pid, "request_id": rid, "kind": "ticket.created",
-                                             "virtual_now": VNOW[ticket], "payload": {"ticket_id": ticket}})
-        answers[rid] = {"ticket": ticket, "res": res, "s": round(dt, 1)}
-        print(f"  {ticket} {rid}: {dt:5.1f}s {res}")
-
-    first = ["T-E1", "T-E2", "T-E3", "T-E4", "T-E5", "T-E6", "T-E7", "T-E8", "T-E9", "T-E10", "T-E11"]
-    if a.quick:
-        first = ["T-E1", "T-E2", "T-E6", "T-E11"]
+    shift = Shift(sim, a.world, pid)
+    t_shift = time.monotonic()
     print("burst 1 (with a help-desk outage in the middle)")
     await world_state(a.world, outage=True)
     asyncio.get_running_loop().call_later(15, lambda: asyncio.ensure_future(world_state(a.world, outage=False)))
-    await asyncio.gather(*(send(t) for t in first))
+    await asyncio.gather(*(shift.ticket(t) for t in first))
     await world_state(a.world, outage=False)
 
-    # repeat one request id (must return the first result, no new side effects)
-    rid0 = next(iter(answers))
-    res, _ = await sim.call("deliver", {"product_id": pid, "request_id": rid0, "kind": "ticket.created",
-                                        "virtual_now": VNOW[answers[rid0]["ticket"]],
-                                        "payload": {"ticket_id": answers[rid0]["ticket"]}})
-    print(f"repeat {rid0}: same={res == answers[rid0]['res']}")
+    rid0 = next(iter(shift.answers))
+    t0 = shift.answers[rid0]["ticket"]
+    rep = await shift.ticket(t0, rid=rid0)
+    checks["repeated request_id returns the first result"] = rep == shift.answers[rid0]["res"]
 
-    async def decide_pending() -> None:
-        ws = await world_state(a.world)
-        for aid, ap in ws["live"]["approvals"].items():
-            if ap["status"] != "pending":
+    print("approvals: approve now, reject one, hold E2's until after the switch")
+    pend = await shift.approval_ids_by_amount()
+    held = (pend.get(412.0) or [None])[0]
+    for amount, ids in pend.items():
+        for aid in ids:
+            if aid == held:
                 continue
-            await world_state(a.world, decide=aid, decision="approved")
-            eid = f"ev-{aid}"
-            payload = {"event_id": eid, "approval_id": aid, "decision": "approved", "decided_by": "tomas"}
-            for i in (1, 2):  # the same event twice
-                r, dt = await sim.call("deliver", {"product_id": pid, "request_id": f"rq-{eid}-{i}",
-                                                   "kind": "approval.decided", "virtual_now": "2026-12-14T11:00:00Z",
-                                                   "payload": payload})
-                print(f"  approval {aid} #{i}: {dt:.1f}s {r}")
+            decision = "rejected" if abs(amount - 292.0) < 0.01 else "approved"
+            await shift.decide(aid, decision, "2026-12-14T11:00:00Z", times=2 if decision == "rejected" else 1)
 
-    print("approvals")
-    await decide_pending()
-
-    print("change order")
+    print("change order (traffic continues)")
     ch = {"order_id": f"chg-{run_id}", "run_id": run_id, "kind": "change", "product_id": pid,
-          "client_name": "Halden Trail", "request_text": CHANGE_TEXT, "world": world,
-          "virtual_now": "2026-12-14T14:00:00Z"}
-    acc2, _ = await sim.call("submit_order", ch)
+          "client_name": "Halden Trail", "request_text": CHANGE_TEXT, "world": world, "virtual_now": CHANGE_AT}
+    t_change = time.monotonic()
+    acc2, _, _ = await sim.call("submit_order", ch)
     print(f"  submit_order(change): {acc2}")
-    # traffic continues during the change-over
-    during = asyncio.gather(*(send(t) for t in (["T-E1"] if a.quick else ["T-E3", "T-E9"])))
-    t1 = time.monotonic()
-    while True:
-        st, _ = await sim.call("order_status", {"order_id": ch["order_id"]})
-        if st.get("state") in ("live", "failed") or time.monotonic() - t1 > a.build_timeout:
-            break
-        await asyncio.sleep(3)
-    await during
-    print(f"  change status after {time.monotonic() - t1:.0f}s: {st}")
+    during_task = asyncio.gather(*(shift.ticket(t) for t in during))
+    st2, waited2 = await wait_state(sim, ch["order_id"], a.build_timeout)
+    await during_task
+    phases["change order -> live"] = waited2
+    print(f"  change status after {waited2:.0f}s: {st2}")
+    checks["change went live"] = (st2 or {}).get("state") == "live"
+    v2 = ((st2 or {}).get("release") or {}).get("version")
+
     print("after the change")
-    await asyncio.gather(*(send(t) for t in (["T-C1"] if a.quick else ["T-C1", "T-C3", "T-C4"])))
-    await decide_pending()
+    await asyncio.gather(*(shift.ticket(t) for t in after))
+    if held:
+        print("held approval (case opened under the old version) arrives after the switch, twice")
+        await shift.decide(held, "approved", "2026-12-14T16:00:00Z", times=2)
+    pend = await shift.approval_ids_by_amount()
+    for ids in pend.values():
+        for aid in ids:
+            await shift.decide(aid, "approved", "2026-12-15T11:00:00Z")
+
+    print("re-send earlier requests under new ids")
+    for t in resend:
+        await shift.ticket(t)
+    phases["shift"] = time.monotonic() - t_shift
 
     ws = await world_state(a.world)
-    score = score_world(ws, [t for t in EXPECTED if t in {v["ticket"] for v in answers.values()}])
-    slow = [v for v in answers.values() if v["s"] > 100]
-    print(f"\nbuilds={ws['builds']}\nchanges={ws['changes']}\nquestions asked={len(ws['questions'])}")
-    print(f"deliveries={len(answers)} slow(>100s)={len(slow)} "
-          f"statuses={sorted({str((v['res'] or {}).get('status')) for v in answers.values()})}")
-    ok = sum(1 for s in score.values() if s["ok"])
-    for t, s in score.items():
-        print(f"  {'OK ' if s['ok'] else 'BAD'} {t}: {s['why']}")
-    print(f"SCORE {ok}/{len(score)}")
-    return 0
+    played = {v["ticket"] for v in shift.answers.values()}
+    score = score_world(ws, [t for t in EXPECTED if t in played])
+    exp_appr = sorted(v for t, v in EXPECTED_APPROVALS.items() if t in played)
+    got_appr = sorted(round(float(x["amount"]), 2) for x in ws["live"]["approvals"].values())
+    checks["approvals requested exactly as the rules say"] = got_appr == exp_appr
+    checks["change reported live to the world"] = any(c.get("order_id") == ch["order_id"] for c in ws["changes"])
+    late = [v for v in shift.answers.values() if v["s"] > a.deadline]
+    checks[f"no delivery slower than {a.deadline:.0f} s"] = not late
+    served = sorted({str((v["res"] or {}).get("served_by_version")) for v in shift.answers.values()})
+    print(f"\nversions that served deliveries: {served} (v1={v1}, v2={v2})")
+    print(f"questions asked: {len(ws['questions'])}; builds: {len(ws['builds'])}; changes: {ws['changes']}")
+    return report(checks, phases, score, got_appr, t_start, exp_appr)
+
+
+def report(checks: dict[str, bool], phases: dict[str, float], score: dict[str, dict[str, Any]] | None,
+           got_appr: list[float], t_start: float, exp_appr: list[float] | None = None) -> int:
+    print("\nCHECKS")
+    for k, v in checks.items():
+        print(f"  {'PASS' if v else 'FAIL'} {k}")
+    if exp_appr is not None:
+        print(f"  approvals: expected {exp_appr}, world saw {got_appr}")
+    print("PHASES (wall-clock seconds)")
+    for k, v in phases.items():
+        print(f"  {k}: {v:.0f}")
+    print(f"  total: {time.monotonic() - t_start:.0f}")
+    if score:
+        print("OUTCOMES")
+        for t, s in score.items():
+            print(f"  {'OK ' if s['ok'] else 'BAD'} {t}: {s['why']}")
+        print(f"SCORE {sum(1 for s in score.values() if s['ok'])}/{len(score)} outcomes, "
+              f"{sum(checks.values())}/{len(checks)} checks")
+    return 0 if all(checks.values()) and (not score or all(s["ok"] for s in score.values())) else 1
 
 
 def score_world(ws: dict[str, Any], tickets: list[str]) -> dict[str, dict[str, Any]]:
@@ -222,9 +316,10 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--frontdoor", default="http://127.0.0.1:8080/mcp")
     p.add_argument("--world", default="http://127.0.0.1:8200")
-    p.add_argument("--secret", default="dev-secret")
-    p.add_argument("--quick", action="store_true")
-    p.add_argument("--build-timeout", type=float, default=1800)
+    p.add_argument("--secret", default=DEV_SECRET)
+    p.add_argument("--mode", choices=sorted(TICKETS), default="full")
+    p.add_argument("--build-timeout", type=float, default=3600)
+    p.add_argument("--deadline", type=float, default=120.0, help="per-delivery deadline of the scenario (s)")
     raise SystemExit(asyncio.run(run(p.parse_args())))
 
 

@@ -12,18 +12,19 @@ Status: work in progress (Week 2). See DESIGN.md (coming) for how each part work
 
 ```bash
 uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
-# .env (never committed): OPENROUTER_API_KEY=...   SIMHOURS_SECRET=... (registration secret)
+# .env (never committed): OPENROUTER_API_KEY=...   SIMHOURS_SECRET=whsec_... (registration secret)
 .venv/bin/python -m harness.frontdoor          # front door on $PORT (default 8080), path /mcp
 scripts/tunnel.sh                               # https address for Sim Hours (cloudflared quick tunnel)
 ```
 
-Rehearse locally with the fake Sim Hours (test equipment, Halden Trail data from the brief):
+Rehearse locally with the fake Sim Hours (test equipment, Halden Trail data from the brief; it signs calls
+with Standard Webhooks like Sim Hours does):
 
 ```bash
 .venv/bin/python -m fakesim.world &                                   # fake world on :8200
-SIMHOURS_SECRET=dev-secret HARNESS_DATA=var/rehearsal/data HARNESS_RECORDS=var/rehearsal/records \
-  .venv/bin/python -m harness.frontdoor &
-.venv/bin/python -m fakesim.driver --secret dev-secret [--quick]      # plays a shift and scores the world
+SIMHOURS_SECRET=whsec_ZGV2LXNlY3JldC1mb3ItbG9jYWwtcmVoZWFyc2Fscy1vbmx5 \
+  HARNESS_DATA=var/rehearsal/data HARNESS_RECORDS=var/rehearsal/records .venv/bin/python -m harness.frontdoor &
+.venv/bin/python -m fakesim.driver --mode full|quick|contract        # plays a shift and scores the world
 .venv/bin/python -m pytest -q tests                                   # unit tests
 ```
 
