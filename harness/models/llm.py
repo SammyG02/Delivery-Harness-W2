@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
 import time
 import uuid
-from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -71,32 +72,56 @@ class Result:
         return self.message.get("tool_calls") or []
 
 
-@dataclass
-class _Gate:
-    """Sliding one-minute window shared by all callers of one endpoint."""
-    rpm: int
-    sent: deque = field(default_factory=deque)
-    lock: asyncio.Lock | None = None
+class SharedGate:
+    """One-minute request window shared by every process of the harness (the harness itself and each app
+    version), kept in a small sqlite file, because the provider's per-minute limit is per account.
 
-    async def acquire(self, deadline: float) -> bool:
-        if self.lock is None:
-            self.lock = asyncio.Lock()
-        async with self.lock:
-            while True:
-                now = time.monotonic()
-                while self.sent and now - self.sent[0] > 60:
-                    self.sent.popleft()
-                if len(self.sent) < self.rpm:
-                    self.sent.append(now)
-                    return True
-                wait = 60 - (now - self.sent[0]) + 0.05
-                if now + wait > deadline:
-                    return False
-                await asyncio.sleep(wait)
+    Two lanes: "live" (deliveries: the app's reader and the generic runtime) may use the whole window;
+    "build" (everything else) may use at most `build_rpm`, so live traffic always has room.
+    """
+
+    def __init__(self, name: str, rpm: int, build_rpm: int, path: Path | None = None):
+        self.name, self.rpm, self.build_rpm = name, rpm, min(build_rpm, rpm)
+        self.path = path or (config.DATA / "rate-window.sqlite3")
+
+    def _try(self, lane: str) -> float:
+        """Take a slot now (returns 0) or return how long to wait."""
+        now = time.time()
+        con = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        try:
+            con.execute("CREATE TABLE IF NOT EXISTS sent (endpoint TEXT, lane TEXT, ts REAL)")
+            con.execute("BEGIN IMMEDIATE")
+            con.execute("DELETE FROM sent WHERE ts < ?", (now - 60,))
+            rows = con.execute("SELECT lane, ts FROM sent WHERE endpoint=? ORDER BY ts", (self.name,)).fetchall()
+            total = len(rows)
+            build = sum(1 for r in rows if r[0] == "build")
+            limit_ok = total < self.rpm and (lane == "live" or build < self.build_rpm)
+            if limit_ok:
+                con.execute("INSERT INTO sent VALUES (?,?,?)", (self.name, lane, now))
+                con.execute("COMMIT")
+                return 0.0
+            con.execute("COMMIT")
+            oldest = rows[0][1] if total >= self.rpm else next((r[1] for r in rows if r[0] == "build"), now)
+            return max(0.2, 60 - (now - oldest) + 0.05)
+        finally:
+            con.close()
+
+    async def acquire(self, deadline: float, lane: str = "build") -> bool:
+        while True:
+            wait = await asyncio.to_thread(self._try, lane)
+            if wait == 0.0:
+                return True
+            if time.monotonic() + wait > deadline:
+                return False
+            await asyncio.sleep(min(wait, 5))
+
+
+def lane_for(purpose: str) -> str:
+    return "live" if purpose.startswith(("app.", "runtime.")) else "build"
 
 
 _cooldown: dict[str, float] = {}   # model -> monotonic time it may be used again
-_gates: dict[str, _Gate] = {}
+_gates: dict[str, SharedGate] = {}
 _prices: dict[str, tuple[float, float]] | None = None
 _killed = False
 _attempts_this_process = 0
@@ -192,7 +217,8 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
         bad = [m for m in models if not m.endswith(":free")]
         if bad:
             raise LLMError(f"free-only guard refused paid models: {bad}")
-    gate = _gates.setdefault(ep.name, _Gate(ep.rpm))
+    gate = _gates.setdefault(ep.name, SharedGate(ep.name, ep.rpm, int(config.env("HARNESS_BUILD_RPM", "12"))))
+    lane = lane_for(purpose)
     deadline = time.monotonic() + timeout_s
     call_id = uuid.uuid4().hex[:12]
     attempts = 0
@@ -223,7 +249,7 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                     records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "request_cap_reached",
                                                            "cap": REQUEST_CAP, "purpose": purpose})
                     raise BudgetStop(f"request cap reached ({REQUEST_CAP} model requests in this process)")
-                if not await gate.acquire(deadline):
+                if not await gate.acquire(deadline, lane):
                     last_err = "local rate gate: no slot before deadline"
                     break
                 _attempts_this_process += 1
