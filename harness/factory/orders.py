@@ -21,7 +21,7 @@ import yaml
 
 from harness import deploy
 from harness.core import config, records, store
-from harness.factory import builder, discovery, examiner, gate, planner
+from harness.factory import builder, discovery, examiner, explorer, gate, planner
 from harness.forge import LocalForge, slug
 from harness.models import routing
 from harness.world import World
@@ -78,6 +78,24 @@ def _factory_world(order: dict[str, Any], product_id: str) -> World:
                  label=f"factory:{product_id}", log_path=f"conversations/{product_id}/world-calls.jsonl")
 
 
+def _surface_file(product_id: str) -> Path:
+    return config.DATA / "products" / product_id / "surface.json"
+
+
+def _save_surface(product_id: str, brief: str, samples: dict[str, Any]) -> None:
+    f = _surface_file(product_id)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"brief": brief, "samples": samples}, default=str))
+
+
+def _load_surface(product_id: str) -> tuple[str, dict[str, Any]]:
+    f = _surface_file(product_id)
+    if not f.exists():
+        return "", {}
+    d = json.loads(f.read_text())
+    return d.get("brief", ""), d.get("samples", {})
+
+
 async def process(order_id: str) -> None:
     row = store.get_order(order_id)
     assert row is not None
@@ -96,7 +114,8 @@ async def process(order_id: str) -> None:
 # ---------------------------------------------------------------- build + gate rounds
 async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str, Any],
                           tools: list[dict[str, Any]], issues: list[dict[str, Any]], prev_app: Path | None,
-                          checks_sha: str, repo: str, repeat_money: int, rounds: int
+                          checks_sha: str, repo: str, repeat_money: int, rounds: int,
+                          samples: dict[str, Any] | None = None, brief: str = ""
                           ) -> tuple[Path | None, dict[str, Any]]:
     """Run builder -> gate up to `rounds` times. Returns (staging dir with app/ + mold/, info) or (None, info)."""
     feedback: str | None = None
@@ -104,7 +123,7 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
     for rnd in range(1, rounds + 1):
         t0 = time.time()
         _set(order["order_id"], "building", "implement", f"build round {rnd}")
-        build_id, wd = builder.prepare(product_id, mold, tools, {}, issues, feedback, prev_app)
+        build_id, wd = builder.prepare(product_id, mold, tools, samples or {}, issues, feedback, prev_app, brief)
         res = await builder.build(product_id, "implement", wd, build_id)
         _ledger_stage(product_id, order, "implement", t0, "finished" if res.finished else "stopped",
                       note=f"{build_id} round {rnd}: {res.steps} steps, own tests "
@@ -189,12 +208,16 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     records.append(f"conversations/{product_id}/world-surface.jsonl", {
         "at": records.now_iso(), "order_id": order["order_id"], "view": view, "tools": tools,
         "resources": resources})
+    brief = await explorer.read_brief(factory, product_id, view, tools)
     mold, conv = await discovery.discover(factory, product_id, order["order_id"], order.get("request_text", ""),
-                                          order.get("client_name", ""), view, tools)
+                                          order.get("client_name", ""), view, tools, brief)
+    samples = await explorer.sample(factory, product_id, tools, brief, view, conv.transcript())
+    _save_surface(product_id, brief, samples)
     deadline = mold.get("delivery_deadline_s") or (view.get("delivery_deadline_s") if isinstance(view, dict) else None)
     if deadline:
         store.update_product_data(product_id, delivery_deadline_s=deadline)
-    _ledger_stage(product_id, order, "analyse", t0, "ok", note=f"{len(conv.log)} questions")
+    _ledger_stage(product_id, order, "analyse", t0, "ok",
+                  note=f"{len(conv.log)} questions; brief {len(brief)} chars; samples from {sorted(samples)}")
 
     # plan: policy values as data + issues
     t0 = time.time()
@@ -208,14 +231,15 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     # examine (holdout checks) — before the build, so the checks cannot follow the code
     t0 = time.time()
     _set(order["order_id"], "building", "examine")
-    await examiner.write_base_fixtures(product_id, repo, mold, tools, {})
-    checks, checks_sha = await examiner.write_checks(product_id, repo, mold, conv.transcript(), tools, {})
+    await examiner.write_base_fixtures(product_id, repo, mold, tools, samples)
+    checks, checks_sha = await examiner.write_checks(product_id, repo, mold, conv.transcript(), tools, samples,
+                                                     brief=brief)
     _ledger_stage(product_id, order, "examine", t0, "ok" if checks else "no checks",
                   commit=checks_sha, note=f"{len(checks)} checks")
 
     # implement + gate
     staging, info = await _build_and_gate(order, product_id, mold, tools, issues, None, checks_sha, repo,
-                                          repeat_money=3, rounds=BUILD_ROUNDS)
+                                          repeat_money=3, rounds=BUILD_ROUNDS, samples=samples, brief=brief)
     if staging is None and ON_GATE_FAIL != "runtime":
         raise RuntimeError(f"no build passed the gate after {info.get('rounds')} rounds ({info.get('gate')})")
     title = "Initial release" if staging else "Initial release on the generic runtime (no build passed the gate)"
@@ -242,6 +266,7 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     live_dir = Path(live["app_dir"])
     old_mold = yaml.safe_load((live_dir / "mold" / "mold.yaml").read_text())
     tools = await factory.list_tools()
+    brief, samples = _load_surface(product_id)
     effective = order.get("virtual_now") or ""
 
     # analyse + plan: a structured diff, never a rewrite of the whole mold
@@ -267,15 +292,15 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     t0 = time.time()
     _set(order["order_id"], "building", "examine")
     checks, checks_sha = await examiner.write_checks(
-        product_id, p["repo"], mold, f"Change order (effective {effective}): {order.get('request_text')}", tools, {},
-        focus_rules=change.get("rules_changed") or None, existing=examiner.load(p["repo"]))
+        product_id, p["repo"], mold, f"Change order (effective {effective}): {order.get('request_text')}", tools,
+        samples, focus_rules=change.get("rules_changed") or None, existing=examiner.load(p["repo"]), brief=brief)
     _ledger_stage(product_id, order, "examine", t0, "ok", commit=checks_sha, note=f"{len(checks)} checks")
 
     live_app = live_dir / "app" if (live_dir / "app" / "handlers.py").exists() else None
     issues = [{"number": number, "title": issue.get("title", "change"), "body": issue.get("body", "")}]
     if change["kind"] == "logic" or live_app is None:
         staging, info = await _build_and_gate(order, product_id, mold, tools, issues, live_app, checks_sha,
-                                              p["repo"], repeat_money=1, rounds=2)
+                                              p["repo"], repeat_money=1, rounds=2, samples=samples, brief=brief)
     else:   # values only: same code, new policy version, still through the gate
         staging = config.DATA / "products" / product_id / "staging" / f"params-{order['order_id']}"
         shutil.rmtree(staging, ignore_errors=True)

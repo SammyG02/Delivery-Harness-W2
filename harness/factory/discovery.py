@@ -88,14 +88,16 @@ async def _plan(prompt: str, product_id: str, max_q: int, known_ids: set[str]) -
 
 
 async def discover(world: World, product_id: str, order_id: str, request_text: str, client_name: str,
-                   view: Any, tools: list[dict[str, Any]]) -> tuple[dict[str, Any], Conversation]:
+                   view: Any, tools: list[dict[str, Any]], brief: str = "") -> tuple[dict[str, Any], Conversation]:
     conv = Conversation(world, product_id, order_id)
     people = _people(view)
     ids = {_pid(p) for p in people}
     tool_list = "\n".join(f"- {t['name']}: {t['description'][:160]}" for t in tools)
     base = (f"Client: {client_name}\nRequest:\n{request_text}\n\nPeople you can ask (JSON):\n"
             f"{json.dumps(people, ensure_ascii=False)[:4000]}\n\nThe world's tools:\n{tool_list}\n\n"
-            f"World view (JSON):\n{json.dumps(view, ensure_ascii=False)[:3000]}\n")
+            f"World view (JSON):\n{json.dumps(view, ensure_ascii=False)[:3000]}\n"
+            f"Scenario brief from the world (already known; do not ask people what it already says):\n"
+            f"{brief[:8000] or '(none found)'}\n")
 
     # Round 1: cover every person and every area the request touches.
     if conv.asked_in_round(1):
@@ -111,7 +113,7 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
     for q in qs2:
         await conv.ask(q["persona_id"], q["question"], 2)
 
-    mold = await write_mold(product_id, client_name, request_text, people, tools, conv)
+    mold = await write_mold(product_id, client_name, request_text, people, tools, conv, brief)
     return mold, conv
 
 
@@ -148,7 +150,7 @@ an empty list. Reply as JSON: {{"questions": [{{"persona_id": "...", "question":
 
 
 async def write_mold(product_id: str, client_name: str, request_text: str, people: list[dict[str, Any]],
-                     tools: list[dict[str, Any]], conv: Conversation) -> dict[str, Any]:
+                     tools: list[dict[str, Any]], conv: Conversation, brief: str = "") -> dict[str, Any]:
     tool_list = "\n".join(f"- {t['name']}: {t['description'][:200]}" for t in tools)
     prompt = f"""Write the mold (the versioned specification an app is built from) for this client.
 
@@ -157,6 +159,9 @@ Request (verbatim): {request_text}
 People: {json.dumps(people, ensure_ascii=False)[:3000]}
 Tools the app can use:
 {tool_list}
+
+Scenario brief from the world (describes delivery kinds and payloads; source "brief"):
+{brief[:10000] or '(none found)'}
 
 Interview transcript:
 {conv.transcript()}

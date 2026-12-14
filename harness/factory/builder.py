@@ -74,7 +74,8 @@ def _sha(p: Path) -> str:
 
 
 def prepare(product_id: str, mold: dict[str, Any], tools: list[dict[str, Any]], samples: dict[str, Any],
-            issues: list[dict[str, Any]], feedback: str | None, prev_app: Path | None) -> tuple[str, Path]:
+            issues: list[dict[str, Any]], feedback: str | None, prev_app: Path | None,
+            brief: str = "") -> tuple[str, Path]:
     build_id = f"b-{time.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:4]}"
     wd = config.DATA / "builds" / product_id / build_id
     (wd / "app" / "tests").mkdir(parents=True)
@@ -84,6 +85,8 @@ def prepare(product_id: str, mold: dict[str, Any], tools: list[dict[str, Any]], 
     (wd / "ISSUES.md").write_text("\n\n".join(f"## #{i['number']} {i['title']}\n{i['body']}" for i in issues))
     if feedback:
         (wd / "FEEDBACK.md").write_text(feedback)
+    if brief:
+        (wd / "BRIEF.md").write_text("# Scenario brief (from the world)\n\n" + brief)
     shutil.copy(GUIDE, wd / "BUILD_GUIDE.md")
     if prev_app and prev_app.exists():
         shutil.copytree(prev_app, wd / "app", dirs_exist_ok=True)
@@ -140,7 +143,8 @@ TOOLS = [
 ]
 
 SYSTEM = """You are a careful software engineer in a delivery harness. You write one product app in Python.
-Read BUILD_GUIDE.md first, then mold.yaml, world_tools.json, ISSUES.md and FEEDBACK.md if it exists.
+Read BUILD_GUIDE.md first, then mold.yaml, BRIEF.md (delivery kinds and payloads, if present),
+world_tools.json (real sample responses: use exactly these field names), ISSUES.md and FEEDBACK.md if it exists.
 Write app/handlers.py (and helper modules under app/) and tests under app/tests/. Implement every rule in
 the mold exactly, reading policy values from ctx.policy. Run the tests, fix failures, then call finish.
 Use tools only; keep each file complete when you write it."""

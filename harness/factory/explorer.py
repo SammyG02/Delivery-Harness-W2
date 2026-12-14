@@ -1,0 +1,141 @@
+"""Explorer: learn what the real world looks like before building, so builder and examiner use real shapes.
+
+1. read_brief: the scenario brief the world offers ("reading the brief", brief line 45), from `view`, MCP
+   resources, and any read tool named like a brief. It describes the delivery kinds and payloads (line 98).
+2. sample: a few read-only calls on the PRACTICE copy (factory token), keeping the real responses.
+
+Safety: only client-service tools that take no idempotency_key are called ("Every call that changes
+something takes an idempotency_key", brief line 95). The world's own tools are never called here: they take
+no key but do change things (ask_person spends a question; mark_build_complete starts the shift).
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from harness.core import records
+from harness.models import llm, routing
+from harness.world import World, WorldError
+
+WORLD_TOOLS = {"view", "ask_person", "mark_build_complete", "report_change_live", "practice_reset"}
+# safety net: whole words in a tool's name that mean it changes something (matched per word, so
+# "payments_get_order" is not caught by "pay")
+RISKY_WORDS = {"reset", "complete", "report", "approve", "submit", "delete", "cancel", "send", "create",
+               "update", "set", "post", "refund", "credit", "pay", "charge", "issue", "close", "reply",
+               "note", "request", "exchange", "replacement", "label", "write", "add", "remove", "mark"}
+MAX_SAMPLE_CALLS = 12
+BRIEF_LIMIT = 30000
+
+
+def is_read_only(tool: dict[str, Any]) -> bool:
+    name = tool["name"].lower()
+    props = (tool.get("inputSchema") or {}).get("properties") or {}
+    return (tool["name"] not in WORLD_TOOLS and "idempotency_key" not in props
+            and not (set(re.split(r"[^a-z0-9]+", name)) & RISKY_WORDS))
+
+
+def _text(x: Any) -> str:
+    return x if isinstance(x, str) else json.dumps(x, ensure_ascii=False, default=str)
+
+
+async def read_brief(world: World, product_id: str, view: Any, tools: list[dict[str, Any]]) -> str:
+    """Everything the world says about the scenario, as one text (may be empty)."""
+    parts: list[str] = []
+    if isinstance(view, dict):
+        for k, v in view.items():
+            if any(w in k.lower() for w in ("brief", "scenario", "kinds", "payload", "events", "description")):
+                parts.append(f"## view.{k}\n{_text(v)}")
+    for res in await world.list_resources():
+        try:
+            parts.append(f"## resource {res['uri']} ({res.get('name')})\n{await world.read_resource(res['uri'])}")
+        except Exception as e:  # a resource that can't be read is noted, not fatal
+            parts.append(f"## resource {res['uri']}: could not read ({type(e).__name__})")
+    for t in tools:
+        required = (t.get("inputSchema") or {}).get("required") or []
+        if "brief" in t["name"].lower() and not required and is_read_only(t):
+            try:
+                parts.append(f"## tool {t['name']}\n{_text(await world.call(t['name'], {}))}")
+            except WorldError as e:
+                parts.append(f"## tool {t['name']}: error {e.message[:200]}")
+    brief = "\n\n".join(parts)[:BRIEF_LIMIT]
+    records.append(f"conversations/{product_id}/explorer.jsonl", {
+        "at": records.now_iso(), "event": "brief", "chars": len(brief), "sources": [p.split("\n")[0] for p in parts]})
+    return brief
+
+
+async def sample(world: World, product_id: str, tools: list[dict[str, Any]], brief: str, view: Any,
+                 transcript: str) -> dict[str, Any]:
+    """Real responses from read-only tools on the practice copy: {tool_name: response}."""
+    readers = [t for t in tools if is_read_only(t)]
+    samples: dict[str, Any] = {}
+    calls = 0
+
+    async def try_call(name: str, args: dict[str, Any]) -> None:
+        nonlocal calls
+        if calls >= MAX_SAMPLE_CALLS or name in samples or name not in {t["name"] for t in readers}:
+            return
+        calls += 1
+        try:
+            out = await world.call(name, args, retries=1)
+            if out not in (None, "", [], {}):
+                samples[name] = out
+            ok, err = True, None
+        except WorldError as e:
+            ok, err = False, e.message[:200]
+        records.append(f"conversations/{product_id}/explorer.jsonl", {
+            "at": records.now_iso(), "event": "sample", "tool": name, "args": args, "ok": ok, "error": err})
+
+    # 1) tools that need no arguments (lists, summaries)
+    for t in readers:
+        if not ((t.get("inputSchema") or {}).get("required")):
+            await try_call(t["name"], {})
+    # 2) a model proposes calls with ids it can see in the brief, the view, the answers and the samples so far
+    for _round in range(2):
+        missing = [t for t in readers if t["name"] not in samples]
+        if not missing or calls >= MAX_SAMPLE_CALLS:
+            break
+        prompt = f"""We want one real example response from each of these read-only tools, from the practice copy of a
+client's systems. Propose calls with argument values that probably exist (ids, emails, numbers you can see in the
+material below). Use only values that appear below; never invent ids.
+
+Tools: {json.dumps([{"name": t["name"], "input": t.get("inputSchema")} for t in missing], default=str)[:6000]}
+
+Scenario brief: {brief[:6000]}
+View: {_text(view)[:3000]}
+Samples so far: {_text(samples)[:6000]}
+Interview: {transcript[:3000]}
+
+Reply with JSON only: {{"calls": [{{"tool": "...", "args": {{}}}}]}} (at most {MAX_SAMPLE_CALLS - calls} calls)"""
+        try:
+            r = await llm.chat([{"role": "system", "content": "You plan safe read-only API calls. JSON only."},
+                                {"role": "user", "content": prompt}],
+                               purpose="explorer.plan", product=product_id, stage="analyse", max_tokens=2000,
+                               timeout_s=180, models=routing.route("analyse")["models"])
+            proposed = llm.parse_json(r.text).get("calls", [])
+        except Exception:
+            break
+        for c in proposed:
+            if isinstance(c, dict) and isinstance(c.get("args"), dict):
+                await try_call(str(c.get("tool")), c["args"])
+    records.append(f"conversations/{product_id}/explorer.jsonl", {
+        "at": records.now_iso(), "event": "samples_done", "tools_sampled": sorted(samples), "world_calls": calls,
+        "read_only_tools": sorted(t["name"] for t in readers)})
+    return samples
+
+
+def shape_problems(fixture: Any, sample: Any, path: str = "") -> list[str]:
+    """Field names in an examiner fixture that the real sample does not have (lenient: missing fields are
+    fine, extra unknown ones are not). Looks one level into lists of objects."""
+    probs: list[str] = []
+    if isinstance(fixture, dict) and isinstance(sample, dict):
+        unknown = sorted(set(fixture) - set(sample))
+        if unknown:
+            probs.append(f"{path or 'response'} has fields the real data does not: {unknown} "
+                         f"(real fields: {sorted(sample)})")
+        for k in set(fixture) & set(sample):
+            probs += shape_problems(fixture[k], sample[k], f"{path}.{k}" if path else k)
+    elif isinstance(fixture, list) and isinstance(sample, list) and fixture and sample:
+        if isinstance(fixture[0], dict) and isinstance(sample[0], dict):
+            probs += shape_problems(fixture[0], sample[0], f"{path}[]")
+    return probs

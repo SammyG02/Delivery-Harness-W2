@@ -38,8 +38,8 @@ def checks_repo(product_repo: str) -> str:
 
 async def write_checks(product_id: str, product_repo: str, mold: dict[str, Any], transcript: str,
                        tools: list[dict[str, Any]], samples: dict[str, Any], stage: str = "examine",
-                       focus_rules: list[str] | None = None, existing: list[dict[str, Any]] | None = None
-                       ) -> tuple[list[dict[str, Any]], str]:
+                       focus_rules: list[str] | None = None, existing: list[dict[str, Any]] | None = None,
+                       brief: str = "") -> tuple[list[dict[str, Any]], str]:
     """Write (or extend) the check set. Returns (checks, commit sha in the checks repo)."""
     rules = [r for r in (mold.get("rules") or []) if not focus_rules or r.get("id") in focus_rules]
     tool_text = json.dumps([{"name": t["name"], "input": t.get("inputSchema"), "sample": samples.get(t["name"])}
@@ -48,6 +48,7 @@ async def write_checks(product_id: str, product_repo: str, mold: dict[str, Any],
     checks: list[dict[str, Any]] = list(existing or [])
     # one call per batch of rules keeps each reply small enough for free models
     covered = lambda: {x for c in checks for x in c.get("rules", [])}  # noqa: E731
+    shape_notes: dict[str, list[str]] = {}   # rule id -> why its checks were set aside
     queue = [[r] for r in rules] or [[]]
     # second pass: any rule still without a check is retried once, asking for fewer checks
     queue += [None]
@@ -71,8 +72,12 @@ The whole mold (for context, policy values and guards):
 The world's tools (input schemas and sample responses; fixtures must look like the samples):
 {tool_text}
 
+Scenario brief from the world (delivery payloads must follow it):
+{brief[:6000] or '(none found)'}
+
 Interview transcript (what the people said):
 {transcript[:6000]}
+{"Your previous checks for this rule used field names the real data does not have: " + "; ".join(shape_notes.get(batch[0].get("id"), [])[:4]) + ". Use only the real field names from the samples." if batch and shape_notes.get(batch[0].get("id")) else ""}
 
 Each check: fixtures for every read tool the app will need, one or more delivery steps (an approval flow is
 two steps: the ticket, then an approval.decided delivery whose payload names the approval id your fixture
@@ -89,6 +94,13 @@ Reply with JSON only, in this shape:
         for c in new:
             if not isinstance(c, dict) or not c.get("steps"):
                 continue
+            problems = fixture_shape_problems(c, samples)
+            if problems and not retry_pass:
+                for r in c.get("rules") or []:
+                    shape_notes.setdefault(r, []).extend(problems)
+                continue           # rejected: retried once in the second pass with the problems named
+            if problems:
+                c["shape_mismatch"] = problems   # set aside: the gate skips it, COVERAGE.md lists it
             cid = re.sub(r"[^A-Za-z0-9_.-]", "-", str(c.get("id") or "C"))
             while cid in have:
                 cid += "x"
@@ -145,6 +157,19 @@ def base_fixtures_path(product_repo: str) -> Path:
     return CHECKS_FORGE.repo_path(checks_repo(product_repo)) / "base_fixtures.json"
 
 
+def fixture_shape_problems(check: dict[str, Any], samples: dict[str, Any]) -> list[str]:
+    """Compare each fixture response with the real sample of the same tool (no model, lenient)."""
+    from harness.factory.explorer import shape_problems
+    probs: list[str] = []
+    for tool, entries in (check.get("fixtures") or {}).items():
+        if tool not in samples:
+            continue
+        for e in entries if isinstance(entries, list) else []:
+            if isinstance(e, dict) and "returns" in e:
+                probs += [f"{tool}: {p}" for p in shape_problems(e["returns"], samples[tool])]
+    return probs
+
+
 def save(product_repo: str, checks: list[dict[str, Any]], mold: dict[str, Any]) -> str:
     repo = checks_repo(product_repo)
     path, _ = CHECKS_FORGE.ensure_repo(repo, "Examiner checks (holdout). Builders have no access to this repository.")
@@ -153,7 +178,9 @@ def save(product_repo: str, checks: list[dict[str, Any]], mold: dict[str, Any]) 
     all_rules = [r.get("id") for r in mold.get("rules") or []]
     (path / "COVERAGE.md").write_text("# Rule coverage\n\n" + "\n".join(
         f"- {r}: {sum(1 for c in checks if r in c.get('rules', []))} checks" for r in all_rules) +
-        f"\n\nRules without a check: {[r for r in all_rules if r not in covered]}\n")
+        f"\n\nRules without a check: {[r for r in all_rules if r not in covered]}\n"
+        f"\nChecks set aside for data-shape mismatch (not run by the gate): "
+        f"{[c['id'] for c in checks if c.get('shape_mismatch')]}\n")
     return CHECKS_FORGE.commit(repo, f"Checks for mold v{mold.get('mold_version')}: {len(checks)} checks")
 
 

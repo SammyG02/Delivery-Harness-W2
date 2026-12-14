@@ -98,6 +98,8 @@ async def main_async(a: argparse.Namespace) -> None:
         return
     results = []
     for c in checks:
+        if c.get("shape_mismatch"):
+            continue   # its test data does not match the real world's data; listed in COVERAGE.md
         runs = [await run_check(handle, c, schemas, mold, base) for _ in range(a.repeat_money if c.get("money") else 1)]
         r = runs[0] if all(x["ok"] for x in runs) else next(x for x in runs if not x["ok"])
         r["runs"], r["passed_runs"] = len(runs), sum(1 for x in runs if x["ok"])
