@@ -630,3 +630,14 @@ def test_money_unit_from_a_tool_description_and_empty_ids_are_no_case(monkeypatc
     app = _runtime(monkeypatch, tmp_path, "rules: []\n")
     assert app._case_key({"order_id": "", "ticket_id": ""}, "ticket.created") is None
     assert app._case_key({"ticket_id": "T-9", "order_id": ""}, "ticket.created") == "ticket_id:T-9"
+
+
+def test_a_different_client_is_not_treated_like_a_refund_desk(monkeypatch, tmp_path):
+    app = _runtime(monkeypatch, tmp_path, "rules: [{id: G1, text: 'refund unused class packs within 14 days'}]\n")
+    assert app._case_key({"message_id": "", "member_id": "M-2"}, "message.received") == "member_id:M-2"
+    # a delivery is the client's work whatever it is called; only the world's own webhooks may skip the model
+    assert not app.needs_no_action("message.received", from_webhook=False)
+    assert app.needs_no_action("charge.settled", from_webhook=True)
+    from harness import hooks
+    assert hooks.event_id("signoff.decided", {"signoff_id": "S-1"}) == "signoff.decided:S-1"
+    assert examiner._mentions_money({"text": "a €30 cancellation charge applies"})

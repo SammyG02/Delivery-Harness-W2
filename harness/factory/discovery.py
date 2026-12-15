@@ -36,7 +36,7 @@ MOLD_SHAPE = """{
   "guards": {"approval_limit": 0, "money_tools": ["tool names that move money"], "amount_arg": "amount",
              "approval_tool": "tool that requests approval or null", "test_mode_only": true},
   "decisions": [{"decision": "...", "reason": "...", "default": true}],
-  "money": {"unit": "cents | currency (how the world's tools count amounts)", "currency": "USD",
+  "money": {"unit": "cents | currency (how the world's tools count amounts)", "currency": "ISO code, e.g. USD or EUR",
             "source": "brief | samples | default"},
   "delivery_deadline_s": 60,
   "open_questions": ["what is still unknown and should be confirmed with the client"]

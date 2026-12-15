@@ -32,6 +32,9 @@ def event_id(kind: str, data: dict[str, Any]) -> str | None:
         v = data.get(k)
         if isinstance(v, (str, int)) and str(v):
             return f"{kind}:{v}"
+    for k, v in sorted(data.items()):   # a client's own id field (signoff_id, booking_id, ...)
+        if k.endswith("_id") and isinstance(v, (str, int)) and str(v):
+            return f"{kind}:{v}"
     return None
 
 

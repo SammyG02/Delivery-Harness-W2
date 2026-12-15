@@ -378,6 +378,9 @@ def _case_key(payload: dict[str, Any], kind: str = "") -> str | None:
         for k in ("ticket_id", "id"):
             if t.get(k):
                 return f"ticket_id:{t[k]}"
+    for k, v in payload.items():   # any other id the client's events carry (member_id, booking_id, ...)
+        if k.endswith("_id") and k not in ("event_id", "request_id") and isinstance(v, (str, int)) and str(v).strip():
+            return f"{k}:{v}"
     if kind.startswith("schedule.") or payload.get("job"):
         # a scheduled job is its own case: the job and its period (e.g. {"job": "packing_report",
         # "week": "2026-W51"}), so a re-sent job files nothing twice however the model words it
@@ -398,12 +401,14 @@ def _rule_text() -> str:
     return "\n".join(parts).lower()
 
 
-def needs_no_action(kind: str) -> bool:
+def needs_no_action(kind: str, from_webhook: bool = True) -> bool:
     """Events no rule in the mold acts on (for example refund.settled, a payment confirmation) are answered
     in code, without a model call: they cost quota and can only do harm. Customer tickets, approvals,
     scheduled jobs, and any event the rules or event kinds mention by its name or its own word
     ("settled" -> "settle") still go to the model."""
-    if kind.startswith(("approval", "ticket", "schedule.")) or "." not in kind:
+    # only the world's own notifications (webhooks) may skip the model: a delivery is the client's work, whatever
+    # its kind is called (message.received, booking.created, ...)
+    if not from_webhook or kind.startswith(("approval", "ticket", "schedule.")) or "." not in kind:
         return False
     text = _rule_text()
     if kind.lower() in text:
@@ -422,7 +427,7 @@ def _approval_id(payload: dict[str, Any]) -> str:
 
 async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     kind, payload, vnow = delivery["kind"], delivery.get("payload") or {}, delivery.get("virtual_now", "")
-    if needs_no_action(kind):
+    if needs_no_action(kind, str(delivery.get("request_id", "")).startswith("wh:")):
         return {"status": "handled", "summary": f"{kind} noted; no rule in the mold acts on it"}
     aid = _approval_id(payload) if kind.startswith("approval") else ""
     if aid:   # the same decision by another path (webhook, deliver, poll): the first result, nothing new

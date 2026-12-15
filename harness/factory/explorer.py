@@ -23,7 +23,10 @@ WORLD_TOOLS = {"view", "ask_person", "mark_build_complete", "report_change_live"
 # "payments_get_order" is not caught by "pay")
 RISKY_WORDS = {"reset", "complete", "report", "approve", "submit", "delete", "cancel", "send", "create",
                "update", "set", "post", "refund", "credit", "pay", "charge", "issue", "close", "reply",
-               "note", "request", "exchange", "replacement", "label", "write", "add", "remove", "mark"}
+               "note", "request", "exchange", "replacement", "label", "write", "add", "remove", "mark",
+               "skip", "pause", "resume", "swap", "merge", "file", "freeze", "book", "assign", "move", "transfer",
+               "approve", "reject", "escalate", "suspend", "renew", "upgrade", "downgrade", "trigger", "notify",
+               "publish"}   # not nouns that read tools use too (order, schedule, email, run): get_order is a read
 MAX_SAMPLE_CALLS = 12
 BRIEF_LIMIT = 30000
 

@@ -82,7 +82,8 @@ def shape(mold: dict[str, Any]) -> str:
 
 ENVELOPE_KEYS = {"event_id", "request_id", "virtual_now", "kind"}   # delivery envelope, never a payload fact
 DELIVERY_STATUSES = {"handled", "deferred", "rejected"}
-MONEY_WORDS = ("$", "refund", "credit", "fee", "approv", "limit", "paid", "price", "amount")
+MONEY_WORDS = ("$", "€", "£", "usd", "eur", "gbp", "refund", "credit", "fee", "approv", "limit", "paid", "price",
+               "amount", "charge", "payment", "deposit", "discount", "bonus", "cost", "invoice", "balance", "cash")
 CONCURRENCY = 3   # rules examined at once; the shared rate window keeps us within the free tier
 
 
