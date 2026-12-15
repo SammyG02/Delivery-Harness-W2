@@ -15,6 +15,7 @@ import os
 import signal
 import socket
 import subprocess
+import threading
 import sys
 from pathlib import Path
 from typing import Any
@@ -119,9 +120,18 @@ def stop(product_id: str, version: str, reason: str = "") -> None:
     proc = _procs.pop((product_id, version), None)
     if proc and proc.poll() is None:
         os.killpg(proc.pid, signal.SIGTERM)
+        threading.Timer(20, _force_stop, args=(proc,)).start()   # it gets 20 s to finish, then it is killed
     store.put_version(product_id, version, state="stopped")
     records.append("ledger/deployments.jsonl", {"at": records.now_iso(), "product": product_id,
                                                 "version": version, "event": "stop", "reason": reason})
+
+
+def _force_stop(proc: subprocess.Popen) -> None:
+    if proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
 
 async def restore() -> None:

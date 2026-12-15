@@ -681,3 +681,21 @@ def test_gate_flaws_from_rehearsal_5():
                                                        "required": ["amount", "reason"]}})
     with pytest.raises(WorldError):
         asyncio.run(w.call("teamchat_request_approval", {"amount": 1}))
+
+
+def test_runtime_retries_a_model_outage_instead_of_dropping_the_ticket(monkeypatch, tmp_path):
+    app = _runtime(monkeypatch, tmp_path, "rules: []\n")
+    tries = []
+
+    async def handle(body):
+        tries.append(1)
+        if len(tries) < 3:
+            raise app.llm.LLMError("all models failed")
+        return {"status": "handled", "summary": "refunded"}
+
+    async def no_sleep(_s):
+        return None
+    monkeypatch.setattr(app, "handle", handle)
+    monkeypatch.setattr(app.asyncio, "sleep", no_sleep)
+    res = asyncio.run(app.handle_delivery({"request_id": "r1", "kind": "ticket.created", "payload": {}}))
+    assert res["status"] == "handled" and len(tries) == 3

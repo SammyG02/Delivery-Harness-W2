@@ -132,4 +132,5 @@ def _issue(kind: str, body: dict[str, Any], detail: str) -> None:
 app = Starlette(routes=[Route("/health", health), Route("/deliver", deliver, methods=["POST"])], lifespan=lifespan)
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+    # rehearsal 5: a stopped version waited on an endless model call and never exited
+    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning", timeout_graceful_shutdown=10)

@@ -281,9 +281,9 @@ async def run(a: argparse.Namespace) -> int:
         print("held approval (case opened under the old version) arrives after the switch, twice")
         await shift.decide(held, "approved", "2026-12-14T16:00:00Z", times=2)
     pend = await shift.approval_ids_by_amount()
-    for ids in pend.values():
-        for aid in ids:
-            await shift.decide(aid, "approved", "2026-12-15T11:00:00Z")
+    for amount, ids in pend.items():
+        for aid in ids:   # the $292 request is rejected whenever it appears (a slow app may ask late)
+            await shift.decide(aid, "rejected" if amount == 29200 else "approved", "2026-12-15T11:00:00Z")
 
     print("refund.settled webhooks for every refund (nothing may change)")
     ws0 = await world_state(a.world)

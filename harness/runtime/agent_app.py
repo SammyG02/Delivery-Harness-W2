@@ -517,10 +517,20 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
     if vnow and not str(body.get("request_id", "")).startswith(("wh:", "poll:")) and \
             vnow > str(STATE.get("last_virtual_now") or ""):
         STATE.put("last_virtual_now", vnow)
-    try:
-        res = await handle(body)
-    except llm.LLMError as e:
-        res = {"status": "rejected", "summary": f"model unavailable ({type(e).__name__}); not handled"}
+    res: dict[str, Any] = {}
+    for attempt in range(3):
+        try:
+            res = await handle(body)
+            break
+        except llm.BudgetStop as e:   # out of requests: no retry
+            res = {"status": "rejected", "summary": f"model unavailable ({type(e).__name__}); not handled"}
+            break
+        except llm.LLMError as e:
+            # rehearsal 5: with a dozen tickets at once the free models timed out and tickets were dropped.
+            # The delivery is already answered "deferred", so there is time; fixed keys make a retry safe.
+            res = {"status": "rejected", "summary": f"model unavailable ({type(e).__name__}); not handled"}
+            if attempt < 2:
+                await asyncio.sleep(20)
     records.append(f"deliveries/app-{PRODUCT}.jsonl", {"at": records.now_iso(), "version": VERSION,
                                                        "request_id": body.get("request_id"), "result": res})
     return res
@@ -549,4 +559,5 @@ async def lifespan(_app: Starlette):  # type: ignore[no-untyped-def]
 app = Starlette(routes=[Route("/health", health), Route("/deliver", deliver, methods=["POST"])], lifespan=lifespan)
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+    # rehearsal 5: a stopped version waited on an endless model call and never exited
+    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning", timeout_graceful_shutdown=10)
