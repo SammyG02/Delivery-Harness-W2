@@ -178,9 +178,11 @@ TOOLS = [
     {"type": "function", "function": {"name": "list_files", "description": "List files in the workdir.",
                                       "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "read_file", "description":
-        f"Read a file (path relative to workdir). Returns up to {READ_CHUNK} characters starting at `offset`; "
-        "the reply says if there is more.",
-        "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "offset": {"type": "integer"}},
+        f"Read a file (path relative to workdir). Without `limit`: up to {READ_CHUNK} characters from character "
+        "`offset`. With `limit`: that many lines from line `offset` (1 = first line), numbered. The reply says "
+        "if there is more.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "offset": {"type": "integer"},
+                                                        "limit": {"type": "integer"}},
                        "required": ["path"]}}},
     {"type": "function", "function": {"name": "write_file", "description":
         f"Write a whole file under app/ (at most {MAX_FILE_CHARS} characters: split code into small modules).",
@@ -300,6 +302,16 @@ def _do(wd: Path, name: str, args: dict[str, Any], res: BuildResult) -> str:
             return "\n".join(own) + "\n\nLibrary (read-only, read with read_file):\n" + "\n".join(lib)
         if name == "read_file":
             text = _safe(wd, args["path"]).read_text()
+            if args.get("limit") not in (None, ""):
+                # rehearsal 4: the agent asked for lines (offset=100, limit=100) and got characters; with a
+                # limit, offset and limit count lines (offset 1 = the first line), shown with line numbers
+                lines = text.splitlines()
+                first = max(1, int(args.get("offset") or 1))
+                n = max(1, min(400, int(args["limit"])))
+                part_lines = lines[first - 1:first - 1 + n]
+                rest = len(lines) - (first - 1 + len(part_lines))
+                body = "\n".join(f"{first + i:5d}  {ln}" for i, ln in enumerate(part_lines))
+                return body + (f"\n[... {rest} more lines: offset={first + len(part_lines)}]" if rest > 0 else "")
             off = max(0, int(args.get("offset") or 0))
             part = text[off:off + READ_CHUNK]
             more = len(text) - (off + len(part))

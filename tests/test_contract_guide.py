@@ -486,3 +486,11 @@ def test_a_misplaced_bracket_in_nested_json_is_repaired():
     d = parse_json(broken)
     assert d["checks"][0]["steps"][0]["delivery"]["kind"] == "ticket.created"
     assert d["checks"][0]["fixtures"]["payments_get_order"][0]["returns"]["lines"][0]["paid"] == 15000
+
+
+def test_builder_reads_by_lines_when_asked(tmp_path):
+    from harness.factory import builder
+    (tmp_path / "a.py").write_text("\n".join(f"line{i}" for i in range(1, 11)))
+    out = builder._do(tmp_path, "read_file", {"path": "a.py", "offset": 3, "limit": "2"}, builder.BuildResult("b", tmp_path, False, ""))
+    assert "    3  line3" in out and "    4  line4" in out and "line5" not in out and "6 more lines" in out
+    assert builder._do(tmp_path, "read_file", {"path": "a.py"}, builder.BuildResult("b", tmp_path, False, "")).startswith("line1")
