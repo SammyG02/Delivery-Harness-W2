@@ -641,3 +641,15 @@ def test_a_different_client_is_not_treated_like_a_refund_desk(monkeypatch, tmp_p
     from harness import hooks
     assert hooks.event_id("signoff.decided", {"signoff_id": "S-1"}) == "signoff.decided:S-1"
     assert examiner._mentions_money({"text": "a €30 cancellation charge applies"})
+
+
+def test_builds_stop_before_the_live_reserve(tmp_path, monkeypatch):
+    from harness.models import llm
+    path = tmp_path / "r.sqlite3"
+    got = [llm.take_request(10, path, lane="build", reserve=4) for _ in range(7)]
+    assert got == [1, 2, 3, 4, 5, 6, None]                 # building stops at 10 - 4
+    assert [llm.take_request(10, path, lane="live", reserve=4) for _ in range(5)] == [7, 8, 9, 10, None]
+    monkeypatch.setenv("HARNESS_LANE", "build")             # the gate's reader calls count as building
+    assert llm.lane_for("app.read") == "build"
+    monkeypatch.delenv("HARNESS_LANE")
+    assert llm.lane_for("app.read") == "live" and llm.lane_for("builder") == "build"

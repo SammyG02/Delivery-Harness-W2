@@ -48,7 +48,9 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
         env={"PYTHONPATH": "/app:/opt/harness", "HARNESS_DATA": "/data", "HARNESS_RECORDS": "/work/records",
              "HOME": "/work", "HARNESS_NO_DOTENV": "1", **model_env,
              # one reading per customer text, kept across build rounds; unstarted checks stop before the timeout
-             "HARNESS_READER_CACHE": f"/data/rate/reader-cache-{product_id}.json",
+             "HARNESS_READER_CACHE": f"/data/rate/reader-cache-{product_id}.json", "HARNESS_LANE": "build",
+             "HARNESS_REQUEST_CAP": str(config.env("HARNESS_REQUEST_CAP", "400")),
+             "HARNESS_LIVE_RESERVE": str(config.env("HARNESS_LIVE_RESERVE", "300")),
              "HARNESS_CHECK_BUDGET_S": str(max(60, timeout_s - 180))})
     mode = iso.mode
     if iso.mode == "docker":
@@ -56,7 +58,9 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
     else:
         env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": f"{app_dir}:{config.ROOT}", "HARNESS_NO_DOTENV": "1",
                "HARNESS_RECORDS": str(config.DATA / "gate-records"), "HARNESS_DATA": str(config.DATA), **model_env,
-               "HARNESS_READER_CACHE": str(rate_dir / f"reader-cache-{product_id}.json"),
+               "HARNESS_READER_CACHE": str(rate_dir / f"reader-cache-{product_id}.json"), "HARNESS_LANE": "build",
+               "HARNESS_REQUEST_CAP": str(config.env("HARNESS_REQUEST_CAP", "400")),
+               "HARNESS_LIVE_RESERVE": str(config.env("HARNESS_LIVE_RESERVE", "300")),
                "HARNESS_CHECK_BUDGET_S": str(max(60, timeout_s - 180))}
         try:
             subprocess.run([sys.executable, "-m", "harness.factory.checkrun", str(app_dir), str(checks_file),

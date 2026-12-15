@@ -120,6 +120,10 @@ class SharedGate:
 
 
 def lane_for(purpose: str) -> str:
+    """live: the app's work on deliveries (reader, generic runtime); build: everything else. The gate and the
+    builder's trials run the app's reader too, but for building: they set HARNESS_LANE=build."""
+    if config.env("HARNESS_LANE") in ("build", "live"):
+        return config.env("HARNESS_LANE")
     return "live" if purpose.startswith(("app.", "runtime.")) else "build"
 
 
@@ -145,22 +149,33 @@ def _counter_path() -> Path:
     return config.DATA / "rate" / "requests.sqlite3"
 
 
-def take_request(cap: int | None = None, path: Path | None = None) -> int | None:
-    """Count one model request against today's shared cap. Returns today's count, or None if the cap is used."""
+# Requests kept for live work (deliveries and the change order's shift) out of the day's cap: building stops
+# before it can starve the graded shift. Builds may use at most REQUEST_CAP - LIVE_RESERVE.
+LIVE_RESERVE = int(config.env("HARNESS_LIVE_RESERVE", "300"))
+
+
+def take_request(cap: int | None = None, path: Path | None = None, lane: str = "live",
+                 reserve: int | None = None) -> int | None:
+    """Count one model request against today's shared cap. Returns today's count, or None when the cap is
+    used: the whole cap for live work, the cap minus the live reserve for building."""
     cap = REQUEST_CAP if cap is None else cap
+    reserve = LIVE_RESERVE if reserve is None else reserve
     path = path or _counter_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     day = time.strftime("%Y-%m-%d", time.gmtime())
     con = sqlite3.connect(path, timeout=30, isolation_level=None)
     try:
         con.execute("CREATE TABLE IF NOT EXISTS requests (day TEXT PRIMARY KEY, n INTEGER)")
+        con.execute("CREATE TABLE IF NOT EXISTS lanes (day TEXT, lane TEXT, n INTEGER, PRIMARY KEY (day, lane))")
         con.execute("BEGIN IMMEDIATE")
         row = con.execute("SELECT n FROM requests WHERE day=?", (day,)).fetchone()
         n = row[0] if row else 0
-        if n >= cap:
+        limit = cap if lane == "live" else max(0, cap - reserve)
+        if n >= limit:
             con.execute("COMMIT")
             return None
         con.execute("INSERT INTO requests VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET n = n + 1", (day, n + 1))
+        con.execute("INSERT INTO lanes VALUES (?, ?, 1) ON CONFLICT(day, lane) DO UPDATE SET n = n + 1", (day, lane))
         con.execute("COMMIT")
         return n + 1
     finally:
@@ -305,10 +320,12 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                 if not await gate.acquire(deadline, lane):
                     last_err = "local rate gate: no slot before deadline"
                     break
-                if take_request() is None:   # counted only when a request is really about to be sent
+                if take_request(lane=lane) is None:   # counted only when a request is really about to be sent
                     records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "request_cap_reached",
-                                                           "cap": REQUEST_CAP, "purpose": purpose})
-                    raise BudgetStop(f"request cap reached ({REQUEST_CAP} model requests today, all processes)")
+                                                           "cap": REQUEST_CAP, "lane": lane, "purpose": purpose,
+                                                           "live_reserve": LIVE_RESERVE})
+                    raise BudgetStop(f"request cap reached for {lane} work ({REQUEST_CAP} today, "
+                                     f"{LIVE_RESERVE} kept for live deliveries)")
                 _attempts_this_process += 1
                 attempts += 1
                 t0 = time.monotonic()
