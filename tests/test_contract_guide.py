@@ -453,3 +453,16 @@ def test_github_forge_creates_repo_issues_and_pushes_without_token_in_args(monke
     assert len(sha) == 40 and git_calls
     cmd, env = git_calls[-1]
     assert "ghs_secret" not in " ".join(cmd) and "AUTHORIZATION: basic" in env["GIT_CONFIG_VALUE_0"]
+
+
+def test_request_cap_is_shared_by_every_process(tmp_path):
+    import subprocess
+    import sys
+    from harness.models import llm
+    path = tmp_path / "requests.sqlite3"
+    assert [llm.take_request(3, path) for _ in range(2)] == [1, 2]
+    other = subprocess.run([sys.executable, "-c", "import sys; from harness.models import llm; "
+                            f"print(llm.take_request(3, __import__('pathlib').Path(r'{path}')))"],
+                           capture_output=True, text=True, cwd=str(config.ROOT), check=True)
+    assert other.stdout.strip() == "3"                  # another process counts against the same cap
+    assert llm.take_request(3, path) is None and llm.requests_today(path) == 3

@@ -127,8 +127,50 @@ _gates: dict[str, SharedGate] = {}
 _prices: dict[str, tuple[float, float]] | None = None
 _killed = False
 _attempts_this_process = 0
-# Hard cap on model requests per process (a run or a test). Protects the 1,000/day free quota from loops.
+# Hard cap on model requests per UTC day, shared by every process of this harness (the harness itself and each
+# app version it starts: they share HARNESS_DATA). Protects the 1,000/day free quota from loops. Before 15 Dec
+# it counted per process, so each app process could spend its own cap on top of the harness's.
 REQUEST_CAP = int(config.env("HARNESS_REQUEST_CAP", "400"))
+
+
+def _counter_path() -> Path:
+    return config.DATA / "rate" / "requests.sqlite3"
+
+
+def take_request(cap: int | None = None, path: Path | None = None) -> int | None:
+    """Count one model request against today's shared cap. Returns today's count, or None if the cap is used."""
+    cap = REQUEST_CAP if cap is None else cap
+    path = path or _counter_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    con = sqlite3.connect(path, timeout=30, isolation_level=None)
+    try:
+        con.execute("CREATE TABLE IF NOT EXISTS requests (day TEXT PRIMARY KEY, n INTEGER)")
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT n FROM requests WHERE day=?", (day,)).fetchone()
+        n = row[0] if row else 0
+        if n >= cap:
+            con.execute("COMMIT")
+            return None
+        con.execute("INSERT INTO requests VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET n = n + 1", (day, n + 1))
+        con.execute("COMMIT")
+        return n + 1
+    finally:
+        con.close()
+
+
+def requests_today(path: Path | None = None) -> int:
+    path = path or _counter_path()
+    if not path.exists():
+        return 0
+    con = sqlite3.connect(path, timeout=30)
+    try:
+        row = con.execute("SELECT n FROM requests WHERE day=?", (time.strftime("%Y-%m-%d", time.gmtime()),)).fetchone()
+        return row[0] if row else 0
+    except sqlite3.Error:
+        return 0
+    finally:
+        con.close()
 
 
 def kill(reason: str = "manual") -> None:
@@ -247,13 +289,13 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                 if remaining <= 1:
                     break
                 global _attempts_this_process
-                if _attempts_this_process >= REQUEST_CAP:
-                    records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "request_cap_reached",
-                                                           "cap": REQUEST_CAP, "purpose": purpose})
-                    raise BudgetStop(f"request cap reached ({REQUEST_CAP} model requests in this process)")
                 if not await gate.acquire(deadline, lane):
                     last_err = "local rate gate: no slot before deadline"
                     break
+                if take_request() is None:   # counted only when a request is really about to be sent
+                    records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "request_cap_reached",
+                                                           "cap": REQUEST_CAP, "purpose": purpose})
+                    raise BudgetStop(f"request cap reached ({REQUEST_CAP} model requests today, all processes)")
                 _attempts_this_process += 1
                 attempts += 1
                 t0 = time.monotonic()
