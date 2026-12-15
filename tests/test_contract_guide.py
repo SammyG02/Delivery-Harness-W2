@@ -400,3 +400,56 @@ def test_relay_loop_acks_handles_replies_and_repeats_the_first_reply():
     assert tools.count("endpoint_inbox_ack") == 2 and tools.count("endpoint_reply") == 2
     replies = [a for t, a in r.world.calls if t == "endpoint_reply"]
     assert replies[0] == replies[1] and replies[0]["output"]["contract_version"] == "1"
+
+
+# ---------------------------------------------------------------- GitHub forge
+def test_github_forge_is_opt_in(monkeypatch):
+    from harness.forge import github, make_forge
+    from harness.forge.local import LocalForge
+    monkeypatch.setenv("HARNESS_FORGE", "local")
+    assert github.from_env() is None and type(make_forge()) is LocalForge
+
+
+def test_github_forge_creates_repo_issues_and_pushes_without_token_in_args(monkeypatch, tmp_path):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from harness.forge import github
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    kp = tmp_path / "k.pem"
+    kp.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                     serialization.NoEncryption()))
+    calls, git_calls = [], []
+
+    class R:
+        def __init__(self, status, body):
+            self.status_code, self._b, self.text = status, body, json.dumps(body)
+
+        def json(self):
+            return self._b
+
+    monkeypatch.setattr(github.httpx, "post", lambda url, **k: R(201, {"token": "ghs_secret"}))
+
+    def request(method, url, json=None, **k):
+        calls.append((method, url.removeprefix(github.API), json))
+        if method == "GET" and url.endswith("/repos/org1/prod"):
+            return R(404, {})
+        if url.endswith("/issues") and method == "POST":
+            return R(201, {"number": 7})
+        return R(201, {})
+    monkeypatch.setattr(github.httpx, "request", request)
+    real_run = github.subprocess.run
+
+    def run(cmd, **k):
+        if "push" in cmd:
+            git_calls.append((cmd, k.get("env", {})))
+            return None
+        return real_run(cmd, **k)
+    monkeypatch.setattr(github.subprocess, "run", run)
+    f = github.GitHubForge("org1", "1", "2", kp, root=tmp_path / "repos")
+    path, url = f.ensure_repo("prod", "d")
+    assert url == "https://github.com/org1/prod" and ("POST", "/orgs/org1/repos") in [c[:2] for c in calls]
+    assert f.create_issue("prod", "t", "b") == 7
+    sha = f.commit("prod", "Initial release (#7)")
+    assert len(sha) == 40 and git_calls
+    cmd, env = git_calls[-1]
+    assert "ghs_secret" not in " ".join(cmd) and "AUTHORIZATION: basic" in env["GIT_CONFIG_VALUE_0"]

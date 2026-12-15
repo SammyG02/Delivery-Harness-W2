@@ -22,11 +22,11 @@ import yaml
 from harness import deploy
 from harness.core import config, records, store
 from harness.factory import builder, discovery, examiner, explorer, gate, planner, smoke
-from harness.forge import LocalForge, slug
+from harness.forge import make_forge, slug
 from harness.models import routing
 from harness.world import World
 
-FORGE = LocalForge()
+FORGE = make_forge()   # GitHub (the harness's App) when configured, else local git
 APPHOST = {"cmd": ["{python}", "-m", "harness.apphost.server"], "kind": "built-app"}
 GENERIC_RUNTIME = {"cmd": ["{python}", "-m", "harness.runtime.agent_app"], "kind": "generic-runtime"}
 BUILD_ROUNDS = int(config.env("HARNESS_BUILD_ROUNDS", "3"))

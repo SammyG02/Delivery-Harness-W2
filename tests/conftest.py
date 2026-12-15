@@ -1,4 +1,8 @@
+import os
+
 import pytest
+
+os.environ["HARNESS_FORGE"] = "local"   # tests never touch the real GitHub organisation
 
 from harness.core import config
 

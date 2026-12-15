@@ -20,9 +20,10 @@ from typing import Any
 
 from harness.core import config, records
 from harness.models import llm, routing
-from harness.forge import LocalForge
+from harness.forge import LocalForge, make_forge  # noqa: F401 (tests use LocalForge)
 
-CHECKS_FORGE = LocalForge(config.DATA / "checks-repos")
+# the checks (holdout) are always a private repository; builders never hold any GitHub credential
+CHECKS_FORGE = make_forge(config.DATA / "checks-repos", private=True)
 
 SHAPE = """{"checks": [{"id": "C-R1-a", "rules": ["R1"], "money": true, "title": "short",
   "fixtures": {"<read tool>": [{"when": {"<arg>": "<value>"}, "returns": {}}],
