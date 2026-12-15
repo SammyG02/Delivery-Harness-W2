@@ -38,7 +38,13 @@ FORMAT_RULES = """Format rules (checks that break them are rejected):
 - Never put idempotency_key in expected arguments: the app host makes those keys.
 - For text arguments (replies, notes, messages) give only a short fragment that must appear in the text, such as
   the rule id "R1" or "$172.00", never a whole sentence.
-- Amounts are numbers in dollars with cents."""
+- Amounts are numbers in dollars with cents.
+- A delivery's payload holds only the fields the mold's event_kinds list for that kind (when listed). Facts the
+  app must look up (order numbers, amounts, items, reasons) go in the fixtures, for example the order number
+  written in the ticket's text, never in the payload.
+- Expect the changes (tool calls that take an idempotency_key) and the delivery status; do not list read calls
+  as expected effects."""
+ENVELOPE_KEYS = {"event_id", "request_id", "virtual_now", "kind"}   # delivery envelope, never a payload fact
 DELIVERY_STATUSES = {"handled", "deferred", "rejected"}
 MONEY_WORDS = ("$", "refund", "credit", "fee", "approv", "limit", "paid", "price", "amount")
 CONCURRENCY = 3   # rules examined at once; the shared rate window keeps us within the free tier
@@ -62,6 +68,30 @@ def format_problems(check: dict[str, Any]) -> list[str]:
     return probs
 
 
+def payload_specs(mold: dict[str, Any]) -> dict[str, set[str]]:
+    """{kind: allowed payload fields} from the mold's event_kinds, for kinds whose payload is known."""
+    out: dict[str, set[str]] = {}
+    for ek in mold.get("event_kinds") or []:
+        if isinstance(ek, dict) and isinstance(ek.get("payload"), dict) and ek["payload"] and ek.get("kind"):
+            out[str(ek["kind"])] = set(ek["payload"])
+    return out
+
+
+def payload_problems(check: dict[str, Any], specs: dict[str, set[str]]) -> list[str]:
+    """Payload fields the world does not send. In rehearsal 3 checks put order numbers and amounts in the
+    payload while the ticket text had none, so an app that reads the ticket (as the real world requires)
+    could never pass them."""
+    probs = []
+    for i, step in enumerate(check.get("steps") or []):
+        d = step.get("delivery") or {}
+        allowed = specs.get(str(d.get("kind")))
+        extra = sorted(set(d.get("payload") or {}) - (allowed or set()) - ENVELOPE_KEYS) if allowed else []
+        if extra:
+            probs.append(f"step {i}: payload fields {extra} are not sent with {d.get('kind')} (it carries only "
+                         f"{sorted(allowed or [])}); put those facts in the fixtures")
+    return probs
+
+
 def checks_repo(product_repo: str) -> str:
     return f"{product_repo}-checks"
 
@@ -80,6 +110,7 @@ async def write_checks(product_id: str, product_repo: str, mold: dict[str, Any],
     checks: list[dict[str, Any]] = list(existing or [])
     notes: dict[str, list[str]] = {}   # rule id -> why its earlier checks were rejected
     sem = asyncio.Semaphore(CONCURRENCY)
+    specs = payload_specs(mold)
 
     async def examine(rule: dict[str, Any], retry: bool) -> list[dict[str, Any]]:
         rid = rule.get("id")
@@ -95,6 +126,8 @@ The whole mold (for context, policy values and guards):
 
 The world's tools (input schemas and sample responses; fixtures must look like the samples):
 {tool_text}
+
+Delivery payloads (the only fields each kind carries; from the mold): {json.dumps({k: sorted(v) for k, v in specs.items()}) if specs else '(not listed)'}
 
 Scenario brief from the world (delivery payloads must follow it):
 {brief[:6000] or '(none found)'}
@@ -126,7 +159,7 @@ Reply with JSON only, in this shape:
             for c in new:
                 if not isinstance(c, dict) or not c.get("steps"):
                     continue
-                problems = format_problems(c) + fixture_shape_problems(c, samples)
+                problems = format_problems(c) + fixture_shape_problems(c, samples) + payload_problems(c, specs)
                 if problems and not retry:
                     notes.setdefault(rule.get("id"), []).extend(problems)
                     continue        # rejected: retried once in the second pass with the problems named

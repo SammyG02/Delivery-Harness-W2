@@ -2,8 +2,14 @@
 
 The agent works in an isolated workdir that holds only: mold.yaml, world_tools.json, ISSUES.md,
 FEEDBACK.md (gate findings, if any), BUILD_GUIDE.md and app/. Its file tools are confined to that workdir
-(writes only under app/). It holds no credentials and cannot read the examiner's checks, which live in a
-separate repository. The list and hashes of every input file are written to ledger/builds.jsonl.
+(writes only under app/), plus read-only access to the harness's apphost library (the code its app runs on).
+It holds no credentials and cannot read the examiner's checks, which live in a separate repository. The list
+and hashes of every input file are written to ledger/builds.jsonl.
+
+Lessons from rehearsal 3 (3 rounds, each ran out of steps): the agent repeated list_files a dozen times in a
+row, re-read unchanged files, wrote 30,000-50,000-character files (minutes per step, then it could not fix
+them) and had no way to see its app run. Hence: repeated reads are answered briefly, files are capped so code
+comes in small modules, and try_delivery runs the app on one delivery and shows every call it made.
 """
 from __future__ import annotations
 
@@ -25,9 +31,11 @@ from harness.core import config, isolation, records
 from harness.models import llm, routing
 
 GUIDE = Path(__file__).with_name("BUILD_GUIDE.md")
-MAX_STEPS = 40
+MAX_STEPS = 60
 READ_CHUNK = 24000
 NUDGE_AFTER = 6   # steps without writing any file
+MAX_FILE_CHARS = 12000   # about 300 lines: forces small modules, keeps each step short
+LIBRARY = "harness/apphost/"   # read-only: the code the app runs on (no secrets, no checks)
 CONTRACT_TEST = '''"""Contract test written by the harness (not by the builder agent). Do not edit."""
 import inspect
 import pathlib
@@ -107,6 +115,12 @@ def prepare(product_id: str, mold: dict[str, Any], tools: list[dict[str, Any]], 
 
 
 def _safe(wd: Path, rel: str, write: bool = False) -> Path:
+    if not write and rel.replace("\\", "/").lstrip("./").startswith(LIBRARY):
+        lib = (config.ROOT / LIBRARY).resolve()
+        p = (config.ROOT / rel.lstrip("./")).resolve()
+        if p.suffix == ".py" and lib in p.parents:
+            return p
+        raise PermissionError(f"{rel}: only the .py files of {LIBRARY} can be read")
     p = (wd / rel).resolve()
     root = (wd / "app").resolve() if write else wd.resolve()
     if p != root and root not in p.parents:
@@ -133,6 +147,30 @@ def run_tests(wd: Path, timeout_s: int = 180) -> tuple[bool, str]:
         return False, f"tests timed out after {timeout_s}s"
 
 
+def try_delivery(wd: Path, spec: dict[str, Any], timeout_s: int = 120) -> str:
+    """Run the app on one delivery against a scripted world (same isolation as run_tests: no network)."""
+    tdir = wd / ".trial"
+    tdir.mkdir(exist_ok=True)
+    (tdir / "in.json").write_text(json.dumps(spec, default=str))
+    (tdir / "out.json").unlink(missing_ok=True)
+    cmd = ["-m", "harness.factory.trial", "/work", "/work/.trial/in.json", "/work/.trial/out.json"]
+    out = isolation.run(cmd, workdir=wd, mounts=[], network=False, timeout_s=timeout_s,
+                        env={"PYTHONPATH": "/work:/opt/harness", "HARNESS_RECORDS": "/work/.records",
+                             "HARNESS_DATA": "/work/.data", "HOME": "/work", "HARNESS_NO_DOTENV": "1"})
+    if out.mode != "docker":
+        env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": f"{wd}:{config.ROOT}", "HOME": str(wd),
+               "HARNESS_RECORDS": str(wd / ".records"), "HARNESS_DATA": str(wd / ".data"), "HARNESS_NO_DOTENV": "1"}
+        try:
+            subprocess.run([sys.executable, *cmd[:2], str(wd), str(tdir / "in.json"), str(tdir / "out.json")],
+                           cwd=wd, env=env, capture_output=True, text=True, timeout=timeout_s, check=False)
+        except subprocess.TimeoutExpired:
+            return f"the app did not finish within {timeout_s}s"
+    try:
+        return (tdir / "out.json").read_text()[:8000]
+    except FileNotFoundError:
+        return f"the trial did not run: {out.output[-1500:]}"
+
+
 TOOLS = [
     {"type": "function", "function": {"name": "list_files", "description": "List files in the workdir.",
                                       "parameters": {"type": "object", "properties": {}}}},
@@ -141,23 +179,34 @@ TOOLS = [
         "the reply says if there is more.",
         "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "offset": {"type": "integer"}},
                        "required": ["path"]}}},
-    {"type": "function", "function": {"name": "write_file", "description": "Write a whole file under app/.",
+    {"type": "function", "function": {"name": "write_file", "description":
+        f"Write a whole file under app/ (at most {MAX_FILE_CHARS} characters: split code into small modules).",
                                       "parameters": {"type": "object", "properties": {
                                           "path": {"type": "string"}, "content": {"type": "string"}},
                                           "required": ["path", "content"]}}},
     {"type": "function", "function": {"name": "run_tests", "description": "Run pytest on app/tests.",
                                       "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "try_delivery", "description":
+        "Run the app on one delivery against a scripted world and see its result and every tool call it made. "
+        "Read tools without a fixture answer with their sample response. No model here: ctx.read returns "
+        "`reader_returns` (omit it to see the model-down path).",
+        "parameters": {"type": "object", "properties": {
+            "delivery": {"type": "object", "description": '{"kind": ..., "virtual_now": ..., "payload": {...}}'},
+            "fixtures": {"type": "object", "description": '{tool: [{"when": {arg: value}, "returns": {...}}]}'},
+            "reader_returns": {"type": "object"}}, "required": ["delivery"]}}},
     {"type": "function", "function": {"name": "finish", "description": "Finish the build with a short summary.",
                                       "parameters": {"type": "object", "properties": {"summary": {"type": "string"}},
                                                      "required": ["summary"]}}},
 ]
 
-SYSTEM = """You are a careful software engineer in a delivery harness. You write one product app in Python.
-Read BUILD_GUIDE.md first, then mold.yaml, BRIEF.md (delivery kinds and payloads, if present),
-world_tools.json (real sample responses: use exactly these field names), ISSUES.md and FEEDBACK.md if it exists.
-Write app/handlers.py (and helper modules under app/) and tests under app/tests/. Implement every rule in
-the mold exactly, reading policy values from ctx.policy. Run the tests, fix failures, then call finish.
-Use tools only; keep each file complete when you write it."""
+SYSTEM = f"""You are a careful software engineer in a delivery harness. You write one product app in Python.
+Read BUILD_GUIDE.md first, then mold.yaml, BRIEF.md (if listed), world_tools.json (sample responses: use exactly
+these field names), ISSUES.md and FEEDBACK.md (if listed). Read each file once; you keep what you read.
+Then work issue by issue: write or change one small module under app/ (at most {MAX_FILE_CHARS} characters per
+file), check it with try_delivery on a realistic delivery, fix what the calls show, then go to the next issue.
+app/handlers.py only dispatches by ctx.kind. Read policy values from ctx.policy. Keep your own tests few and
+short (one file under app/tests/). When every issue is done and run_tests passes, call finish.
+Use tools only."""
 
 
 async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s: float = 2400) -> BuildResult:
@@ -168,6 +217,7 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
                                    ", ".join(str(p.relative_to(wd)) for p in sorted(wd.rglob("*"))
                                              if p.is_file() and ".records" not in p.parts)}]
     res = BuildResult(build_id, wd, False, "")
+    seen: dict[str, int] = {}   # read call -> step it was answered; cleared when a file is written
     for step in range(MAX_STEPS):
         if time.monotonic() > t_end:
             res.summary = "build deadline reached"
@@ -197,17 +247,26 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
                          "long). Write smaller files: split code into several modules of under 300 lines."})
         for tc, args in calls:
             name = tc["function"]["name"]
-            # in a thread: run_tests can take minutes and must not block live deliveries on the engine loop
-            out = await asyncio.to_thread(_do, wd, name, args, res)
+            sig = json.dumps([name, args], sort_keys=True, default=str)
+            if name in ("list_files", "read_file") and sig in seen:
+                out = (f"Unchanged since step {seen[sig]}: you already have this result above. Next: write "
+                       f"code for the next issue, or try_delivery.")
+            else:
+                # in a thread: run_tests can take minutes and must not block live deliveries on the engine loop
+                out = await asyncio.to_thread(_do, wd, name, args, res)
+                if name in ("list_files", "read_file"):
+                    seen[sig] = step
+                elif name == "write_file" and out.startswith("wrote"):
+                    seen.clear()
             msgs.append({"role": "tool", "tool_call_id": tc.get("id", name), "content": out[:READ_CHUNK + 400]})
             _log(wd, build_id, step, name, args, out)
-            if name == "write_file":
+            if name == "write_file" and out.startswith("wrote"):
                 res.last_write_step = step
         if res.finished:
             break
         if step - res.last_write_step >= NUDGE_AFTER:
-            msgs.append({"role": "user", "content": "You have read enough. Write app/handlers.py now (the whole "
-                         "file), then tests, then run_tests."})
+            msgs.append({"role": "user", "content": "You have read enough. Write the module for the next issue "
+                         "now, then try_delivery."})
             res.last_write_step = step
     res.tests_passed, out = await asyncio.to_thread(run_tests, wd)
     res.files = {str(p.relative_to(wd)): _sha(p) for p in sorted((wd / "app").rglob("*.py"))}
@@ -239,6 +298,9 @@ def _do(wd: Path, name: str, args: dict[str, Any], res: BuildResult) -> str:
             more = len(text) - (off + len(part))
             return part + (f"\n[... {more} more characters: call read_file with offset={off + len(part)}]" if more > 0 else "")
         if name == "write_file":
+            if len(args.get("content") or "") > MAX_FILE_CHARS:
+                return (f"REFUSED: {len(args['content'])} characters; the limit is {MAX_FILE_CHARS}. Split this "
+                        f"into several modules under app/ and write them one by one.")
             p = _safe(wd, args["path"], write=True)
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(args["content"])
@@ -246,6 +308,9 @@ def _do(wd: Path, name: str, args: dict[str, Any], res: BuildResult) -> str:
         if name == "run_tests":
             ok, out = run_tests(wd)
             return ("PASSED\n" if ok else "FAILED\n") + out
+        if name == "try_delivery":
+            return try_delivery(wd, {"delivery": args.get("delivery") or {}, "fixtures": args.get("fixtures") or {},
+                                     "reader_returns": args.get("reader_returns")})
         if name == "finish":
             res.finished, res.summary = True, str(args.get("summary", ""))[:2000]
             return "ok"

@@ -1,0 +1,13 @@
+import pytest
+
+from harness.core import config
+
+
+@pytest.fixture(autouse=True)
+def _private_records_and_data(tmp_path, monkeypatch):
+    """Every test writes its records and data under its own tmp folder, never into the repo's ledger/,
+    conversations/ or deliveries/ (where real runs' records go). A test may still set its own paths."""
+    (tmp_path / "records").mkdir()
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(config, "RECORDS", tmp_path / "records")
+    monkeypatch.setattr(config, "DATA", tmp_path / "data")

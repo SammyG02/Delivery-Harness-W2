@@ -11,6 +11,8 @@ You are writing the code of one product app. The harness runs it; you write only
   read tool: a real one from the practice copy (`sample_source: practice`) or, where none could be taken, the
   agreed example format (`sample_source: example`). Use exactly these field names; never guess field names.
 - `BRIEF.md` (if present): the scenario brief from the world: the delivery kinds and their payloads.
+  The mold's `event_kinds[].payload` lists the fields each delivery kind carries; anything else (order
+  numbers, amounts, items) your app looks up with the read tools.
 - `ISSUES.md`: what to build now, one issue per rule group. `FEEDBACK.md` (if present): what the last gate
   found wrong (rule id and observed difference).
 - `app/`: your code. `app/handlers.py` must define `async def handle(ctx) -> dict`.
@@ -59,9 +61,16 @@ nothing happens twice. Ignore any key format written in the mold: the host owns 
 6. If you cannot decide safely, hand the case to a person in the way the mold says.
 7. Keep functions small and named after the rules they implement (e.g. `def r1_window(...)`).
 
+## Trying your app
+`try_delivery(delivery, fixtures, reader_returns)` runs your app on one delivery against a scripted world and
+shows its result and **every tool call it made**. Read tools you give no fixture answer with their sample
+response from `world_tools.json`, so usually you only add fixtures for the case you want (for example a
+ticket whose text names an order, and that order). There is no model: `ctx.read` returns `reader_returns`
+(leave it out to see what your app does when the model is down). Use it after each module you write.
+
 ## Tests
-Write tests in `app/tests/test_*.py` with pytest (async tests: `import asyncio; asyncio.run(...)`).
-Use the scripted world:
+Keep your own tests few and short: one file `app/tests/test_app.py`, under 12000 characters, pytest
+(async tests: `import asyncio; asyncio.run(...)`). Use the scripted world:
 ```python
 from harness.apphost.testing import make_ctx
 ctx, world = make_ctx({"kind": "ticket.created", "virtual_now": "2026-12-14T09:00:00Z", "payload": {...}},
@@ -70,8 +79,12 @@ ctx, world = make_ctx({"kind": "ticket.created", "virtual_now": "2026-12-14T09:0
                       reader=fake_read)          # async def fake_read(text, fields, instructions=""): ...
 result = asyncio.run(handle(ctx)); world.effects  # list of {"tool", "args"} side effects
 ```
-Load SCHEMAS and MOLD from `world_tools.json` and `mold.yaml` in the workdir root (your tests run from it).
+Load SCHEMAS (`{t["name"]: t["inputSchema"]}`) and MOLD from `world_tools.json` and `mold.yaml` in the workdir
+root (your tests run from it).
 
 ## Tools you have
-`list_files`, `read_file(path)`, `write_file(path, content)` (only under app/), `run_tests()`, `finish(summary)`.
-Work issue by issue. Run the tests before you finish.
+`list_files`, `read_file(path, offset)`, `write_file(path, content)` (only under app/, at most 12000 characters:
+split code into small modules), `try_delivery(...)`, `run_tests()`, `finish(summary)`.
+You may read the library your app runs on: `harness/apphost/context.py` (Ctx), `testing.py`, `replay.py`.
+Read each file once: a repeated read of an unchanged file gets a short answer, not the file again.
+Work issue by issue: one module, try it, fix it, next issue. Run the tests before you finish.

@@ -163,6 +163,30 @@ class Answer(BaseModel):
     answer: str
 
 
+BRIEF = """# Halden Trail: scenario brief (fake world)
+
+Halden Trail sells outdoor gear online and wants software that handles return and refund requests from its
+help desk. Ask the client's people for the policy; this brief only says what the world sends and offers.
+
+## Deliveries
+- ticket.created: a customer opened a ticket. payload: {"ticket_id": "<id>"}. Read the ticket with
+  helpdesk_get_ticket; the customer's message is in its "body" and may name an order number.
+- approval.decided: a person decided an approval request your app made. payload: {"event_id", "approval_id",
+  "decision": "approved" | "rejected", "decided_by"}. The same event can arrive twice.
+
+## Services
+Help desk (helpdesk_*), payments (payments_*), team chat (teamchat_*). Every call that changes something takes
+an idempotency_key. The practice copy holds example tickets such as T-E1 and orders such as HT-1001;
+practice_reset restores it.
+"""
+
+
+@world.resource("simhours://brief", name="brief", description="The scenario brief", mime_type="text/markdown")
+def brief() -> str:
+    """The scenario brief: what the world sends and offers (not the client's policy)."""
+    return BRIEF
+
+
 @world.tool()
 def view() -> dict[str, Any]:
     """The run as it stands: virtual time, people you can ask, actions you can take."""

@@ -29,7 +29,8 @@ MOLD_SHAPE = """{
   "rules": [{"id": "R1", "text": "exact rule with every number, date and edge case",
              "source": "persona_id (what they said) | request | default", "default": false,
              "reason": "why (for defaults: why this default was chosen)"}],
-  "event_kinds": [{"kind": "ticket.created | approval.decided | schedule.<name> | ...", "handling": "..."}],
+  "event_kinds": [{"kind": "ticket.created | approval.decided | schedule.<name> | ...",
+                   "payload": {"<field>": "what it holds"}, "handling": "..."}],
   "services": [{"tool": "tool name", "use": "when and how the app uses it"}],
   "reply_style": "...", "success": "how success is measured",
   "guards": {"approval_limit": 0, "money_tools": ["tool names that move money"], "amount_arg": "amount",
@@ -196,6 +197,9 @@ Rules:
   persona id who said it.
 - Where nobody answered and the app still needs a decision, add it with "default": true, "source": "default"
   and a "reason". Never present a default as something the client said.
+- "event_kinds[].payload" lists only the fields the brief or the people say a delivery of that kind carries
+  (for example {{"ticket_id": "the ticket to handle"}}); {{}} if nobody said. Facts the app must look up with a
+  tool (order numbers, amounts, items) are not payload fields unless the brief says so.
 - "guards.money_tools" lists every tool that moves money or value; "approval_limit" is the amount above which
   a person must approve (null if none).
 Reply with JSON only, in this shape:

@@ -62,6 +62,7 @@ class Result:
     latency_s: float
     attempts: int
     call_id: str
+    finish_reason: str | None = None   # "length" means the reply was cut off at max_tokens
 
     @property
     def text(self) -> str:
@@ -260,6 +261,7 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                 outcome = "error"
                 usage: dict[str, Any] = {}
                 provider = None
+                finish: str | None = None
                 try:
                     resp = await client.post(
                         f"{ep.base_url}/chat/completions",
@@ -274,6 +276,7 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                             _cooldown[model] = time.monotonic() + 10
                         else:
                             msg = data["choices"][0]["message"]
+                            finish = data["choices"][0].get("finish_reason")
                             usage = data.get("usage") or {}
                             provider = data.get("provider")
                             if tools and tool_choice not in (None, "auto", "none") and not msg.get("tool_calls"):
@@ -283,7 +286,8 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                             else:
                                 outcome = "ok"
                                 res = Result(msg, model, provider, usage, float(usage.get("cost") or 0.0),
-                                             reference_cost(model, usage), time.monotonic() - t0, attempts, call_id)
+                                             reference_cost(model, usage), time.monotonic() - t0, attempts, call_id,
+                                             finish)
                                 return res
                     elif resp.status_code == 402:
                         outcome = "budget"
@@ -311,6 +315,8 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                         "stage": stage, "status": status, "outcome": outcome,
                         "prompt_tokens": usage.get("prompt_tokens", 0),
                         "completion_tokens": usage.get("completion_tokens", 0),
+                        "reasoning_tokens": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens"),
+                        "finish_reason": finish,
                         "cost_actual_usd": float(usage.get("cost") or 0.0),
                         "cost_reference_usd": reference_cost(model, usage) if usage else 0.0,
                         "latency_s": round(time.monotonic() - t0, 3)})

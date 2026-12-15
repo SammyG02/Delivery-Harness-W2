@@ -79,14 +79,31 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
     return GateResult(released, sum(r["ok"] for r in results), len(results), money_failed, feedback, results)
 
 
+FEEDBACK_PER_RULE = 3      # distinct findings shown per rule group
+FEEDBACK_CHARS = 9000      # rehearsal 3 sent 28,000 characters of near-repeats
+
+
 def _feedback(results: list[dict[str, Any]], import_error: str | None) -> str:
-    """Findings for the builder: rule ids and what was observed. Not the checks' fixtures or ids."""
+    """Findings for the builder: rule ids and what was observed. Not the checks' fixtures or ids.
+    Grouped by rule, duplicates dropped, capped in size, with a count per rule so the biggest gaps show first."""
     if import_error:
         return f"# Gate findings\n\nThe app could not be loaded:\n```\n{import_error[-1500:]}\n```\n"
-    lines = ["# Gate findings", "", "These behaviours did not match the client's rules:"]
+    groups: dict[str, list[str]] = {}
+    failed: dict[str, int] = {}
     for r in results:
-        if not r["ok"]:
-            rules = ", ".join(r["rules"]) or "unspecified rule"
-            for p in r.get("public", [])[:2]:
-                lines.append(f"- {rules}: {p}")
-    return "\n".join(lines) + "\n"
+        if r["ok"]:
+            continue
+        rules = ", ".join(r["rules"]) or "unspecified rule"
+        failed[rules] = failed.get(rules, 0) + 1
+        for p in r.get("public", []):
+            if p not in groups.setdefault(rules, []) and len(groups[rules]) < FEEDBACK_PER_RULE:
+                groups[rules].append(p)
+    passed = sum(1 for r in results if r["ok"])
+    lines = ["# Gate findings", "", (f"{passed} of {len(results)} checks passed. These behaviours did not match "
+                                      "the client's rules (most failures first):"), ""]
+    for rules in sorted(groups, key=lambda k: -failed[k]):
+        lines.append(f"## {rules} ({failed[rules]} failing)")
+        lines += [f"- {p[:600]}" for p in groups[rules]]
+        lines.append("")
+    text = "\n".join(lines)
+    return (text if len(text) <= FEEDBACK_CHARS else text[:FEEDBACK_CHARS] + "\n[... more findings cut]") + "\n"

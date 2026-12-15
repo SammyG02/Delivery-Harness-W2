@@ -8,42 +8,93 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from harness.core import records
 from harness.models import llm, routing
+
+FALLBACK_GROUP = 4   # rules per issue when the planner model gives no usable issues
+
+
+async def _ask_json(prompt: str, product_id: str, purpose: str, max_tokens: int = 8000) -> dict[str, Any]:
+    """One planning question, asked at most twice. A reply cut off at max_tokens (finish_reason "length") or
+    broken JSON is asked again with a request to be shorter. Returns {} if both fail; the caller decides."""
+    shorter = ""
+    for attempt in range(2):
+        try:
+            r = await llm.chat([{"role": "system", "content": "You plan software builds precisely. JSON only."},
+                                {"role": "user", "content": prompt + shorter}],
+                               purpose=purpose, product=product_id, stage="plan", max_tokens=max_tokens,
+                               timeout_s=420, models=routing.route("plan")["models"])
+            out = llm.parse_json(r.text)
+            if isinstance(out, dict):
+                return out
+        except llm.BudgetStop:
+            raise   # kill switch or request cap: stop now, never retry around it
+        except (ValueError, llm.LLMError) as e:
+            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "planner_reply_unusable",
+                                                   "product": product_id, "purpose": purpose, "attempt": attempt + 1,
+                                                   "error": f"{type(e).__name__}: {e}"[:300]})
+        shorter = "\n\nYour last reply was cut off or was not valid JSON. Reply again, much shorter: no prose."
+    return {}
+
+
+def fallback_issues(mold: dict[str, Any]) -> list[dict[str, Any]]:
+    """Issues made by the harness from the mold's rules, in order, when the planner model fails: the builder
+    always gets a task list. Each issue quotes its rules, so nothing is lost; only the grouping is plainer."""
+    rules = [r for r in mold.get("rules") or [] if isinstance(r, dict) and r.get("id")]
+    issues = []
+    for i in range(0, len(rules), FALLBACK_GROUP):
+        group = rules[i:i + FALLBACK_GROUP]
+        ids = [str(r["id"]) for r in group]
+        body = "Implement these rules exactly (policy values from ctx.policy):\n" + "\n".join(
+            f"- {r['id']}: {r.get('text', '')}" for r in group)
+        issues.append({"title": f"Rules {', '.join(ids)}", "body": body, "rules": ids})
+    return issues
 
 
 async def plan(product_id: str, mold: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Returns (mold with "policy" and guards.approval_limit_param filled in, issues)."""
-    prompt = f"""Read this mold (a software specification) and plan the build.
+    """Returns (mold with "policy" and guards.approval_limit_param filled in, issues).
 
-1. "params": every business number, limit, window, fee, percentage, rate, channel name or date range that a rule uses,
-   as a flat object of snake_case names to values (numbers as numbers; dates as ISO strings). Code will read
-   these by name, so a later value change needs no code change. Leave out technical settings (idempotency
-   key formats, retries, timeouts, logging): the app host handles those. If a person must approve amounts above a limit, name that param exactly "approval_limit".
-2. "issues": group the rules into 3 to 6 implementable issues (for example: identification and hand-off,
-   windows and refunds, fees and caps, approvals, replies). Each issue: title, body (what to implement, naming
-   rule ids and the param names it uses) and rules (list of rule ids).
+    Two small questions instead of one large one: in rehearsal 3 the single reply (params + issues +
+    untestable) was cut off at 6000 tokens twice and the build started with no issues."""
+    mold_text = json.dumps(mold, ensure_ascii=False, default=str)[:20000]
+    values = await _ask_json(f"""Read this mold (a software specification).
+
+1. "params": every business number, limit, window, fee, percentage, rate, channel name or date range that a rule
+   uses, as a flat object of snake_case names to values (numbers as numbers; dates as ISO strings). Code will read
+   these by name, so a later value change needs no code change. Leave out technical settings (idempotency key
+   formats, retries, timeouts, logging): the app host handles those. If a person must approve amounts above a
+   limit, name that param exactly "approval_limit".
+2. "untestable": rules whose effect cannot be seen from outside the app within one shift: no tool call, reply,
+   status or answer shows it (for example weekly metrics, audit-log retention, reports, success targets). Give each
+   an id and a short reason. Rules that move money, set limits, fees or approvals are always testable: never list them.
 
 Mold:
-{json.dumps(mold, ensure_ascii=False, default=str)[:20000]}
+{mold_text}
 
-3. "untestable": rules whose effect cannot be seen from outside the app within one shift: no tool call, reply,
-   status or answer shows it (for example weekly metrics, audit-log retention, reports, success targets). Give each
-   an id and a reason. Rules that move money, set limits, fees or approvals are always testable: never list them.
+Reply with JSON only: {{"params": {{}}, "untestable": [{{"id": "R14", "reason": "..."}}]}}""",
+                           product_id, "planner.params")
+    params = values.get("params") if isinstance(values.get("params"), dict) else {}
+    plan_out = await _ask_json(f"""Group the rules of this mold into 3 to 6 implementable issues (for example:
+identification and hand-off, windows and refunds, fees and caps, approvals, replies). Every rule id belongs to
+exactly one issue. Each issue: "title", "body" (at most 3 sentences: what to implement, naming the param names
+it reads) and "rules" (rule ids).
 
-Reply with JSON only: {{"params": {{}}, "issues": [{{"title": "...", "body": "...", "rules": ["R1"]}}],
-"untestable": [{{"id": "R14", "reason": "..."}}]}}"""
-    out: dict[str, Any] = {}
-    for _attempt in range(2):   # a broken or cut-off reply is asked once more
-        try:
-            r = await llm.chat([{"role": "system", "content": "You plan software builds precisely. JSON only."},
-                                {"role": "user", "content": prompt}],
-                               purpose="planner", product=product_id, stage="plan", max_tokens=6000, timeout_s=420,
-                               models=routing.route("plan")["models"])
-            out = llm.parse_json(r.text)
-            break
-        except ValueError:
-            continue
-    params = out.get("params") or {}
+Param names the code reads: {json.dumps(sorted(params))}
+
+Mold:
+{mold_text}
+
+Reply with JSON only: {{"issues": [{{"title": "...", "body": "...", "rules": ["R1"]}}]}}""",
+                               product_id, "planner.issues")
+    issues = [i for i in plan_out.get("issues") or [] if isinstance(i, dict) and i.get("title")]
+    from_fallback = not issues
+    if from_fallback:
+        issues = fallback_issues(mold)
+    if from_fallback or not params:   # loud: a silent empty plan cost rehearsal 3 its build
+        records.append("ledger/events.jsonl", {
+            "at": records.now_iso(), "event": "planner_degraded", "product": product_id,
+            "params": len(params), "issues": len(issues),
+            "issues_from": "fallback (one issue per group of rules)" if from_fallback else "planner"})
     mold = dict(mold)
     mold["policy"] = {"versions": [{"effective_from": None, "params": params, "source": "mold v1 rules"}]}
     guards = dict(mold.get("guards") or {})
@@ -52,8 +103,7 @@ Reply with JSON only: {{"params": {{}}, "issues": [{{"title": "...", "body": "..
     if limit_name:
         guards["approval_limit_param"] = limit_name
     mold["guards"] = guards
-    mold["untestable_rules"] = [u for u in out.get("untestable") or [] if isinstance(u, dict) and u.get("id")]
-    issues = [i for i in out.get("issues") or [] if isinstance(i, dict) and i.get("title")]
+    mold["untestable_rules"] = [u for u in values.get("untestable") or [] if isinstance(u, dict) and u.get("id")]
     return mold, issues
 
 

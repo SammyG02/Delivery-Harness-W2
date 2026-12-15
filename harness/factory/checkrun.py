@@ -43,6 +43,12 @@ def _matches(effect: dict[str, Any], want: dict[str, Any]) -> bool:
                for k, v in (want.get("args") or {}).items() if k != "idempotency_key")
 
 
+def _changes(schemas: dict[str, Any], tool: Any) -> bool:
+    """A tool that changes something takes an idempotency key; a read tool does not. An expected read is
+    matched against every call the app made, a change against the recorded side effects."""
+    return "idempotency_key" in ((schemas.get(str(tool)) or {}).get("properties") or {})
+
+
 def _merge(own: dict[str, Any], base: dict[str, Any]) -> dict[str, Any]:
     merged = {k: list(v) for k, v in (own or {}).items()}
     for tool, entries in (base or {}).items():
@@ -58,7 +64,7 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
         problems: list[str] = []   # full detail, for the ledger
         public: list[str] = []     # for the builder: what was observed, never the expected values
         for i, step in enumerate(check.get("steps") or []):
-            before = len(world.effects)
+            before, before_calls = len(world.effects), len(world.calls)
             d = {"request_id": f"rq-{check['id']}-{i}", **(step.get("delivery") or {})}
             ctx, _ = make_ctx(d, {}, schemas, mold, tmp, state=state, world=world)
             try:
@@ -69,6 +75,7 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
                 continue
             exp = step.get("expect") or {}
             new = world.effects[before:]
+            reads = world.calls[before_calls:]   # every call, reads included (effects are only the changes)
             want_status = exp.get("delivery_status") or exp.get("status")
             if want_status and (res or {}).get("status") not in want_status:
                 problems.append(f"step {i}: status {(res or {}).get('status')} not in {want_status}")
@@ -77,7 +84,8 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
             seen = [{'tool': e['tool'], **{k: v for k, v in e['args'].items() if k != 'idempotency_key'}}
                     for e in new]
             for want in exp.get("effects") or []:
-                if not any(_matches(e, want) for e in new):
+                pool = new if _changes(schemas, want.get("tool")) else reads
+                if not any(_matches(e, want) for e in pool):
                     public.append(f"a {d.get('kind')} delivery did not lead to the required {want.get('tool')} "
                                   f"call with the right arguments; the app did: {seen}")
                     problems.append(f"step {i}: expected {want.get('tool')} {want.get('args') or ''}; "
