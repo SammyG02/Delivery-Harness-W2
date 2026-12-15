@@ -110,10 +110,33 @@ def accept(proposed: list[Any], conv: "Conversation", ids: set[str], limit: int,
 async def _plan_round(prompt: str, product_id: str) -> dict[str, Any]:
     r = await llm.chat([{"role": "system", "content": "You run requirement-discovery interviews. Reply with JSON only."},
                         {"role": "user", "content": prompt}],
-                       purpose="discovery.plan", product=product_id, stage="analyse", max_tokens=4000,
-                       timeout_s=240, models=routing.route("analyse")["models"])
+                       purpose="discovery.plan", product=product_id, stage="analyse", max_tokens=6000,
+                       timeout_s=300, models=routing.route("analyse")["models"])
+    if getattr(r, "finish_reason", None) == "length":
+        raise llm.LLMError("discovery plan reply was cut off")
     out = llm.parse_json(r.text)
     return out if isinstance(out, dict) else {}
+
+
+FOLLOW_UP = ("For the software we are building: which exceptions, edge cases, exact numbers, time limits, "
+             "approvals or hand-offs in your area have we not asked about yet?")
+
+
+async def _plan_round_retrying(prompt: str, product_id: str) -> dict[str, Any]:
+    """Rehearsal 4: one failed planning call (the model erred after 300 s) ended the interview at 10 of 55
+    questions. A round is now retried once before it counts as failed."""
+    for attempt in range(2):
+        try:
+            out = await _plan_round(prompt, product_id)
+            if out.get("questions") or out.get("done"):
+                return out
+        except llm.BudgetStop:   # out of requests: stop asking; the mold is written from what we have
+            return {"done": True}
+        except Exception:   # a model failure or broken reply: try once more
+            pass
+        records.append(f"conversations/{product_id}/discovery-events.jsonl",
+                       {"at": records.now_iso(), "event": "plan_round_failed", "attempt": attempt + 1})
+    return {}
 
 
 async def discover(world: World, product_id: str, order_id: str, request_text: str, client_name: str,
@@ -138,6 +161,7 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
     agenda_file = f"conversations/{product_id}/{order_id}.agenda.json"
     agenda: list[Any] = (records.read(agenda_file) or [{}])[-1].get("agenda", []) if conv.log else []
     t_end = time.monotonic() + min(TIME_CAP_S, time_cap_s if time_cap_s is not None else TIME_CAP_S)
+    failed_once = False
     for rnd in range(1, MAX_ROUNDS + 1):
         left = MAX_QUESTIONS - len(conv.log)
         if left <= 0 or time.monotonic() > t_end:
@@ -159,10 +183,7 @@ Plan the next {ask_n} questions. Priorities:
 3. Never repeat a question already asked. One topic per question, under 400 characters, to the person who owns it.
 Set "done" to true only if nothing important is left to learn.
 Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first else ''}"questions": [{{"persona_id": "...", "question": "..."}}], "done": false}}"""
-        try:
-            out = await _plan_round(prompt, product_id)
-        except Exception:
-            out = {}
+        out = await _plan_round_retrying(prompt, product_id)
         if first and isinstance(out.get("agenda"), list):
             agenda = out["agenda"]
             records.append(agenda_file, {"at": records.now_iso(), "agenda": agenda})
@@ -171,6 +192,11 @@ Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first 
             qs = accept([{"persona_id": i, "question": "For the software we are building for this request: what "
                           "exact rules, numbers, limits, exceptions and edge cases in your area must it follow, and "
                           "what should go to a person instead?"} for i in sorted(ids)], conv, ids, left, per_person_cap)
+        elif not qs and not out.get("done") and not failed_once:
+            # planning failed twice in a later round: one generic follow-up per person, then keep going
+            failed_once = True
+            qs = accept([{"persona_id": i, "question": FOLLOW_UP} for i in sorted(ids)], conv, ids, left,
+                        per_person_cap)
         if not qs:
             break
         for q in qs:
@@ -260,9 +286,14 @@ Reply with JSON only, in this shape:
         try:
             r = await llm.chat([{"role": "system", "content": "You write precise software specifications. JSON only."},
                                 {"role": "user", "content": prompt}],
-                               purpose="discovery.mold", product=product_id, stage="analyse", max_tokens=8000,
-                               timeout_s=480, models=routing.route("analyse")["models"])
+                               purpose="discovery.mold", product=product_id, stage="analyse", max_tokens=16000,
+                               timeout_s=600, models=routing.route("analyse")["models"])
+            if getattr(r, "finish_reason", None) == "length":   # rehearsal 4: all 8000 tokens went to thinking
+                raise llm.LLMError("mold reply was cut off")
             mold = llm.parse_json(r.text)
+            break
+        except llm.BudgetStop as e:   # out of requests: no retry; the fallback mold below keeps the run going
+            error = e
             break
         except Exception as e:
             error = e

@@ -131,6 +131,12 @@ _attempts_this_process = 0
 # app version it starts: they share HARNESS_DATA). Protects the 1,000/day free quota from loops. Before 15 Dec
 # it counted per process, so each app process could spend its own cap on top of the harness's.
 REQUEST_CAP = int(config.env("HARNESS_REQUEST_CAP", "400"))
+SLOW_FAILURE_S = 60.0
+SLOW_FAILURE_COOLDOWN_S = float(config.env("HARNESS_SLOW_FAILURE_COOLDOWN_S", "600"))
+# Reasoning models may spend the whole token budget thinking (rehearsal 4: the mold reply used 8000 of 8000
+# tokens on reasoning and had no answer). OpenRouter's "reasoning.max_tokens" caps the thinking; the rest of
+# max_tokens is left for the answer. Share of max_tokens thinking may use:
+REASONING_SHARE = float(config.env("HARNESS_REASONING_SHARE", "0.5"))
 
 
 def _counter_path() -> Path:
@@ -274,6 +280,8 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
             body_base["tool_choice"] = tool_choice
     if json_mode:
         body_base["response_format"] = {"type": "json_object"}
+    if REASONING_SHARE > 0 and max_tokens >= 1000:
+        body_base["reasoning"] = {"max_tokens": max(256, int(max_tokens * REASONING_SHARE))}
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s, connect=15)) as client:
         while time.monotonic() < deadline:
@@ -351,6 +359,10 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                     _cooldown[model] = time.monotonic() + 10
                     last_err = f"{model}: {type(e).__name__}"
                 finally:
+                    if outcome != "ok" and time.monotonic() - t0 > SLOW_FAILURE_S:
+                        # rehearsal 4: nemotron-ultra failed twice after ~300 s each; a 10 s cooldown sent the
+                        # next call straight back to it. A slow failure now benches the model for a while.
+                        _cooldown[model] = max(_cooldown.get(model, 0), time.monotonic() + SLOW_FAILURE_COOLDOWN_S)
                     records.append("ledger/llm-calls.jsonl", {
                         "at": records.now_iso(), "call_id": call_id, "attempt": attempts, "endpoint": ep.name,
                         "model": model, "provider": provider, "purpose": purpose, "product": product,
@@ -359,6 +371,7 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                         "completion_tokens": usage.get("completion_tokens", 0),
                         "reasoning_tokens": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens"),
                         "finish_reason": finish,
+                        "error": None if outcome == "ok" else last_err[:300],
                         "cost_actual_usd": float(usage.get("cost") or 0.0),
                         "cost_reference_usd": reference_cost(model, usage) if usage else 0.0,
                         "latency_s": round(time.monotonic() - t0, 3)})

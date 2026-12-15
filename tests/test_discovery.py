@@ -100,3 +100,59 @@ def test_time_cap(monkeypatch, tmp_path):
     w = World()
     run(w)
     assert w.asked == []
+
+
+def test_a_failed_round_is_retried_not_the_end_of_the_interview(monkeypatch):
+    """Rehearsal 4: one planning call that failed after 300 s ended the interview at 10 questions."""
+    monkeypatch.setattr(discovery, "MAX_QUESTIONS", 12)
+    calls = {"plan": 0, "mold": 0}
+    replies = [{"agenda": [], "questions": [{"persona_id": "rosa", "question": "q1"}]},
+               llm.LLMError("model erred after 300 s"),
+               {"questions": [{"persona_id": "ivy", "question": "q2"}]},
+               {"questions": [], "done": True}]
+
+    async def chat(messages, purpose, **k):
+        if purpose == "discovery.mold":
+            calls["mold"] += 1
+            if calls["mold"] == 1:
+                return SimpleNamespace(text="{", finish_reason="length")   # cut off: must be retried
+            return SimpleNamespace(text=json.dumps({"rules": [{"id": "R1"}]}), finish_reason="stop")
+        calls["plan"] += 1
+        r = replies.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return SimpleNamespace(text=json.dumps(r), finish_reason="stop")
+    monkeypatch.setattr(discovery.llm, "chat", chat)
+    w = World()
+    mold, conv = asyncio.run(discovery.discover(w, "p-retry", "o-retry", "req", "Client", VIEW, []))
+    assert [q for _, q in w.asked] == ["q1", "q2"] and calls["mold"] == 2 and mold["rules"] == [{"id": "R1"}]
+
+
+def test_reasoning_is_capped_so_the_answer_has_room(monkeypatch):
+    sent = {}
+
+    class Resp:
+        status_code = 200
+
+        def json(self):
+            return {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}], "usage": {}}
+
+    class Client:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, json=None, **k):
+            sent.update(json)
+            return Resp()
+    monkeypatch.setattr(llm.httpx, "AsyncClient", Client)
+    monkeypatch.setattr(llm, "take_request", lambda *a, **k: 1)
+    ep = llm.Endpoint("t", "http://x", "k", free_only=False, rpm=600)
+    asyncio.run(llm.chat([{"role": "user", "content": "hi"}], purpose="t", max_tokens=16000, endpoint=ep,
+                         models=["m:free"]))
+    assert sent["reasoning"] == {"max_tokens": 8000} and sent["max_tokens"] == 16000
