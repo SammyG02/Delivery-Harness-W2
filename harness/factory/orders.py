@@ -67,6 +67,30 @@ def _set(order_id: str, state: str, stage: str, note: str = "", **extra: Any) ->
     store.update_order(order_id, state=state, stage=stage, note=note, **extra)
 
 
+# The world's tokens expire at world.expires_at; the shift and the change order must still fit before that.
+EXPIRY_MARGIN_S = float(config.env("HARNESS_EXPIRY_MARGIN_S", "3600"))
+
+
+def time_left_s(product_id: str, now: float | None = None) -> float | None:
+    """Seconds until the world's tokens expire (None if the order gave no expiry or it cannot be read)."""
+    exp = ((store.get_product(product_id) or {}).get("data") or {}).get("expires_at")
+    if not exp:
+        return None
+    try:
+        t = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return t.timestamp() - (time.time() if now is None else now)
+
+
+def out_of_time(product_id: str) -> bool:
+    """True when building on would leave too little time for the shift: release what we have instead."""
+    left = time_left_s(product_id)
+    return left is not None and left < EXPIRY_MARGIN_S
+
+
 def _next_version(product_id: str) -> str:
     released = [v for v in store.versions_of(product_id) if v.get("commit_sha")]
     return f"1.{len(released)}.0"
@@ -131,6 +155,12 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
     feedback: str | None = None
     info: dict[str, Any] = {}
     for rnd in range(1, rounds + 1):
+        if out_of_time(product_id):
+            info = {**info, "error": f"stopped before build round {rnd}: the world's tokens expire in "
+                                     f"{time_left_s(product_id) or 0:.0f} s"}
+            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "build_stopped_expiry",
+                                                   "order_id": order["order_id"], "round": rnd})
+            break
         t0 = time.time()
         _set(order["order_id"], "building", "implement", f"build round {rnd}")
         build_id, wd = builder.prepare(product_id, mold, tools, samples or {}, issues, feedback, prev_app, brief,
@@ -216,20 +246,49 @@ async def _start(order: dict[str, Any], product_id: str, version: str, app_dir: 
         raise RuntimeError(f"version {version} did not become healthy")
 
 
+def release_record(product_id: str, version: str, repo_url: str, sha: str, notes: str) -> dict[str, Any]:
+    """The release JSON for mark_build_complete (contract guide). Over HTTPS it names where the world posts
+    its webhooks (approval.decided, refund.settled) and our health endpoint; over Relay both are omitted.
+    A repo_url that is not https (our local forge's file://) is left out rather than sent malformed."""
+    rel: dict[str, Any] = {"product_id": product_id, "version": version, "commit_sha": sha, "notes": notes[:2000]}
+    if repo_url.startswith("https://"):
+        rel["repo_url"] = repo_url
+    public = config.public_url()
+    if config.transport() == "https" and public:
+        rel["webhook_url"] = f"{public}/hooks/{product_id}"
+        rel["endpoints"] = {"health": f"{public}/healthz"}
+    return rel
+
+
 def _record_release(order: dict[str, Any], release: dict[str, Any]) -> None:
     records.append("ledger/releases.jsonl", {"at": records.now_iso(), "order_id": order["order_id"],
                                              "run_id": order.get("run_id"), **release})
 
 
 # ---------------------------------------------------------------- new product
-async def _new_product(order: dict[str, Any], product_id: str) -> None:
+def world_is_real(url: str | None) -> bool:
+    """Sim Hours' Check contract sends a synthetic world.mcp_url; background work must not call it (contract
+    guide: guard on mcp_url.startswith("https://")). Plain http is allowed only for our local fake world."""
+    u = (url or "").strip().lower()
+    return u.startswith("https://") or u.startswith(("http://127.0.0.1", "http://localhost"))
+
+
+def register_product(order: dict[str, Any], product_id: str) -> None:
+    """Called at submit_order time, so a change order that follows at once always finds its product."""
     w = order.get("world") or {}
+    if store.get_product(product_id):
+        return
+    store.upsert_product(product_id, order.get("client_name", ""), order.get("run_id", ""),
+                         slug(order.get("client_name") or product_id),
+                         {"world_url": w.get("mcp_url"), "app_token": w.get("app_token"),
+                          "factory_token": w.get("factory_token"), "expires_at": w.get("expires_at"),
+                          "webhook_secret": w.get("webhook_secret"), "inbound_url": w.get("inbound_url"),
+                          "model_gateway": order.get("model_gateway")})
+
+
+async def _new_product(order: dict[str, Any], product_id: str) -> None:
     repo = slug(order.get("client_name") or product_id)
-    if not store.get_product(product_id):
-        store.upsert_product(product_id, order.get("client_name", ""), order.get("run_id", ""), repo,
-                             {"world_url": w["mcp_url"], "app_token": w.get("app_token"),
-                              "factory_token": w["factory_token"], "expires_at": w.get("expires_at"),
-                              "model_gateway": order.get("model_gateway")})
+    register_product(order, product_id)
     factory = _factory_world(order, product_id)
 
     # analyse
@@ -243,10 +302,13 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
         "at": records.now_iso(), "order_id": order["order_id"], "view": view, "tools": tools,
         "resources": resources})
     brief = await explorer.read_brief(factory, product_id, view, tools)
+    left = time_left_s(product_id)   # the interview gets at most a third of the time the tokens leave for building
+    cap = None if left is None else max(60.0, (left - EXPIRY_MARGIN_S) / 3)
     mold, conv = await discovery.discover(factory, product_id, order["order_id"], order.get("request_text", ""),
-                                          order.get("client_name", ""), view, tools, brief)
+                                          order.get("client_name", ""), view, tools, brief, time_cap_s=cap)
     samples = await explorer.sample(factory, product_id, tools, brief, view, conv.transcript())
     _save_surface(product_id, brief, samples)
+    mold = discovery.settle_money(mold, brief, samples)   # does the world count money in cents? (in code)
     # the world's own value wins; the mold's (written by a model) is only a fallback
     deadline = (view.get("delivery_deadline_s") if isinstance(view, dict) else None) or mold.get("delivery_deadline_s")
     if deadline:
@@ -258,6 +320,8 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     staging: Path | None = None
     info: dict[str, Any] = {}
     try:
+        if out_of_time(product_id):   # too little time to build: go live on the generic runtime at once
+            raise RuntimeError(f"the world's tokens expire in {time_left_s(product_id) or 0:.0f} s: no time to build")
         # plan: policy values as data + issues
         t0 = time.time()
         _set(order["order_id"], "building", "plan")
@@ -295,10 +359,10 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
                                                [i["number"] for i in issues], title, info)
     await _start(order, product_id, version, app_dir)
     await deploy.switch(product_id, version)
-    release = {"product_id": product_id, "version": version, "repo_url": repo_url, "commit_sha": sha,
-               "notes": f"{'built app' if staging else 'generic runtime fallback'}; "
-                        f"gate {info.get('gate') or info.get('error')}; "
-                        f"{len(conv.log)} questions; mold v{mold.get('mold_version')}"}
+    release = release_record(product_id, version, repo_url, sha,
+                             f"{'built app' if staging else 'generic runtime fallback'}; "
+                             f"gate {info.get('gate') or info.get('error')}; "
+                             f"{len(conv.log)} questions; mold v{mold.get('mold_version')}")
     await factory.call("mark_build_complete", {"order_id": order["order_id"], "release": release})
     _record_release(order, release)
     _set(order["order_id"], "live", "live", "build complete; shift may start", release=release)
@@ -419,9 +483,12 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     await _start(order, product_id, version, app_dir)          # new version beside the old one
     t0 = time.time()
     old = await deploy.switch(product_id, version)
-    await factory.call("report_change_live", {"order_id": order["order_id"], "version": version, "commit_sha": sha})
+    release = release_record(product_id, version, repo_url, sha,
+                             f"change {order['order_id']} ({change['kind']}); replaced {old}; gate {info.get('gate')}")
+    live_report = {"order_id": order["order_id"], "version": version, "commit_sha": sha}
+    if release.get("endpoints"):
+        live_report["endpoints"] = release["endpoints"]
+    await factory.call("report_change_live", live_report)
     _ledger_stage(product_id, order, "switch", t0, "ok", commit=sha, note=f"{old} -> {version}")
-    release = {"product_id": product_id, "version": version, "repo_url": repo_url, "commit_sha": sha,
-               "notes": f"change {order['order_id']} ({change['kind']}); replaced {old}; gate {info.get('gate')}"}
     _record_release(order, release)
     _set(order["order_id"], "live", "live", f"change live as {version}", release=release)

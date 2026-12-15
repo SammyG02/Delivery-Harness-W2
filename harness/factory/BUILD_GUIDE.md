@@ -34,8 +34,26 @@ async def handle(ctx: Ctx) -> dict:
     #                  ONE model call to read customer text. Returns None if the model is unavailable:
     #                  then fall back safely (usually: hand the case to a person).
     # days_between(start, end) -> int (start day = day 0);  money(x) -> Decimal rounded to cents
+    # ctx.money_scale  world units per currency unit: 100 when the world's tools count cents (mold "money")
+    # ctx.from_world(18000) -> Decimal("180.00");  ctx.to_world(Decimal("172.00")) -> 17200
     return ctx.result("handled" | "deferred" | "rejected", "summary naming the rule ids")
 ```
+
+## Money units
+Policy values (limits, fees, caps) are in the client's currency, as the people said them. The world's tools
+may count money in minor units (mold `money.unit: cents`: an $180 item has `"paid": 18000`). Always convert
+at the edge: `price = ctx.from_world(line["paid"])`, compute in currency with `money()`, then pass
+`ctx.to_world(amount)` to every tool that takes an amount. `request_approval(..., amount=...)` takes the
+currency amount (412.00); its `args` carry the world's units. Replies quote currency ("$172.00").
+
+## Events that are not customer tickets
+Besides `ticket.created`, the app may get the world's webhooks as deliveries: `approval.decided` (payload
+`{"approval_id", "decision": "approved" | "rejected", "amount", "by", ...}`; it can arrive twice) and others
+such as `refund.settled` (`{"refund_id", "order_id", "amount", "status"}`). Handle a kind only if the mold
+says what to do with it; otherwise return `ctx.result("handled", "<kind> noted")` and change nothing.
+Scheduled jobs arrive as `schedule.<name>` (for example `{"job": "packing_report", "week": "2026-W51"}`):
+key their side effects by the job and its period (`key=f"packing_report:{week}"`), so a re-sent job does
+nothing twice. Team-chat channel names go without "#" (the host strips it if you forget).
 
 ## Side effects: the one pattern to use
 

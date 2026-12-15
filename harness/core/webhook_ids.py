@@ -1,13 +1,13 @@
 """Repeated webhook-ids: a repeated id never causes new work.
 
-The lead tutor said to reject repeated webhook-ids. The Standard Webhooks spec (v1.0.0) keeps the same id when
-a message is retried and recommends using it as an idempotency key, and the brief says a slow delivery is
-retried once. Rejecting a genuine retry would turn a slow delivery into a missed one. So, by default:
-  - same id, same body, first call finished  -> the first call's exact response is sent again (no new work)
-  - same id, same body, first call running   -> wait for it, then send its response
-  - same id, different body                  -> rejected (409): that is tampering, not a retry
+Sim Hours retries deliver and submit_order with the same webhook-id and a new timestamp and signature (lead
+tutor, 15 Dec: "Don't reject it. Treat it as a duplicate, don't act twice, and return the first result"; the
+Factory contract guide says the same). The signature is checked against the new timestamp first, so:
+  - same id, first call finished  -> the first call's response is sent again (no new work)
+  - same id, first call running   -> wait for it (up to the longest deliver deadline), then send its response
+  - same id, different body       -> still a duplicate: the first result, with the new JSON-RPC id
+                                     (a signed retry from Sim Hours, e.g. a re-encoded request)
   - first call failed (no answer or not 2xx) -> released, so the retry is processed normally
-HARNESS_DUPLICATE_WEBHOOK=reject turns every repeat into a 409, if the tutors confirm that is required.
 """
 from __future__ import annotations
 
@@ -21,12 +21,8 @@ from pathlib import Path
 
 from harness.core import config
 
-WAIT_FOR_RUNNING_S = 110.0
+WAIT_FOR_RUNNING_S = 300.0   # the longest deliver deadline a scenario may set
 _lock = threading.Lock()
-
-
-def mode() -> str:
-    return config.env("HARNESS_DUPLICATE_WEBHOOK", "replay")
 
 
 class WebhookIds:

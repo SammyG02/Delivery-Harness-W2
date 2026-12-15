@@ -10,7 +10,7 @@ import copy
 import itertools
 from typing import Any
 
-from harness.world import WorldError
+from harness.world import WorldError, normalize_args
 
 
 class ReplayWorld:
@@ -26,7 +26,7 @@ class ReplayWorld:
         return [{"name": n, "description": "", "inputSchema": s} for n, s in self._schemas.items()]
 
     async def call(self, tool: str, args: dict[str, Any] | None = None, **_: Any) -> Any:
-        args = dict(args or {})
+        args = normalize_args(args)   # like the real client: channel names without "#"
         self.calls.append({"tool": tool, "args": args})
         if tool not in self._schemas:
             raise WorldError(tool, "unknown tool")

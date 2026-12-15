@@ -58,10 +58,73 @@ async def read_brief(world: World, product_id: str, view: Any, tools: list[dict[
                 parts.append(f"## tool {t['name']}\n{_text(await world.call(t['name'], {}))}")
             except WorldError as e:
                 parts.append(f"## tool {t['name']}: error {e.message[:200]}")
+    parts += await read_documents(world, tools)
     brief = "\n\n".join(parts)[:BRIEF_LIMIT]
     records.append(f"conversations/{product_id}/explorer.jsonl", {
         "at": records.now_iso(), "event": "brief", "chars": len(brief), "sources": [p.split("\n")[0] for p in parts]})
     return brief
+
+
+MAX_DOCUMENTS = 12
+DOC_WORDS = ("policy", "policies", "doc", "docs", "page", "pages", "handbook", "faq", "kb", "article", "guide")
+
+
+def _doc_tools(tools: list[dict[str, Any]]) -> list[tuple[dict[str, Any], dict[str, Any] | None]]:
+    """(list tool, read tool) pairs of the world's read-only documents, e.g. policy_list + policy_read."""
+    by_name = {t["name"]: t for t in tools if is_read_only(t)}
+    pairs = []
+    for name, t in by_name.items():
+        m = re.match(r"^(.*?)[_.-]?(list|index|all)$", name)
+        if not m or not any(w in set(re.split(r"[^a-z]+", name.lower())) for w in DOC_WORDS):
+            continue
+        prefix = m.group(1)
+        reader = next((by_name[n] for n in by_name if n != name and n.startswith(prefix) and
+                       re.search(r"(read|get|show|page|open)$", n)), None)
+        pairs.append((t, reader))
+    return pairs
+
+
+def _doc_ids(listing: Any) -> list[str]:
+    items = listing
+    if isinstance(listing, dict):
+        items = next((v for v in listing.values() if isinstance(v, list)), [listing])
+    ids: list[str] = []
+    for it in items if isinstance(items, list) else []:
+        if isinstance(it, dict):
+            v = next((it[k] for k in ("id", "page_id", "policy_id", "slug", "doc_id", "name", "title") if it.get(k)),
+                     None)
+            if v is not None:
+                ids.append(str(v))
+        elif isinstance(it, (str, int)):
+            ids.append(str(it))
+    return ids
+
+
+async def read_documents(world: World, tools: list[dict[str, Any]]) -> list[str]:
+    """The client's written documents the world offers (Halden Trail's returns policy R1-R12 is a policy page):
+    list them, then read each one, so discovery and the mold start from the written rules and the interview
+    can go after what is not written down. Read-only tools only."""
+    parts: list[str] = []
+    for lister, reader in _doc_tools(tools):
+        try:
+            listing = await world.call(lister["name"], {}, retries=1)
+        except WorldError as e:
+            parts.append(f"## tool {lister['name']}: error {e.message[:200]}")
+            continue
+        parts.append(f"## tool {lister['name']}\n{_text(listing)[:4000]}")
+        if reader is None:
+            continue
+        schema = reader.get("inputSchema") or {}
+        required = schema.get("required") or list((schema.get("properties") or {}))[:1]
+        if len(required) != 1:
+            continue
+        for doc in _doc_ids(listing)[:MAX_DOCUMENTS]:
+            try:
+                text = await world.call(reader["name"], {required[0]: doc}, retries=1)
+                parts.append(f"## {reader['name']}({doc})\n{_text(text)[:8000]}")
+            except WorldError as e:
+                parts.append(f"## {reader['name']}({doc}): error {e.message[:200]}")
+    return parts
 
 
 async def sample(world: World, product_id: str, tools: list[dict[str, Any]], brief: str, view: Any,

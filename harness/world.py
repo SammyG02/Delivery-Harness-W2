@@ -64,7 +64,7 @@ class World:
                    context: dict[str, Any] | None = None) -> Any:
         """Call a world tool. Transient errors (503 and the like) are retried with backoff.
         Safe to retry because every call that changes something carries a fixed idempotency_key."""
-        args = dict(args or {})
+        args = normalize_args(args)
         if self._schemas is None:
             try:
                 await self.list_tools()
@@ -110,6 +110,16 @@ class World:
         records.append(self.log_path, {"at": records.now_iso(), "who": self.label, "tool": tool,
                                        "args": safe_args, "attempt": attempt, "error": error,
                                        "result": data if error is None else None})
+
+
+def normalize_args(args: dict[str, Any] | None) -> dict[str, Any]:
+    """Team-chat channel names go without the "#" (contract guide: "#refund-approvals" returns
+    channel_unknown; people and policy pages still write the #). Done here, for every caller."""
+    out = dict(args or {})
+    for k, v in out.items():
+        if "channel" in k.lower() and isinstance(v, str) and v.strip().startswith("#"):
+            out[k] = v.strip().lstrip("#")
+    return out
 
 
 def _bare(text: str, tool: str) -> bool:

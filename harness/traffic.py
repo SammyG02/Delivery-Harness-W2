@@ -2,7 +2,8 @@
 
 - The same request_id twice returns the first result and changes nothing (stored result, or the same
   in-flight task when the repeat arrives while the first is still running).
-- approval.decided events are also de-duplicated by event_id, since the same event can arrive twice.
+- events (approval.decided, webhooks) are also de-duplicated by event_id, since the same event can arrive
+  twice (and webhooks from the world arrive here too: harness/hooks.py).
 - Every delivery is recorded with the version that served it (deliveries/<run_id>.jsonl).
 - If the app is not done before the deadline margin, the answer is `deferred` and the app finishes in the
   background; the final outcome is recorded when it arrives.
@@ -28,11 +29,21 @@ def deadline_s(product_id: str) -> float:
     return max(10.0, d - 15.0)  # answer with margin for the tunnel and Sim Hours
 
 
+_last_vnow: dict[str, str] = {}   # product -> the latest virtual time a delivery carried (for webhooks)
+
+
+def last_virtual_now(product_id: str) -> str:
+    return _last_vnow.get(product_id, "")
+
+
 def _event_id(kind: str, payload: dict[str, Any]) -> str | None:
-    if not kind.startswith("approval") or not isinstance(payload, dict):
+    """The event's own id, so the same event under a new request id (or webhook-id) changes nothing: any
+    delivery that carries an event_id (webhooks always do, see harness/hooks.py), and approvals by their
+    nested event id as well."""
+    if not isinstance(payload, dict):
         return None
     eid = payload.get("event_id")
-    if not eid and isinstance(payload.get("event"), dict):
+    if not eid and kind.startswith("approval") and isinstance(payload.get("event"), dict):
         eid = payload["event"].get("event_id")
     return str(eid) if eid else None
 
@@ -40,6 +51,8 @@ def _event_id(kind: str, payload: dict[str, Any]) -> str | None:
 async def deliver(product_id: str, request_id: str, kind: str, virtual_now: str,
                   payload: dict[str, Any]) -> dict[str, Any]:
     key = f"{product_id}:{request_id}"
+    if virtual_now and not request_id.startswith("wh:") and virtual_now > _last_vnow.get(product_id, ""):
+        _last_vnow[product_id] = virtual_now
     done = store.get_delivery(key)
     if done:
         _log(product_id, request_id, kind, virtual_now, done["result"], 0.0, repeat=True)

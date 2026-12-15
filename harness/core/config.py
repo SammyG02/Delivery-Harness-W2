@@ -40,8 +40,20 @@ REPO_URL = env("HARNESS_REPO_URL", "")
 
 
 def secret() -> str:
-    """Registration secret from Sim Hours (read each time so a restart is not needed after setting it)."""
-    return env("SIMHOURS_SECRET")
+    """Registration secret from Sim Hours (read each time so a restart is not needed after setting it).
+    SIMHOURS_SIGNING_SECRET is the contract guide's name; SIMHOURS_SECRET is ours from before."""
+    return env("SIMHOURS_SIGNING_SECRET") or env("SIMHOURS_SECRET")
+
+
+def public_url() -> str:
+    """The front door's public https address (the tunnel), without a trailing slash. Empty over Relay.
+    Used for release.webhook_url and endpoints.health, so the world can POST its webhooks to us."""
+    return env("HARNESS_PUBLIC_URL").rstrip("/")
+
+
+def transport() -> str:
+    """relay (connect out to Sim Hours, no public address) or https (the default)."""
+    return "relay" if env("HARNESS_TRANSPORT").lower() == "relay" else "https"
 
 
 DATA.mkdir(parents=True, exist_ok=True)

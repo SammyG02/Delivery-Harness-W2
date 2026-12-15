@@ -9,6 +9,8 @@ baseline the builder's generated code replaces. Guards here are code, not prompt
 """
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import hashlib
 import json
 import os
@@ -30,6 +32,8 @@ from starlette.routing import Route
 from harness.models import llm, routing
 from harness.core import records
 from harness.world import World, WorldError
+from harness.apphost import approval_poll
+from harness.apphost.money import scale as money_scale
 
 PORT = int(os.environ.get("APP_PORT", "9000"))
 VERSION = os.environ.get("APP_VERSION", "0")
@@ -43,6 +47,7 @@ HIDDEN_ARGS = {"idempotency_key", "token"}
 
 MOLD: dict[str, Any] = yaml.safe_load((APP_DIR / "mold" / "mold.yaml").read_text()) or {}
 GUARDS: dict[str, Any] = MOLD.get("guards") or {}
+SCALE = money_scale(MOLD)   # world units per unit of currency (100 when the world counts in cents)
 WORLD = World(os.environ.get("WORLD_MCP_URL", ""), os.environ.get("WORLD_APP_TOKEN", ""),
               label=f"app:{PRODUCT}:{VERSION}", log_path=f"deliveries/world-calls/{PRODUCT}.jsonl",
               transient_window_s=float(os.environ.get("APP_WORLD_RETRY_S", "150")))   # wait out short outages
@@ -65,6 +70,10 @@ class State:
     def put(self, k: str, v: Any) -> None:
         with self.lock:
             self.c.execute("INSERT OR REPLACE INTO kv VALUES (?,?)", (k, json.dumps(v)))
+
+    def put_if_absent(self, k: str, v: Any) -> bool:
+        with self.lock:
+            return self.c.execute("INSERT OR IGNORE INTO kv VALUES (?,?)", (k, json.dumps(v))).rowcount == 1
 
     def find(self, prefix: str) -> list[tuple[str, Any]]:
         with self.lock:
@@ -279,22 +288,31 @@ def guard(tool: str, args: dict[str, Any], kind: str, payload: dict[str, Any],
     if tool not in money:
         return None
     limit = approval_limit(when)
-    amount = _amount(args)
+    amount = _amount(args)            # in world units (cents when the world counts in cents)
     approved = _approved(kind, payload)
     if approved is False:
         return "REFUSED by guard: this approval was not approved; do not move money."
-    if limit is None or amount is None or amount <= float(limit):
+    if limit is None or amount is None or amount / SCALE <= float(limit) + 1e-9:   # the limit is in currency
         return None
     if approved:
         if approval_ctx is None:   # an approval we cannot match to any request: never above the limit
             return (f"REFUSED by guard: this approval cannot be matched to a request, so nothing above the "
                     f"limit {limit} may be paid. Hand the case to a person.")
-        asked = approval_ctx.get("amount")
+        asked = approval_ctx.get("amount")   # the approval request's amount argument: world units too
         if asked is None or amount <= float(asked) + 0.005:   # our own request, made without an amount field
             return None
         return f"REFUSED by guard: amount {amount} is more than the approved {asked}."
-    return (f"REFUSED by guard: {amount} is above the approval limit {limit}. Request approval with "
+    shown = f"{amount} ({amount / SCALE:.2f} in currency)" if SCALE != 1 else f"{amount}"
+    return (f"REFUSED by guard: {shown} is above the approval limit {limit}. Request approval with "
             f"{GUARDS.get('approval_tool') or 'the approval tool'} first and finish as deferred.")
+
+
+def _units_note() -> str:
+    if SCALE == 1:
+        return "MONEY: amounts in the tools and in the policy values are in the same currency units."
+    return (f"MONEY UNITS: the world's tools count money in minor units ({SCALE} per currency unit; for example "
+            f"{180 * SCALE} means 180.00). Policy values and rule texts are in currency units. Work the amount out "
+            f"in currency, then pass it to every tool in minor units (multiply by {SCALE}, whole number).")
 
 
 def system_prompt(virtual_now: str) -> str:
@@ -314,6 +332,7 @@ Do not repeat side effects you already made for this case (the context lists the
 
 POLICY VALUES IN FORCE FOR THIS CASE (worked out by code from the mold's policy versions for {virtual_now};
 they override any older number in the rule texts): {json.dumps(policy_at(virtual_now), ensure_ascii=False)}
+{_units_note()}
 
 Before any call that moves money, write a short worksheet in your message: go through EVERY rule in the mold
 that can change the amount or the action (windows, caps, deductions, fees, bonuses, gifts, approvals), say for
@@ -345,11 +364,12 @@ def _capture_approval(tool: str, args: dict[str, Any], result: Any, delivery: di
                 ids.append(str(v))
     for i in ids:
         STATE.put(f"approval:{i}", {"amount": _amount(args), "args": args,
-                                    "request": {k: delivery[k] for k in ("request_id", "kind", "virtual_now")},
-                                    "payload": delivery.get("payload")})
+                                    "request": {k: delivery.get(k) for k in ("request_id", "kind", "virtual_now")},
+                                    "payload": delivery.get("payload"), "virtual_now": delivery.get("virtual_now"),
+                                    "requested_at": time.time()})
 
 
-def _case_key(payload: dict[str, Any]) -> str | None:
+def _case_key(payload: dict[str, Any], kind: str = "") -> str | None:
     for k in ("ticket_id", "case_id", "order_id", "id"):
         if isinstance(payload.get(k), (str, int)):
             return f"{k}:{payload[k]}"
@@ -358,15 +378,63 @@ def _case_key(payload: dict[str, Any]) -> str | None:
         for k in ("ticket_id", "id"):
             if t.get(k):
                 return f"ticket_id:{t[k]}"
+    if kind.startswith("schedule.") or payload.get("job"):
+        # a scheduled job is its own case: the job and its period (e.g. {"job": "packing_report",
+        # "week": "2026-W51"}), so a re-sent job files nothing twice however the model words it
+        scalars = {k: v for k, v in payload.items() if isinstance(v, (str, int, float)) and not _free_text(v)
+                   and k not in ("event_id", "webhook_timestamp")}
+        return f"job:{kind}:" + json.dumps(scalars, sort_keys=True)
     return None
+
+
+GENERIC_EVENT_WORDS = {"created", "updated", "changed", "deleted", "event", "webhook", "change", "update"}
+
+
+def _rule_text() -> str:
+    """What the app is told to act on: rule texts, event handling and change texts (not tool descriptions)."""
+    parts = [str(r.get("text", "")) for r in MOLD.get("rules") or [] if isinstance(r, dict)]
+    parts += [json.dumps(e, ensure_ascii=False) for e in MOLD.get("event_kinds") or []]
+    parts += [str(c.get("change_text", "")) for c in MOLD.get("changes") or [] if isinstance(c, dict)]
+    return "\n".join(parts).lower()
+
+
+def needs_no_action(kind: str) -> bool:
+    """Events no rule in the mold acts on (for example refund.settled, a payment confirmation) are answered
+    in code, without a model call: they cost quota and can only do harm. Customer tickets, approvals,
+    scheduled jobs, and any event the rules or event kinds mention by its name or its own word
+    ("settled" -> "settle") still go to the model."""
+    if kind.startswith(("approval", "ticket", "schedule.")) or "." not in kind:
+        return False
+    text = _rule_text()
+    if kind.lower() in text:
+        return False
+    last = kind.lower().rsplit(".", 1)[1]
+    words = [w for w in re.split(r"[^a-z]+", last) if len(w) > 3 and w not in GENERIC_EVENT_WORDS]
+    if not words:
+        return False   # nothing specific to look for: let the model decide
+    stems = {w[:-1] if w.endswith("ed") else w for w in words}   # settled -> settle
+    return not any(w in text for w in stems)
+
+
+def _approval_id(payload: dict[str, Any]) -> str:
+    return str(payload.get("approval_id") or "")
 
 
 async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     kind, payload, vnow = delivery["kind"], delivery.get("payload") or {}, delivery.get("virtual_now", "")
+    if needs_no_action(kind):
+        return {"status": "handled", "summary": f"{kind} noted; no rule in the mold acts on it"}
+    aid = _approval_id(payload) if kind.startswith("approval") else ""
+    if aid:   # the same decision by another path (webhook, deliver, poll): the first result, nothing new
+        first = STATE.get(f"approval-done:{aid}")
+        if first:
+            return {**first, "summary": f"approval {aid} already handled; no action taken. {first.get('summary', '')}"}
     if not _tools:
         await load_tools()
     approval_ctx = _find_approval_ctx(payload) if kind.startswith("approval") else None
-    case = _case_key(payload) or (approval_ctx and _case_key(approval_ctx.get("payload") or {}))
+    case = _case_key(payload, kind) or (approval_ctx and _case_key(approval_ctx.get("payload") or {}))
+    if approval_ctx and (approval_ctx.get("request") or {}).get("virtual_now"):
+        vnow = approval_ctx["request"]["virtual_now"]   # the case's policy: when it was opened, not decided
     built_done = built_app_effects(case) if case else []
     done_effects = (STATE.get(f"effects:{case}") or []) + (built_done or []) if case else []
     user = {"delivery": {"request_id": delivery["request_id"], "kind": kind, "virtual_now": vnow},
@@ -404,6 +472,8 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                 if res["status"] == "rejected" and world_down:
                     # not a decision: the world was unavailable. Not stored, so a retry of this delivery works.
                     res["retryable"] = True
+                elif aid:
+                    STATE.put(f"approval-done:{aid}", res)
                 return res
             if name == "days_between":
                 out: Any = _days_between(args.get("start", ""), args.get("end", ""))
@@ -437,18 +507,41 @@ async def health(_: Request) -> JSONResponse:
     return JSONResponse({"ok": True, "version": VERSION, "product": PRODUCT})
 
 
-async def deliver(request: Request) -> JSONResponse:
-    body = await request.json()
+async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
+    vnow = str(body.get("virtual_now") or "")
+    if vnow and not str(body.get("request_id", "")).startswith(("wh:", "poll:")) and \
+            vnow > str(STATE.get("last_virtual_now") or ""):
+        STATE.put("last_virtual_now", vnow)
     try:
         res = await handle(body)
     except llm.LLMError as e:
         res = {"status": "rejected", "summary": f"model unavailable ({type(e).__name__}); not handled"}
     records.append(f"deliveries/app-{PRODUCT}.jsonl", {"at": records.now_iso(), "version": VERSION,
                                                        "request_id": body.get("request_id"), "result": res})
-    return JSONResponse(res)
+    return res
 
 
-app = Starlette(routes=[Route("/health", health), Route("/deliver", deliver, methods=["POST"])])
+async def deliver(request: Request) -> JSONResponse:
+    return JSONResponse(await handle_delivery(await request.json()))
+
+
+def _pending_approvals() -> list[tuple[str, dict[str, Any]]]:
+    return [(k.split(":", 1)[1], v) for k, v in STATE.find("approval:")
+            if isinstance(v, dict) and not STATE.get(f"approval-done:{k.split(':', 1)[1]}")]
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_app: Starlette):  # type: ignore[no-untyped-def]
+    task = asyncio.get_running_loop().create_task(approval_poll.run_forever(
+        WORLD, _pending_approvals, lambda aid: STATE.put_if_absent(f"approval-poll:{aid}", time.time()),
+        handle_delivery, lambda: str(STATE.get("last_virtual_now") or "")))
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
+app = Starlette(routes=[Route("/health", health), Route("/deliver", deliver, methods=["POST"])], lifespan=lifespan)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")

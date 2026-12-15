@@ -36,6 +36,8 @@ MOLD_SHAPE = """{
   "guards": {"approval_limit": 0, "money_tools": ["tool names that move money"], "amount_arg": "amount",
              "approval_tool": "tool that requests approval or null", "test_mode_only": true},
   "decisions": [{"decision": "...", "reason": "...", "default": true}],
+  "money": {"unit": "cents | currency (how the world's tools count amounts)", "currency": "USD",
+            "source": "brief | samples | default"},
   "delivery_deadline_s": 60,
   "open_questions": ["what is still unknown and should be confirmed with the client"]
 }"""
@@ -115,7 +117,8 @@ async def _plan_round(prompt: str, product_id: str) -> dict[str, Any]:
 
 
 async def discover(world: World, product_id: str, order_id: str, request_text: str, client_name: str,
-                   view: Any, tools: list[dict[str, Any]], brief: str = "") -> tuple[dict[str, Any], Conversation]:
+                   view: Any, tools: list[dict[str, Any]], brief: str = "",
+                   time_cap_s: float | None = None) -> tuple[dict[str, Any], Conversation]:
     """Adaptive interview: a coverage checklist first, then small rounds, each planned from every answer so far.
     Follow-ups on vague answers, numbers, exceptions and approvals come first; then uncovered checklist items.
     Stops at the question limit, the time cap, the round limit, or when the model says nothing important is left."""
@@ -127,11 +130,14 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
     base = (f"Client: {client_name}\nRequest:\n{request_text}\n\nPeople you can ask (JSON):\n"
             f"{json.dumps(people, ensure_ascii=False)[:4000]}\n\nThe world's tools:\n{tool_list}\n\n"
             f"World view (JSON):\n{json.dumps(view, ensure_ascii=False)[:3000]}\n"
-            f"Scenario brief from the world (already known; do not ask people what it already says):\n"
-            f"{brief[:8000] or '(none found)'}\n")
+            f"Scenario brief and written policy pages from the world (already known; do not ask people what "
+            f"they already say, ask about what they leave out, their exceptions and edge cases):\n"
+            f"{brief[:14000] or '(none found)'}\n"
+            f"Each person's suggested_questions (if the world lists them) are good first questions for that "
+            f"person, not a limit on what to ask.\n")
     agenda_file = f"conversations/{product_id}/{order_id}.agenda.json"
     agenda: list[Any] = (records.read(agenda_file) or [{}])[-1].get("agenda", []) if conv.log else []
-    t_end = time.monotonic() + TIME_CAP_S
+    t_end = time.monotonic() + min(TIME_CAP_S, time_cap_s if time_cap_s is not None else TIME_CAP_S)
     for rnd in range(1, MAX_ROUNDS + 1):
         left = MAX_QUESTIONS - len(conv.log)
         if left <= 0 or time.monotonic() > t_end:
@@ -175,6 +181,46 @@ Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first 
     return mold, conv
 
 
+MONEY_KEYS = re.compile(r"(amount|paid|price|total|fee|shipping|refunded|remaining|balance|credit|cost|subtotal)",
+                        re.I)
+
+
+def _money_values(x: Any, out: list[Any], key: str = "") -> list[Any]:
+    if isinstance(x, dict):
+        for k, v in x.items():
+            _money_values(v, out, str(k))
+    elif isinstance(x, list):
+        for v in x:
+            _money_values(v, out, key)
+    elif isinstance(x, (int, float)) and not isinstance(x, bool) and MONEY_KEYS.search(key) and x:
+        out.append(x)
+    return out
+
+
+def settle_money(mold: dict[str, Any], brief: str, samples: dict[str, Any]) -> dict[str, Any]:
+    """Decide how the world's tools count money, from evidence, in code: Halden Trail's world counts US cents
+    (contract guide), so "$180" arrives as 18000. Evidence in order: the brief says so; the sample amounts are
+    all whole numbers and some are at least 1000; a sample amount has a fraction (currency). Without evidence the
+    mold's own answer stays, else "currency" as a marked default."""
+    m = dict(mold.get("money") or {}) if isinstance(mold.get("money"), dict) else {}
+    vals = _money_values(samples, [])
+    says_cents = re.search(r"\b(in (us |usd |eur |gbp )?cents|minor units|amounts? (are )?(in|as) cents)\b",
+                           brief or "", re.I)
+    if says_cents:
+        m.update(unit="cents", source="brief", default=False, reason="the world's brief says amounts are in cents")
+    elif vals and all(float(v).is_integer() for v in vals) and max(abs(float(v)) for v in vals) >= 1000:
+        m.update(unit="cents", source="samples", default=False,
+                 reason=f"every money amount in the practice data is a whole number, up to {max(vals)}")
+    elif vals and any(not float(v).is_integer() for v in vals):
+        m.update(unit="currency", source="samples", default=False,
+                 reason="the practice data has amounts with a fraction (e.g. 6.95)")
+    elif str(m.get("unit") or "") not in ("cents", "currency"):
+        m.update(unit="currency", source="default", default=True,
+                 reason="no evidence of minor units in the brief or the practice data")
+    mold["money"] = m
+    return mold
+
+
 async def write_mold(product_id: str, client_name: str, request_text: str, people: list[dict[str, Any]],
                      tools: list[dict[str, Any]], conv: Conversation, brief: str = "") -> dict[str, Any]:
     tool_list = "\n".join(f"- {t['name']}: {t['description'][:200]}" for t in tools)
@@ -186,8 +232,9 @@ People: {json.dumps(people, ensure_ascii=False)[:3000]}
 Tools the app can use:
 {tool_list}
 
-Scenario brief from the world (describes delivery kinds and payloads; source "brief"):
-{brief[:10000] or '(none found)'}
+Scenario brief and policy pages from the world (delivery kinds, payloads and written rules; source "brief"
+or "policy"):
+{brief[:20000] or '(none found)'}
 
 Interview transcript:
 {conv.transcript()}
@@ -201,7 +248,10 @@ Rules:
   (for example {{"ticket_id": "the ticket to handle"}}); {{}} if nobody said. Facts the app must look up with a
   tool (order numbers, amounts, items) are not payload fields unless the brief says so.
 - "guards.money_tools" lists every tool that moves money or value; "approval_limit" is the amount above which
-  a person must approve (null if none).
+  a person must approve (null if none), in the client's currency as the people said it (250 for $250).
+- "money.unit": "cents" if the world's tools count amounts in minor units (the brief says so, or sample amounts
+  are whole numbers like 18000 for a $180 item), else "currency". Rule texts and limits stay in currency.
+- Rules may also come from the world's policy pages in the brief: "source" = "policy" for those.
 Reply with JSON only, in this shape:
 {MOLD_SHAPE}"""
     mold: dict[str, Any] | None = None

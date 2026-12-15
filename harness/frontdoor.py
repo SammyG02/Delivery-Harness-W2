@@ -19,7 +19,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel
 
 from harness.core import config, engine, records, sign, store, webhook_ids
-from harness import deploy, traffic
+from harness import deploy, hooks, traffic
 from harness.models import routing
 from harness.factory import orders
 
@@ -47,7 +47,7 @@ class Status(BaseModel):
     state: str
     stage: str
     note: str
-    release: dict[str, Any] | None
+    release: str | None   # the live version, e.g. "1.0.0" (contract guide: a string, not an object)
 
 
 class Delivered(BaseModel):
@@ -84,6 +84,13 @@ async def submit_order(order_id: str, run_id: str = "", kind: str = "new_product
     if is_new:
         records.append("ledger/orders.jsonl", {k: v for k, v in order.items() if k not in ("world", "model_gateway")}
                        | {"product_id": pid})
+        if kind != "change":
+            orders.register_product(order, pid)
+        url = (world or {}).get("mcp_url") or ((store.get_product(pid) or {}).get("data") or {}).get("world_url")
+        if not orders.world_is_real(url):   # Check contract: a synthetic world, so no background world calls
+            store.update_order(order_id, state="queued", stage="queued",
+                               note="synthetic world (contract check): nothing is built")
+            return Accepted(accepted=True, product_id=pid, message="accepted (synthetic world: nothing to build)")
         engine.submit(orders.process(order_id))
         return Accepted(accepted=True, product_id=pid, message="accepted; working in the background")
     existing = store.get_order(order_id)
@@ -97,7 +104,10 @@ def order_status(order_id: str) -> Status:
     o = store.get_order(order_id)
     if not o:
         return Status(state="failed", stage="unknown", note="unknown order_id", release=None)
-    return Status(state=o["state"], stage=o["stage"] or "", note=o["note"] or "", release=o["release"])
+    rel = o["release"]
+    version = rel.get("version") if isinstance(rel, dict) else rel
+    return Status(state=o["state"], stage=o["stage"] or "", note=o["note"] or "",
+                  release=str(version) if version else None)
 
 
 @mcp.tool()
@@ -155,6 +165,8 @@ async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
     path = scope.get("path", "")
     if path == "/healthz" or (path == "/" and scope.get("method") == "GET"):
         return await _respond(send, 200, {"ok": True, "name": config.NAME, "version": config.VERSION})
+    if path.startswith("/hooks/") and scope.get("method") == "POST":   # the world's webhooks (harness/hooks.py)
+        return await hooks.http(scope, receive, send, path.removeprefix("/hooks/").strip("/"))
     if path in ("/", ""):   # the front door's address may be registered with or without /mcp
         scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
         path = "/mcp"
@@ -181,20 +193,22 @@ async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
     # a repeated webhook-id never causes new work (see harness/core/webhook_ids.py)
     if webhook_id:
         state = _webhook_ids.begin(webhook_id, body)
-        if state == "different_body":
-            return await _reject(send, 409, path, scope, "webhook-id reused with a different body")
         if state != "new":
-            if webhook_ids.mode() == "reject":
-                return await _reject(send, 409, path, scope, "repeated webhook-id")
-            stored = _webhook_ids.stored(webhook_id) if state == "done" else await _webhook_ids.wait_stored(webhook_id)
+            # a signed retry: never act twice, never reject; send the first result (lead tutor, 15 Dec)
+            stored = _webhook_ids.stored(webhook_id) or await _webhook_ids.wait_stored(webhook_id)
             records.append("ledger/frontdoor-repeats.jsonl", {"at": records.now_iso(), "webhook_id": webhook_id,
                                                               "state": state, "replayed": stored is not None})
-            if stored is None:
-                return await _reject(send, 409, path, scope, "repeated webhook-id still being processed")
-            status, hdrs, resp = stored
-            await send({"type": "http.response.start", "status": status, "headers": hdrs})
-            await send({"type": "http.response.body", "body": resp})
-            return
+            if stored is not None:
+                status, hdrs, resp = stored
+                if state == "different_body":
+                    hdrs, resp = _with_request_id(body, hdrs, resp)
+                await send({"type": "http.response.start", "status": status, "headers": hdrs})
+                await send({"type": "http.response.body", "body": resp})
+                return
+            # no stored answer: the first attempt failed and was released, so this retry is processed normally
+            # (submit_order and deliver are idempotent on order_id / request_id: nothing happens twice)
+            if _webhook_ids.begin(webhook_id, body) != "new":
+                return await _reject(send, 503, path, scope, "repeated webhook-id: the first call is still running")
 
     sent = False
 
@@ -227,6 +241,20 @@ async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
                 _webhook_ids.abandon(webhook_id)
 
 
+def _with_request_id(body: bytes, hdrs: list[tuple[bytes, bytes]], resp: bytes
+                     ) -> tuple[list[tuple[bytes, bytes]], bytes]:
+    """The first result, answered under the retry's own JSON-RPC id (a client matches replies by id)."""
+    try:
+        req, out = json.loads(body), json.loads(resp)
+        if isinstance(req, dict) and isinstance(out, dict) and "id" in req:
+            out["id"] = req["id"]
+            resp = json.dumps(out).encode()
+            hdrs = [(k, str(len(resp)).encode() if k.lower() == b"content-length" else v) for k, v in hdrs]
+    except (json.JSONDecodeError, TypeError):
+        pass
+    return hdrs, resp
+
+
 async def _reject(send: Any, status: int, path: str, scope: dict[str, Any], reason: str) -> None:
     records.append("ledger/frontdoor-rejects.jsonl", {"at": records.now_iso(), "path": path, "status": status,
                                                       "method": scope.get("method"), "reason": reason})
@@ -238,9 +266,19 @@ def main() -> None:
     engine.submit(deploy.restore())
     # resume orders that were in progress when the harness stopped
     for o in store.orders_in_states(("queued", "discovering", "building", "testing", "deploying")):
+        url = ((o.get("payload") or {}).get("world") or {}).get("mcp_url") or \
+            ((store.get_product(o["product_id"]) or {}).get("data") or {}).get("world_url")
+        if not orders.world_is_real(url):   # a contract-check order: there is nothing to resume
+            continue
         records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "resume_order",
                                                "order_id": o["order_id"], "state": o["state"]})
         engine.submit(orders.process(o["order_id"]))
+    if config.transport() == "relay":   # connect out to Sim Hours; the local HTTP server stays for health
+        from harness import relay
+        key = config.env("SIMHOURS_RELAY_KEY")
+        if not key:
+            raise SystemExit("HARNESS_TRANSPORT=relay needs SIMHOURS_RELAY_KEY")
+        relay.start_in_thread(key)
     uvicorn.run(app, host="0.0.0.0", port=config.PORT, log_level="info", timeout_keep_alive=30)
 
 

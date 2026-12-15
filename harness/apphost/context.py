@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 from harness.models import llm
 from harness.world import World, WorldError
 
-from harness.apphost.money import days_between, money
+from harness.apphost.money import days_between, from_world, money, scale, to_world
 from harness.apphost.state import State
 
 
@@ -26,6 +27,8 @@ class Ctx:
         self.payload: dict[str, Any] = delivery.get("payload") or {}
         self.world, self.state = world, state
         self.guards: dict[str, Any] = mold.get("guards") or {}
+        # world units per unit of currency: 100 when the world's tools count money in cents (mold "money")
+        self.money_scale: int = scale(mold)
         self.reader_models = reader_models
         self.effects: list[dict[str, Any]] = []
         self._approval = self._find_approval() if self.kind.startswith("approval") else None
@@ -102,10 +105,20 @@ class Ctx:
         v = self.policy.get(name, self.guards.get("approval_limit"))
         return float(v) if v is not None else None
 
+    # ---------------- money units: policy values are in currency, the world's tools may count in cents
+    def to_world(self, amount: Any) -> Any:
+        """A currency amount as the world's tools take it: to_world(172) -> 17200 when the world counts cents."""
+        return to_world(amount, self.money_scale)
+
+    def from_world(self, amount: Any) -> Any:
+        """A world amount in currency (Decimal): from_world(18000) -> Decimal('180.00') when it counts cents."""
+        return from_world(amount, self.money_scale)
+
     def _guard(self, tool: str, args: dict[str, Any]) -> None:
         if tool not in set(self.guards.get("money_tools") or []):
             return
-        amount, limit = self._amount(args), self.approval_limit()
+        raw, limit = self._amount(args), self.approval_limit()
+        amount = None if raw is None else raw / self.money_scale   # world units -> currency, like the limit
         decision = self.approval_decision()
         if decision is not None and decision["approved"] is False:
             raise GuardError("approval was not approved: no money may move")
@@ -121,13 +134,15 @@ class Ctx:
     # ---------------- approvals
     async def request_approval(self, tool: str, args: dict[str, Any], *, key: str, amount: float,
                                context: dict[str, Any]) -> str | None:
-        """Ask a person to approve `amount`. The context (what to do once approved) is stored so any version
-        can finish the case when approval.decided arrives."""
+        """Ask a person to approve `amount` (in currency, e.g. 412.00; `args` carry what the world's tool
+        takes, in its own units). The context (what to do once approved) is stored so any version can finish
+        the case when approval.decided arrives."""
         res = await self.call(tool, args, key=f"approval:{key}")
         ids = [str(v) for k, v in (res.items() if isinstance(res, dict) else []) if "id" in k and v]
         for aid in ids:
             self.state.put(f"approval:{aid}", {"amount": float(money(amount)), "context": context, "key": key,
-                                               "case_time": self.case_time, "request_id": self.request_id})
+                                               "case_time": self.case_time, "request_id": self.request_id,
+                                               "virtual_now": self.virtual_now, "requested_at": time.time()})
         return ids[0] if ids else None
 
     def _find_approval(self) -> dict[str, Any] | None:

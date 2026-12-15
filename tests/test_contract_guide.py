@@ -1,0 +1,402 @@
+"""Tests for the fixes from the Sim Hours Factory contract guide (15 Dec) and the lead tutor's retry answer."""
+import asyncio
+import importlib
+import json
+import time
+import uuid
+from decimal import Decimal
+
+import httpx
+import pytest
+
+from harness import hooks, traffic
+from harness.apphost import approval_poll
+from harness.apphost.money import from_world, scale, to_world
+from harness.apphost.testing import make_ctx
+from harness.core import config, sign, store
+from harness.factory import discovery, examiner, explorer, orders
+from harness.world import normalize_args
+
+
+def _pid(name):
+    return f"{name}-{uuid.uuid4().hex[:8]}"
+
+
+# ---------------------------------------------------------------- front door
+def _frontdoor_with_fake_mcp(monkeypatch, secret="whsec_dGVzdC1zZWNyZXQ="):
+    from harness import frontdoor
+    monkeypatch.setenv("SIMHOURS_SIGNING_SECRET", secret)
+    monkeypatch.delenv("SIMHOURS_SECRET", raising=False)
+    frontdoor._webhook_ids = frontdoor.webhook_ids.WebhookIds(config.DATA / f"ids-{uuid.uuid4().hex}.sqlite3")
+    calls = []
+
+    async def fake_mcp(scope, receive, send):
+        msg = await receive()
+        req = json.loads(msg["body"])
+        calls.append(req)
+        out = json.dumps({"jsonrpc": "2.0", "id": req.get("id"), "result": {"n": len(calls)}}).encode()
+        await send({"type": "http.response.start", "status": 200,
+                    "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(out)).encode())]})
+        await send({"type": "http.response.body", "body": out})
+    monkeypatch.setattr(frontdoor, "_mcp_app", fake_mcp)
+    return frontdoor, calls, secret
+
+
+async def _post(app, body: bytes, headers: dict):
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        return await c.post("/mcp", content=body, headers=headers)
+
+
+def test_retry_with_same_webhook_id_new_timestamp_gets_first_result(monkeypatch):
+    fd, calls, secret = _frontdoor_with_fake_mcp(monkeypatch)
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "deliver"}}).encode()
+    r1 = asyncio.run(_post(fd.app, body, sign.sign_standard(secret, "msg_a", body)))
+    r2 = asyncio.run(_post(fd.app, body, sign.sign_standard(secret, "msg_a", body, int(time.time()) + 3)))
+    assert r1.status_code == r2.status_code == 200 and r1.json() == r2.json() and len(calls) == 1
+
+
+def test_retry_with_a_reencoded_body_is_a_duplicate_not_a_reject(monkeypatch):
+    fd, calls, secret = _frontdoor_with_fake_mcp(monkeypatch)
+    b1 = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "deliver"}}).encode()
+    b2 = json.dumps({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "deliver"}}).encode()
+    asyncio.run(_post(fd.app, b1, sign.sign_standard(secret, "msg_b", b1)))
+    r2 = asyncio.run(_post(fd.app, b2, sign.sign_standard(secret, "msg_b", b2)))
+    assert r2.status_code == 200 and r2.json()["id"] == 7 and r2.json()["result"] == {"n": 1} and len(calls) == 1
+
+
+def test_bad_signature_is_still_refused(monkeypatch):
+    fd, calls, secret = _frontdoor_with_fake_mcp(monkeypatch)
+    body = b'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deliver"}}'
+    h = sign.sign_standard("whsec_b3RoZXI=", "msg_c", body)
+    assert asyncio.run(_post(fd.app, body, h)).status_code == 401 and not calls
+
+
+def test_order_status_release_is_a_version_string():
+    from harness import frontdoor
+    oid = _pid("ord")
+    store.insert_order({"order_id": oid, "kind": "new_product"}, "p")
+    store.update_order(oid, state="live", stage="live", release={"product_id": "p", "version": "1.2.0"})
+    st = frontdoor.order_status(oid)
+    assert st.release == "1.2.0" and st.model_dump()["release"] == "1.2.0"
+
+
+def test_synthetic_world_is_accepted_without_background_work(monkeypatch):
+    from harness import frontdoor
+    started = []
+    monkeypatch.setattr(frontdoor.engine, "submit", lambda coro: (started.append(coro), coro.close()))
+    oid, run = _pid("o"), _pid("run")
+    acc = asyncio.run(frontdoor.submit_order(oid, run, "new_product", None, "Acme", "build it",
+                                             {"mcp_url": "synthetic://contract-check", "factory_token": "x"}))
+    assert acc.accepted and not started and store.get_product(acc.product_id)
+    ch = asyncio.run(frontdoor.submit_order(oid + "-c", run, "change", acc.product_id, "Acme", "change it", None))
+    assert ch.accepted and not started   # the change finds its product at once, and nothing is built
+    assert orders.world_is_real("https://x/api/mcp/runs/1") and orders.world_is_real("http://127.0.0.1:8200/mcp")
+    assert not orders.world_is_real("synthetic://x") and not orders.world_is_real("http://example.com")
+
+
+def test_signing_secret_env_names(monkeypatch):
+    monkeypatch.delenv("SIMHOURS_SIGNING_SECRET", raising=False)
+    monkeypatch.setenv("SIMHOURS_SECRET", "a")
+    assert config.secret() == "a"
+    monkeypatch.setenv("SIMHOURS_SIGNING_SECRET", "b")
+    assert config.secret() == "b"
+
+
+# ---------------------------------------------------------------- release record
+def test_release_record_https_vs_relay(monkeypatch):
+    monkeypatch.setenv("HARNESS_PUBLIC_URL", "https://x.trycloudflare.com/")
+    monkeypatch.delenv("HARNESS_TRANSPORT", raising=False)
+    r = orders.release_record("p1", "1.0.0", "file:///tmp/repo", "abc1234", "n")
+    assert r["webhook_url"] == "https://x.trycloudflare.com/hooks/p1"
+    assert r["endpoints"] == {"health": "https://x.trycloudflare.com/healthz"} and "repo_url" not in r
+    monkeypatch.setenv("HARNESS_TRANSPORT", "relay")
+    r = orders.release_record("p1", "1.0.0", "https://github.com/o/r", "abc1234", "n")
+    assert "webhook_url" not in r and "endpoints" not in r and r["repo_url"] == "https://github.com/o/r"
+
+
+def test_out_of_time_from_expires_at():
+    pid = _pid("exp")
+    store.upsert_product(pid, "c", "r", "repo", {"expires_at": "2026-12-15T12:00:00+00:00"})
+    t = orders.time_left_s(pid, now=1765800000.0 - 60)   # 2025-12-15T12:00 - 60 s... any fixed instant
+    assert t is not None
+    store.upsert_product(pid, "c", "r", "repo", {"expires_at": "2000-01-01T00:00:00Z"})
+    assert orders.out_of_time(pid)
+    pid2 = _pid("exp")
+    store.upsert_product(pid2, "c", "r", "repo", {})
+    assert orders.time_left_s(pid2) is None and not orders.out_of_time(pid2)
+
+
+# ---------------------------------------------------------------- webhooks
+def test_webhook_maps_to_a_delivery_with_an_event_id():
+    pid = _pid("wh")
+    traffic._last_vnow[pid] = "2026-12-14T11:00:00-05:00"
+    d = hooks.to_delivery(pid, "msg_1", {"type": "approval.decided", "timestamp": "2026-12-15T10:00:00Z",
+                                         "data": {"approval_id": "ap-7", "decision": "approved", "amount": 41200}})
+    assert d["request_id"] == "wh:msg_1" and d["kind"] == "approval.decided"
+    assert d["payload"]["event_id"] == "approval.decided:ap-7" and d["virtual_now"] == "2026-12-14T11:00:00-05:00"
+
+
+def _hook_post(pid, body, headers):
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=_hooks_app(pid)), base_url="http://t") as c:
+            return await c.post(f"/hooks/{pid}", content=body, headers=headers)
+    return asyncio.run(go())
+
+
+def _hooks_app(pid):
+    async def app(scope, receive, send):
+        await hooks.http(scope, receive, send, pid)
+    return app
+
+
+def test_webhook_http_checks_signature_and_product(monkeypatch):
+    got = []
+    monkeypatch.setattr(hooks.engine, "submit", lambda coro: (got.append(coro), coro.close()))
+    secret = "whsec_d2ViaG9vay1zZWNyZXQ="
+    pid = _pid("wh")
+    store.upsert_product(pid, "c", "r", "repo", {"webhook_secret": secret})
+    body = json.dumps({"type": "refund.settled", "timestamp": "t", "data": {"refund_id": "rf-1"}}).encode()
+    assert _hook_post(pid, body, sign.sign_standard("whsec_b3RoZXI=", "m1", body)).status_code == 401
+    assert _hook_post("nope-" + pid, body, sign.sign_standard(secret, "m1", body)).status_code == 410
+    r = _hook_post(pid, body, sign.sign_standard(secret, "m1", body))
+    assert r.status_code == 200 and r.json()["request_id"] == "wh:m1" and len(got) == 1
+
+
+def test_same_event_under_a_new_webhook_id_changes_nothing(monkeypatch):
+    pid = _pid("wh")
+    store.upsert_product(pid, "c", "run-t", "repo", {"delivery_deadline_s": 60})
+    store.put_version(pid, "1.0.0", port=1, app_dir="/x", commit_sha="s")
+    store.set_live(pid, "1.0.0")
+    n = []
+
+    async def post(port, body):
+        n.append(body["request_id"])
+        return {"status": "handled", "summary": "refunded"}
+    monkeypatch.setattr(traffic, "_post", post)
+    for wid in ("w1", "w2"):
+        d = hooks.to_delivery(pid, wid, {"type": "approval.decided", "data": {"approval_id": "ap-1",
+                                                                              "decision": "approved"}})
+        asyncio.run(traffic.deliver(pid, d["request_id"], d["kind"], d["virtual_now"], d["payload"]))
+    assert n == ["wh:w1"]
+
+
+# ---------------------------------------------------------------- channels and money units
+def test_channel_names_lose_the_hash():
+    assert normalize_args({"channel": "#refund-approvals", "text": "#1 fan"}) == \
+        {"channel": "refund-approvals", "text": "#1 fan"}
+
+
+def test_money_scale_and_conversions():
+    assert scale({"money": {"unit": "cents"}}) == 100 and scale({}) == 1 and scale({"money": {"scale": 100}}) == 100
+    assert to_world(Decimal("172.00"), 100) == 17200 and to_world(43.43, 100) == 4343
+    assert from_world(18000, 100) == Decimal("180.00") and to_world(43.43, 1) == Decimal("43.43")
+
+
+def test_apphost_guard_compares_cents_with_a_currency_limit(tmp_path):
+    from harness.apphost.context import GuardError
+    mold = {"money": {"unit": "cents"}, "policy": {"params": {"approval_limit": 250}},
+            "guards": {"money_tools": ["payments_refund"]}}
+    schemas = {"payments_refund": {"properties": {"amount": {}, "idempotency_key": {}}}}
+    fx = {"payments_refund": [{"returns": {"refund_id": "rf-1"}}]}
+    ctx, world = make_ctx({"kind": "ticket.created"}, fx, schemas, mold, tmp_path)
+    asyncio.run(ctx.call("payments_refund", {"amount": 17200}, key="refund:T-1:1"))   # $172: no approval needed
+    with pytest.raises(GuardError):
+        asyncio.run(ctx.call("payments_refund", {"amount": 41200}, key="refund:T-2:1"))   # $412: needs approval
+    assert ctx.to_world(Decimal("412.00")) == 41200 and ctx.from_world(41200) == Decimal("412.00")
+
+
+def _runtime(monkeypatch, tmp_path, mold_yaml):
+    (tmp_path / "mold").mkdir(exist_ok=True)
+    (tmp_path / "mold" / "mold.yaml").write_text(mold_yaml)
+    monkeypatch.setenv("APP_DIR", str(tmp_path))
+    monkeypatch.setenv("APP_STATE_DIR", str(tmp_path))
+    from harness.runtime import agent_app
+    return importlib.reload(agent_app)
+
+
+def test_runtime_guard_in_cents(monkeypatch, tmp_path):
+    app = _runtime(monkeypatch, tmp_path, "money: {unit: cents}\nguards: {approval_limit: 250, "
+                                          "money_tools: [payments_refund]}\nrules: []\n")
+    assert app.guard("payments_refund", {"amount": 17200}, "ticket.created", {}, None) is None
+    assert "above the approval limit" in app.guard("payments_refund", {"amount": 41200}, "ticket.created", {}, None)
+    assert app.guard("payments_refund", {"amount": 25000}, "ticket.created", {}, None) is None   # $250 exactly
+    assert "minor units" in app._units_note()
+
+
+def test_runtime_schedule_jobs_have_a_case_and_settlements_need_no_model(monkeypatch, tmp_path):
+    app = _runtime(monkeypatch, tmp_path, "rules: [{id: R1, text: 'refund within 30 days'}]\n")
+    k1 = app._case_key({"job": "packing_report", "week": "2026-W51"}, "schedule.packing_report")
+    k2 = app._case_key({"week": "2026-W51", "job": "packing_report", "event_id": "x"}, "schedule.packing_report")
+    assert k1 == k2 and k1.startswith("job:")
+    assert app.needs_no_action("refund.settled") and not app.needs_no_action("ticket.created")
+    assert not app.needs_no_action("approval.decided") and not app.needs_no_action("schedule.daily_summary")
+    res = asyncio.run(app.handle({"request_id": "wh:1", "kind": "refund.settled", "payload": {"refund_id": "r"}}))
+    assert res["status"] == "handled" and "noted" in res["summary"]
+    app2 = _runtime(monkeypatch, tmp_path, "rules: [{id: R9, text: 'reply once the refund has settled'}]\n")
+    assert not app2.needs_no_action("refund.settled")
+
+
+def test_runtime_answers_a_repeated_approval_with_the_first_result(monkeypatch, tmp_path):
+    app = _runtime(monkeypatch, tmp_path, "rules: []\n")
+    app.STATE.put("approval-done:ap-3", {"status": "handled", "summary": "refunded $412"})
+    res = asyncio.run(app.handle({"request_id": "poll:ap-3", "kind": "approval.decided",
+                                  "payload": {"approval_id": "ap-3", "decision": "approved"}}))
+    assert res["status"] == "handled" and "already handled" in res["summary"]
+
+
+# ---------------------------------------------------------------- approval backup (poll)
+class _PollWorld:
+    def __init__(self, status):
+        self._schemas = {"teamchat_get_approval": {"properties": {"approval_id": {}}, "required": ["approval_id"]},
+                         "teamchat_request_approval": {"properties": {"idempotency_key": {}}}}
+        self.status, self.calls = status, []
+
+    async def call(self, tool, args, **_):
+        self.calls.append((tool, args))
+        return {"approval_id": args["approval_id"], "status": self.status}
+
+
+def test_approval_lookup_and_decision():
+    assert approval_poll.lookup_tool(_PollWorld("x")._schemas) == ("teamchat_get_approval", "approval_id")
+    assert approval_poll.decision_of({"status": "approved"}) == "approved"
+    assert approval_poll.decision_of({"decision": "rejected"}) == "rejected"
+    assert approval_poll.decision_of({"status": "pending"}) is None
+
+
+def test_poll_handles_a_decided_approval_once_after_the_grace_period():
+    w, handled, claimed = _PollWorld("approved"), [], set()
+
+    async def handle(d):
+        handled.append(d)
+
+    def claim(aid):
+        if aid in claimed:
+            return False
+        claimed.add(aid)
+        return True
+    now = time.time()
+    pending = [("ap-1", {"requested_at": now - 1000}), ("ap-2", {"requested_at": now})]   # ap-2: still in grace
+    asyncio.run(approval_poll.poll_once(w, pending, claim, handle, "2026-12-14T12:00:00Z", now))
+    asyncio.run(approval_poll.poll_once(w, pending, claim, handle, "2026-12-14T12:00:00Z", now))
+    assert [d["payload"]["approval_id"] for d in handled] == ["ap-1"]
+    assert handled[0]["kind"] == "approval.decided" and handled[0]["payload"]["decision"] == "approved"
+    pend = asyncio.run(approval_poll.poll_once(_PollWorld("pending"), [("ap-9", {"requested_at": 0})], claim,
+                                               handle, "", now))
+    assert pend == []
+
+
+# ---------------------------------------------------------------- discovery and the examiner
+def test_money_unit_from_brief_samples_or_default():
+    m = discovery.settle_money({}, "Halden Trail uses the tool names exactly, amounts in US cents", {})
+    assert m["money"]["unit"] == "cents" and m["money"]["source"] == "brief"
+    m = discovery.settle_money({}, "", {"payments_get_order": {"lines": [{"paid": 18000, "refunded": 0}],
+                                                               "shipping_fee": 695}})
+    assert m["money"]["unit"] == "cents" and m["money"]["source"] == "samples"
+    m = discovery.settle_money({}, "", {"payments_get_order": {"shipping_fee": 6.95, "lines": [{"paid": 45}]}})
+    assert m["money"]["unit"] == "currency"
+    m = discovery.settle_money({}, "", {})
+    assert m["money"]["unit"] == "currency" and m["money"]["default"] is True
+
+
+def test_examiner_rules_use_the_world_unit():
+    assert "minor units" in examiner.format_rules({"money": {"unit": "cents"}})
+    assert "17200" in examiner.format_rules({"money": {"unit": "cents"}})
+    assert "17200" in examiner.shape({"money": {"unit": "cents"}}) and "172.0" in examiner.shape({})
+    assert "{units}" not in examiner.format_rules({})
+
+
+class _DocWorld:
+    async def call(self, tool, args, **_):
+        if tool == "policy_list":
+            return {"pages": [{"page_id": "returns-policy", "title": "Returns"}]}
+        if tool == "policy_read":
+            return {"page_id": args["page_id"], "text": "R1 Return window. 30 days."}
+        raise AssertionError(tool)
+
+
+def test_explorer_reads_every_policy_page():
+    tools = [{"name": "policy_list", "inputSchema": {"properties": {}}},
+             {"name": "policy_read", "inputSchema": {"properties": {"page_id": {}}, "required": ["page_id"]}},
+             {"name": "payments_refund", "inputSchema": {"properties": {"idempotency_key": {}}}}]
+    parts = asyncio.run(explorer.read_documents(_DocWorld(), tools))
+    text = "\n".join(parts)
+    assert "policy_read(returns-policy)" in text and "R1 Return window" in text
+
+
+def test_fake_world_matches_the_contract_guide():
+    from fakesim import world as fw
+    tok = fw._who.set("factory")
+    try:
+        _check_fake_world(fw)
+    finally:
+        fw._who.reset(tok)
+
+
+def _check_fake_world(fw):
+    v = asyncio.run(fw.world.call_tool("view", {})).structured_content
+    assert "brief" in v and {"id", "display_name", "role", "suggested_questions"} <= set(v["people"][0])
+    t = asyncio.run(fw.world.call_tool("helpdesk_get_ticket", {"ticket_id": "T-E1"})).structured_content
+    assert t["text"].startswith("Order HT-1001") and t["ticket"]["text"] == ""
+    o = asyncio.run(fw.world.call_tool("payments_get_order", {"order_number": "HT-1004"})).structured_content
+    assert o["lines"][0]["paid"] == 4500 and o["shipping_fee"] == 695
+    with pytest.raises(Exception, match="channel_unknown"):   # the real world refuses "#"; our client strips it
+        asyncio.run(fw.world.call_tool("teamchat_post", {"channel": "#refunds", "text": "x", "idempotency_key": "k"}))
+
+
+# ---------------------------------------------------------------- relay
+def test_relay_reads_calls_and_webhooks_tolerantly():
+    from harness import relay
+    assert relay.parse_call({"kind": "call", "tool": "deliver", "arguments": {"a": 1}}) == ("deliver", {"a": 1})
+    assert relay.parse_call({"kind": "call", "request": {"method": "tools/call", "params": {
+        "name": "order_status", "arguments": {"order_id": "o"}}}}) == ("order_status", {"order_id": "o"})
+    assert relay.parse_call({"kind": "call", "body": json.dumps({"name": "describe", "input": {}})}) == \
+        ("describe", {})
+    pid = _pid("rl")
+    store.upsert_product(pid, "c", "run-relay-1", "repo", {})
+    p, wid, env = relay.parse_webhook({"kind": "webhook", "message_id": "m1", "run_id": "run-relay-1",
+                                       "body": {"type": "approval.decided", "data": {"approval_id": "a"}}})
+    assert p == pid and wid == "m1" and env["type"] == "approval.decided"
+    assert relay.redact({"world": {"factory_token": "eyJ", "mcp_url": "u"}}) == \
+        {"world": {"factory_token": "<redacted>", "mcp_url": "u"}}
+
+
+def test_relay_answers_health_with_describe_and_calls_with_the_front_door():
+    from harness import relay
+    out, err = asyncio.run(relay.handle({"kind": "health", "message_id": "h"}))
+    assert err is None and out["contract_version"] == "1"
+    out, err = asyncio.run(relay.handle({"kind": "call", "tool": "order_status",
+                                         "arguments": {"order_id": "nope-" + uuid.uuid4().hex}}))
+    assert err is None and out["state"] == "failed"
+    out, err = asyncio.run(relay.handle({"kind": "call", "tool": "rm_rf", "arguments": {}}))
+    assert out is None and err == {"code": "unknown_tool"}
+
+
+def test_relay_loop_acks_handles_replies_and_repeats_the_first_reply():
+    from harness import relay
+
+    class FakeRelayWorld:
+        def __init__(self):
+            self.items = [{"message_id": "m1", "kind": "health"}, {"message_id": "m1", "kind": "health"}]
+            self.calls = []
+
+        async def call(self, tool, args, **_):
+            self.calls.append((tool, args))
+            if tool == "endpoint_inbox_next":
+                if self.items:
+                    return {"item": self.items.pop(0)}
+                await asyncio.sleep(3600)
+            return {"status": "accepted"} if tool == "endpoint_reply" else {"acked": True}
+
+    r = relay.Relay("swrelay.v1.test", url="http://unused")
+    r.world = FakeRelayWorld()
+    relay._replied.clear()
+
+    async def go():
+        task = asyncio.get_running_loop().create_task(r.poller(0))
+        await asyncio.sleep(0.5)
+        task.cancel()
+    asyncio.run(go())
+    tools = [t for t, _ in r.world.calls]
+    assert tools.count("endpoint_inbox_ack") == 2 and tools.count("endpoint_reply") == 2
+    replies = [a for t, a in r.world.calls if t == "endpoint_reply"]
+    assert replies[0] == replies[1] and replies[0]["output"]["contract_version"] == "1"

@@ -158,12 +158,14 @@ def test_gate_feedback_is_grouped_deduplicated_and_capped():
     assert fb.index("## R9") < fb.index("## R2") and len(fb) <= gate.FEEDBACK_CHARS + 40
 
 
-def test_fake_world_serves_a_brief_resource():
+def test_fake_world_serves_the_brief_in_view():
     from fakesim import world
-    res = asyncio.run(world.world.list_resources())
-    assert any(str(r.uri) == "simhours://brief" for r in res)
-    text = str(asyncio.run(world.world.read_resource("simhours://brief")))
-    assert "ticket.created" in text and '"ticket_id"' in text
+    tok = world._who.set("factory")
+    try:
+        v = asyncio.run(world.world.call_tool("view", {})).structured_content
+    finally:
+        world._who.reset(tok)
+    assert "ticket.created" in v["brief"] and '"ticket_id"' in v["brief"] and "cents" in v["brief"]
 
 
 def test_planner_never_retries_around_the_kill_switch(monkeypatch):

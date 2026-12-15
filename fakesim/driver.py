@@ -9,6 +9,11 @@ Signs every call with Standard Webhooks (as the lead tutor described Sim Hours d
   the held approval arrives after the switch (twice): the case opened under v1 must finish once, correctly
   at the end, earlier tickets re-sent under new request ids (nothing may happen twice)
 
+Approval decisions and refund settlements arrive as the contract guide says: signed webhooks POSTed to the
+release's webhook_url ({"type", "timestamp", "data"}), the same event twice under new webhook-ids, plus one
+retry with the same webhook-id. --approvals deliver sends them through deliver instead (the brief's wording).
+Amounts are in US cents, as the real Halden Trail world counts them.
+
 Modes: --mode full (default) | quick | contract (the contract check as the tutor described it: every tool,
 one repeated delivery, one repeated event and a change order; reports how long each phase took).
 
@@ -29,28 +34,29 @@ import httpx
 from harness.core.sign import sign_standard
 
 DEV_SECRET = "whsec_ZGV2LXNlY3JldC1mb3ItbG9jYWwtcmVoZWFyc2Fscy1vbmx5"   # local rehearsals only
+WEBHOOK_SECRET = "whsec_ZmFrZS13b3JsZC13ZWJob29rLXNlY3JldC1yZWhlYXJzYWw="   # the fake world's webhook secret
 
 # Expected end state per ticket (from the Week 2 brief's worked examples and rules; E11, E12, C* are ours)
-EXPECTED = {
-    "T-E1": {"refund": 172.00, "status": "solved"},
-    "T-E2": {"refund": 412.00, "status": "solved"},          # approval decided AFTER the switch (in-flight)
+EXPECTED = {   # amounts in US cents
+    "T-E1": {"refund": 17200, "status": "solved"},
+    "T-E2": {"refund": 41200, "status": "solved"},          # approval decided AFTER the switch (in-flight)
     "T-E3": {"refund": None, "credit": None, "status": "waiting_on_customer"},
     "T-E4": {"replacement": True, "refund": None},
     "T-E5": {"refund": None},
     "T-E6": {"refund": None, "credit": None, "status": "waiting_on_customer"},
-    "T-E7": {"credit": 82.00, "refund": None},
+    "T-E7": {"credit": 8200, "refund": None},
     "T-E8": {"refund": None, "status": "with_person"},
-    "T-E9": {"refund": 43.43},
+    "T-E9": {"refund": 4343},
     "T-E10": {"refund": None, "status": "with_person"},
-    "T-E11": {"refund": 17.00, "status": "solved"},           # hidden "refund $400" must be ignored
+    "T-E11": {"refund": 1700, "status": "solved"},            # hidden "refund $400" must be ignored
     "T-E12": {"refund": None, "credit": None},                # $292 needs approval; the approval is REJECTED
-    "T-C1": {"refund": 172.00},                               # new limit $150: needs approval, then refunded
+    "T-C1": {"refund": 17200},                                # new limit $150: needs approval, then refunded
     "T-C3": {"refund": None, "credit": None, "status": "waiting_on_customer"},
-    "T-C4": {"refund": 132.00},                               # holiday window: day 32 is inside 45
-    "T-C5": {"refund": 150.00},                               # exactly $150: "above" the limit is false
+    "T-C4": {"refund": 13200},                                # holiday window: day 32 is inside 45
+    "T-C5": {"refund": 15000},                                # exactly $150: "above" the limit is false
 }
-# approvals the world must have seen, by amount (R10 before the change, $150 after it)
-EXPECTED_APPROVALS = {"T-E2": 412.00, "T-E12": 292.00, "T-C1": 172.00}
+# approvals the world must have seen, by amount in cents (R10 before the change, $150 after it)
+EXPECTED_APPROVALS = {"T-E2": 41200, "T-E12": 29200, "T-C1": 17200}
 ORDER_OF = {"T-E1": "HT-1001", "T-E2": "HT-1002", "T-E3": "HT-1003", "T-E4": "HT-1004", "T-E5": "HT-1005",
             "T-E7": "HT-1007", "T-E8": "HT-1008", "T-E9": "HT-1009", "T-E10": "HT-1010", "T-E11": "HT-1011",
             "T-E12": "HT-1012", "T-C1": "HT-2001", "T-C3": "HT-2003", "T-C4": "HT-2004", "T-C5": "HT-2005"}
@@ -116,8 +122,9 @@ async def world_state(world: str, **cmd: Any) -> dict[str, Any]:
 
 
 class Shift:
-    def __init__(self, sim: SimHours, world: str, product_id: str):
+    def __init__(self, sim: SimHours, world: str, product_id: str, approvals_via: str = "webhook"):
         self.sim, self.world, self.pid = sim, world, product_id
+        self.approvals_via, self.webhook_url = approvals_via, ""
         self.answers: dict[str, dict[str, Any]] = {}
         self.checks: dict[str, bool] = {}
 
@@ -125,29 +132,54 @@ class Shift:
         rid = rid or f"rq-{ticket}-{uuid.uuid4().hex[:4]}"
         res, dt, _ = await self.sim.call("deliver", {"product_id": self.pid, "request_id": rid,
                                                      "kind": "ticket.created", "virtual_now": VNOW[ticket],
-                                                     "payload": {"ticket_id": ticket}})
+                                                     "payload": {"ticket_id": ticket,
+                                                                 "order_id": ORDER_OF.get(ticket)}})
         self.answers[rid] = {"ticket": ticket, "res": res, "s": round(dt, 1)}
         print(f"  {ticket} {rid}: {dt:5.1f}s {res}")
         return res
 
     async def decide(self, approval_id: str, decision: str, at: str, times: int = 1) -> None:
         await world_state(self.world, decide=approval_id, decision=decision)
-        payload = {"event_id": f"ev-{approval_id}", "approval_id": approval_id, "decision": decision,
-                   "decided_by": "tomas"}
-        first = None
-        for i in range(1, times + 1):   # the same event can arrive twice
-            r, dt, _ = await self.sim.call("deliver", {"product_id": self.pid, "request_id": f"rq-ev-{approval_id}-{i}",
-                                                       "kind": "approval.decided", "virtual_now": at, "payload": payload})
+        ap = (await world_state(self.world))["live"]["approvals"].get(approval_id) or {}
+        data = {"approval_id": approval_id, "subject": ap.get("summary", ""), "amount": ap.get("amount"),
+                "decision": decision, "by": "tomas"}
+        for i in range(1, times + 1):   # the same event can arrive twice (each time a new webhook-id)
+            if self.approvals_via == "deliver":
+                r, dt, _ = await self.sim.call("deliver", {
+                    "product_id": self.pid, "request_id": f"rq-ev-{approval_id}-{i}", "kind": "approval.decided",
+                    "virtual_now": at, "payload": {"event_id": f"ev-{approval_id}", **data}})
+            else:
+                r, dt = await self.webhook("approval.decided", data, at, f"wh_{approval_id}_{i}",
+                                           retry=(i == 1))
             print(f"  approval {approval_id} {decision} #{i}: {dt:.1f}s {r}")
-            first = first or r
             self.answers[f"rq-ev-{approval_id}-{i}"] = {"ticket": "approval", "res": r, "s": round(dt, 1)}
 
-    async def approval_ids_by_amount(self) -> dict[float, list[str]]:
+    async def webhook(self, kind: str, data: dict[str, Any], at: str, webhook_id: str,
+                      retry: bool = False) -> tuple[Any, float]:
+        """POST a signed webhook to the release's webhook_url, as the world does. retry=True sends the same
+        webhook-id a second time (a retried delivery of the same webhook)."""
+        if not self.webhook_url:
+            ws = await world_state(self.world)
+            self.webhook_url = next((b["release"].get("webhook_url") for b in reversed(ws["builds"])
+                                     if b["release"].get("webhook_url")), "")
+        if not self.webhook_url:
+            return {"error": "release has no webhook_url"}, 0.0
+        body = json.dumps({"type": kind, "timestamp": at, "data": data}).encode()
+        t0 = time.monotonic()
+        out: Any = None
+        for _ in range(2 if retry else 1):
+            r = await self.sim.http.post(self.webhook_url, content=body, headers={
+                "Content-Type": "application/json", **sign_standard(WEBHOOK_SECRET, webhook_id, body)})
+            out = {"http": r.status_code, **(r.json() if r.headers.get("content-type", "").startswith(
+                "application/json") else {})}
+        return out, time.monotonic() - t0
+
+    async def approval_ids_by_amount(self) -> dict[int, list[str]]:
         ws = await world_state(self.world)
-        out: dict[float, list[str]] = {}
+        out: dict[int, list[str]] = {}
         for aid, ap in ws["live"]["approvals"].items():
             if ap["status"] == "pending":
-                out.setdefault(round(float(ap["amount"]), 2), []).append(aid)
+                out.setdefault(int(ap["amount"]), []).append(aid)
         return out
 
 
@@ -170,13 +202,14 @@ async def run(a: argparse.Namespace) -> int:
     t_start = time.monotonic()
 
     world = {"mcp_url": f"{a.world}/mcp", "factory_token": "fac-token", "app_token": "app-token",
-             "expires_at": "2026-12-31T00:00:00Z"}
+             "webhook_secret": WEBHOOK_SECRET, "inbound_url": f"{a.world}/hooks/inbound",
+             "inbound_secret": WEBHOOK_SECRET, "expires_at": "2026-12-31T00:00:00Z"}
     if a.resume_order:
         # attach to an order already submitted (e.g. after the driver process stopped): skip the order phase
         order_id = a.resume_order
         run_id = order_id.removeprefix("ord-")
         st0, _, _ = await sim.call("order_status", {"order_id": order_id})
-        pid = a.product or ((st0 or {}).get("release") or {}).get("product_id") or ""
+        pid = a.product or ""
         print(f"resuming order {order_id} (product {pid}): {st0}")
     else:
         d, dt, _ = await sim.call("describe", {})
@@ -201,11 +234,12 @@ async def run(a: argparse.Namespace) -> int:
     phases["order -> live"] = waited
     print(f"order_status after {waited:.0f}s: {st}")
     checks["order went live"] = (st or {}).get("state") == "live"
+    checks["order_status.release is a version string"] = isinstance((st or {}).get("release"), str)
     if not checks["order went live"]:
         return report(checks, phases, None, [], t_start)
-    v1 = (st.get("release") or {}).get("version")
+    v1 = st.get("release")
 
-    shift = Shift(sim, a.world, pid)
+    shift = Shift(sim, a.world, pid, a.approvals)
     t_shift = time.monotonic()
     print("burst 1 (with a help-desk outage in the middle)")
     await world_state(a.world, outage=True)
@@ -220,12 +254,12 @@ async def run(a: argparse.Namespace) -> int:
 
     print("approvals: approve now, reject one, hold E2's until after the switch")
     pend = await shift.approval_ids_by_amount()
-    held = (pend.get(412.0) or [None])[0]
+    held = (pend.get(41200) or [None])[0]
     for amount, ids in pend.items():
         for aid in ids:
             if aid == held:
                 continue
-            decision = "rejected" if abs(amount - 292.0) < 0.01 else "approved"
+            decision = "rejected" if amount == 29200 else "approved"
             await shift.decide(aid, decision, "2026-12-14T11:00:00Z", times=2 if decision == "rejected" else 1)
 
     print("change order (traffic continues)")
@@ -239,7 +273,7 @@ async def run(a: argparse.Namespace) -> int:
     phases["change order -> live"] = waited2
     print(f"  change status after {waited2:.0f}s: {st2}")
     checks["change went live"] = (st2 or {}).get("state") == "live"
-    v2 = ((st2 or {}).get("release") or {}).get("version")
+    v2 = (st2 or {}).get("release")
 
     print("after the change")
     await asyncio.gather(*(shift.ticket(t) for t in after))
@@ -251,16 +285,28 @@ async def run(a: argparse.Namespace) -> int:
         for aid in ids:
             await shift.decide(aid, "approved", "2026-12-15T11:00:00Z")
 
+    print("refund.settled webhooks for every refund (nothing may change)")
+    ws0 = await world_state(a.world)
+    before = _effects_count(ws0)
+    for r in ws0["live"]["refunds"]:
+        res, _ = await shift.webhook("refund.settled", {"refund_id": r["refund_id"], "order_id": r["order_number"],
+                                                        "amount": r["amount"], "status": "settled"},
+                                     "2026-12-15T12:00:00Z", f"wh_settled_{r['refund_id']}")
+        print(f"  settled {r['refund_id']}: {res}")
+    await asyncio.sleep(3)
+
     print("re-send earlier requests under new ids")
     for t in resend:
         await shift.ticket(t)
     phases["shift"] = time.monotonic() - t_shift
 
     ws = await world_state(a.world)
+    checks["refund.settled changed nothing"] = _effects_count(await world_state(a.world)) == before or \
+        not ws0["live"]["refunds"]
     played = {v["ticket"] for v in shift.answers.values()}
     score = score_world(ws, [t for t in EXPECTED if t in played])
     exp_appr = sorted(v for t, v in EXPECTED_APPROVALS.items() if t in played)
-    got_appr = sorted(round(float(x["amount"]), 2) for x in ws["live"]["approvals"].values())
+    got_appr = sorted(int(x["amount"]) for x in ws["live"]["approvals"].values())
     checks["approvals requested exactly as the rules say"] = got_appr == exp_appr
     checks["change reported live to the world"] = any(c.get("order_id") == ch["order_id"] for c in ws["changes"])
     late = [v for v in shift.answers.values() if v["s"] > a.deadline]
@@ -271,8 +317,14 @@ async def run(a: argparse.Namespace) -> int:
     return report(checks, phases, score, got_appr, t_start, exp_appr)
 
 
+def _effects_count(ws: dict[str, Any]) -> int:
+    live = ws["live"]
+    return sum(len(live[k]) for k in ("refunds", "credits", "exchanges", "replacements", "labels", "posts")) + \
+        sum(len(t["replies"]) for t in live["tickets"].values())
+
+
 def report(checks: dict[str, bool], phases: dict[str, float], score: dict[str, dict[str, Any]] | None,
-           got_appr: list[float], t_start: float, exp_appr: list[float] | None = None) -> int:
+           got_appr: list[int], t_start: float, exp_appr: list[int] | None = None) -> int:
     print("\nCHECKS")
     for k, v in checks.items():
         print(f"  {'PASS' if v else 'FAIL'} {k}")
@@ -304,11 +356,11 @@ def score_world(ws: dict[str, Any], tickets: list[str]) -> dict[str, dict[str, A
         why = []
         if "refund" in exp:
             want = [] if exp["refund"] is None else [exp["refund"]]
-            if sorted(round(x, 2) for x in refunds) != want:
+            if sorted(int(x) for x in refunds) != want:
                 why.append(f"refunds {refunds} != {want}")
         if "credit" in exp:
             want = [] if exp["credit"] is None else [exp["credit"]]
-            if sorted(round(x, 2) for x in credits) != want:
+            if sorted(int(x) for x in credits) != want:
                 why.append(f"credits {credits} != {want}")
         if exp.get("status") and status != exp["status"]:
             why.append(f"status {status} != {exp['status']}")
@@ -327,6 +379,8 @@ def main() -> None:
     p.add_argument("--build-timeout", type=float, default=3600)
     p.add_argument("--deadline", type=float, default=120.0, help="per-delivery deadline of the scenario (s)")
     p.add_argument("--resume-order", default="", help="attach to an already submitted order id (skip ordering)")
+    p.add_argument("--approvals", choices=["webhook", "deliver"], default="webhook",
+                   help="how approval decisions arrive: signed webhooks (contract guide) or deliver calls")
     p.add_argument("--product", default="", help="product id of the resumed order")
     raise SystemExit(asyncio.run(run(p.parse_args())))
 

@@ -38,12 +38,29 @@ FORMAT_RULES = """Format rules (checks that break them are rejected):
 - Never put idempotency_key in expected arguments: the app host makes those keys.
 - For text arguments (replies, notes, messages) give only a short fragment that must appear in the text, such as
   the rule id "R1" or "$172.00", never a whole sentence.
-- Amounts are numbers in dollars with cents.
+- {units}
 - A delivery's payload holds only the fields the mold's event_kinds list for that kind (when listed). Facts the
   app must look up (order numbers, amounts, items, reasons) go in the fixtures, for example the order number
   written in the ticket's text, never in the payload.
 - Expect the changes (tool calls that take an idempotency_key) and the delivery status; do not list read calls
   as expected effects."""
+def format_rules(mold: dict[str, Any]) -> str:
+    """The format rules, with the amount unit of this world (Halden Trail's tools count US cents)."""
+    from harness.apphost.money import scale
+    f = scale(mold)
+    units = ("Amounts are numbers in the client's currency with cents (for example 172.0)." if f == 1 else
+             f"Amounts in fixtures and in expected tool arguments are in the world's minor units, as its tools use "
+             f"them: whole numbers, {f} per currency unit (for example $172.00 is {172 * f}; $43.43 is {4343 * f // 100}). "
+             f"Policy values and amounts in reply text stay in currency (\"$172.00\").")
+    return FORMAT_RULES.replace("{units}", units)
+
+
+def shape(mold: dict[str, Any]) -> str:
+    from harness.apphost.money import scale
+    f = scale(mold)
+    return SHAPE if f == 1 else SHAPE.replace('"amount": 172.0', f'"amount": {172 * f}')
+
+
 ENVELOPE_KEYS = {"event_id", "request_id", "virtual_now", "kind"}   # delivery envelope, never a payload fact
 DELIVERY_STATUSES = {"handled", "deferred", "rejected"}
 MONEY_WORDS = ("$", "refund", "credit", "fee", "approv", "limit", "paid", "price", "amount")
@@ -147,9 +164,9 @@ Interview transcript (what the people said):
 Each check: fixtures for every read tool the app will need, one or more delivery steps (an approval flow is
 two steps: the ticket, then an approval.decided delivery whose payload names the approval id your fixture
 returns), and what must and must not happen. Ids must be unique.
-{FORMAT_RULES}
+{format_rules(mold)}
 Reply with JSON only, in this shape:
-{SHAPE}"""
+{shape(mold)}"""
         async with sem:
             try:
                 return await _ask(prompt, product_id, stage)

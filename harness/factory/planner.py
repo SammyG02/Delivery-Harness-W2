@@ -67,7 +67,8 @@ async def plan(product_id: str, mold: dict[str, Any]) -> tuple[dict[str, Any], l
    uses, as a flat object of snake_case names to values (numbers as numbers; dates as ISO strings). Code will read
    these by name, so a later value change needs no code change. Leave out technical settings (idempotency key
    formats, retries, timeouts, logging): the app host handles those. If a person must approve amounts above a
-   limit, name that param exactly "approval_limit".
+   limit, name that param exactly "approval_limit". Money values are in the client's currency as the people say
+   them (250 for $250, 8 for an $8 fee), never in cents, even when the world's tools count cents.
 2. "untestable": rules whose effect cannot be seen from outside the app within one shift: no tool call, reply,
    status or answer shows it (for example weekly metrics, audit-log retention, reports, success targets). Give each
    an id and a short reason. Rules that move money, set limits, fees or approvals are always testable: never list them.

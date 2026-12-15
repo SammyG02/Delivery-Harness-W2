@@ -6,9 +6,11 @@ Environment: see harness/deploy.py (APP_PORT, APP_VERSION, APP_PRODUCT_ID, APP_S
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import os
 import sys
+import time
 import traceback
 from pathlib import Path
 from typing import Any
@@ -24,6 +26,7 @@ from harness.core import records
 from harness.models import routing
 from harness.world import World, WorldError
 
+from harness.apphost import approval_poll
 from harness.apphost.context import Ctx, GuardError
 from harness.apphost.state import State
 
@@ -57,8 +60,25 @@ async def health(_: Request) -> JSONResponse:
     return JSONResponse({"ok": True, "version": VERSION, "product": PRODUCT})
 
 
+def _approval_id(body: dict[str, Any]) -> str:
+    if not str(body.get("kind") or "").startswith("approval"):
+        return ""
+    return str((body.get("payload") or {}).get("approval_id") or "")
+
+
 async def deliver(request: Request) -> JSONResponse:
-    body = await request.json()
+    return JSONResponse(await handle_delivery(await request.json()))
+
+
+async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
+    vnow = str(body.get("virtual_now") or "")
+    if vnow and not str(body.get("request_id", "")).startswith(("wh:", "poll:")) and \
+            vnow > str(STATE.get("last_virtual_now") or ""):
+        STATE.put("last_virtual_now", vnow)
+    aid = _approval_id(body)
+    first = STATE.get(f"approval-done:{aid}") if aid else None
+    if first:   # the same decision by another path (webhook, deliver, poll): the first result, nothing new
+        return {**first, "summary": f"approval {aid} already handled; no action taken. {first.get('summary', '')}"}
     if WORLD._schemas is None:
         await _load_tools()
     ctx = Ctx(product_id=PRODUCT, version=VERSION, delivery=body, mold=MOLD, world=WORLD, state=STATE,
@@ -81,7 +101,25 @@ async def deliver(request: Request) -> JSONResponse:
                                                        "request_id": body.get("request_id"),
                                                        "kind": body.get("kind"), "result": res,
                                                        "effects": ctx.effects})
-    return JSONResponse(res)
+    if aid and not res.get("retryable"):
+        STATE.put(f"approval-done:{aid}", res)
+    return res
+
+
+def _pending_approvals() -> list[tuple[str, dict[str, Any]]]:
+    return [(k.split(":", 1)[1], v) for k, v in STATE.prefix("approval:")
+            if isinstance(v, dict) and not STATE.get(f"approval-done:{k.split(':', 1)[1]}")]
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_app: Starlette):  # type: ignore[no-untyped-def]
+    task = asyncio.get_running_loop().create_task(approval_poll.run_forever(
+        WORLD, _pending_approvals, lambda aid: STATE.put_if_absent(f"approval-poll:{aid}", time.time()),
+        handle_delivery, lambda: str(STATE.get("last_virtual_now") or "")))
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 def _issue(kind: str, body: dict[str, Any], detail: str) -> None:
@@ -91,7 +129,7 @@ def _issue(kind: str, body: dict[str, Any], detail: str) -> None:
                                                             "delivery_kind": body.get("kind"), "detail": detail})
 
 
-app = Starlette(routes=[Route("/health", health), Route("/deliver", deliver, methods=["POST"])])
+app = Starlette(routes=[Route("/health", health), Route("/deliver", deliver, methods=["POST"])], lifespan=lifespan)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
