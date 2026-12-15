@@ -331,4 +331,9 @@ def parse_json(text: str) -> Any:
         t = seg.split("\n", 1)[1] if seg.lstrip().lower().startswith(("json", "yaml")) else seg
     start = min([i for i in (t.find("{"), t.find("[")) if i >= 0], default=0)
     end = max(t.rfind("}"), t.rfind("]"))
-    return json.loads(t[start:end + 1])
+    try:
+        return json.loads(t[start:end + 1])
+    except json.JSONDecodeError as e:
+        if "Extra data" not in str(e):
+            raise
+        return json.JSONDecoder().raw_decode(t, start)[0]   # a complete object followed by stray text

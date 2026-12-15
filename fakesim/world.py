@@ -15,6 +15,7 @@ from typing import Any
 
 import uvicorn
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError   # a plain exception's message is hidden from the client
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel
 
@@ -135,18 +136,18 @@ world = MCPServer("fake-simhours-world", version="0.1")
 def _copy() -> dict[str, Any]:
     who = _who.get()
     if who not in ("factory", "app"):
-        raise PermissionError("unauthorized token")
+        raise ToolError("unauthorized token")
     return STATE["practice" if who == "factory" else "live"]
 
 
 def _factory_only() -> None:
     if _who.get() != "factory":
-        raise PermissionError("this tool needs the factory token")
+        raise ToolError("this tool needs the factory token")
 
 
 def _once(c: dict[str, Any], key: str | None, fn: Any) -> Any:
     if not key:
-        raise ValueError("idempotency_key is required")
+        raise ToolError("idempotency_key is required")
     if key in c["keys"]:
         return c["keys"][key]
     out = fn()
@@ -156,7 +157,7 @@ def _once(c: dict[str, Any], key: str | None, fn: Any) -> Any:
 
 def _helpdesk() -> None:
     if STATE["outage"]:
-        raise RuntimeError("503 Service Unavailable: help desk is temporarily down, try again")
+        raise ToolError("503 Service Unavailable: help desk is temporarily down, try again")
 
 
 class Answer(BaseModel):
@@ -202,12 +203,12 @@ def ask_person(persona_id: str, question: str) -> Answer:
     """Ask one of the client's people a question (up to 500 characters)."""
     _factory_only()
     if len(question) > 500:
-        raise ValueError("question longer than 500 characters")
+        raise ToolError("question longer than 500 characters")
     if len(STATE["questions"]) >= 60:
-        raise ValueError("question limit reached")
+        raise ToolError("question limit reached")
     STATE["questions"].append({"persona_id": persona_id, "question": question})
     if persona_id not in KNOWS:
-        raise ValueError(f"unknown persona {persona_id}")
+        raise ToolError(f"unknown persona {persona_id}")
     return Answer(answer=KNOWS[persona_id])
 
 
@@ -242,7 +243,7 @@ def helpdesk_get_ticket(ticket_id: str) -> dict[str, Any]:
     _helpdesk()
     t = c["tickets"].get(ticket_id)
     if not t:
-        raise ValueError("no such ticket")
+        raise ToolError("no such ticket")
     return t
 
 
@@ -268,7 +269,7 @@ def helpdesk_set_status(ticket_id: str, status: str, idempotency_key: str) -> di
     c = _copy()
     _helpdesk()
     if status not in ("waiting_on_customer", "with_person", "solved"):
-        raise ValueError("bad status")
+        raise ToolError("bad status")
     return _once(c, idempotency_key, lambda: (c["tickets"][ticket_id].__setitem__("status", status), {"ok": True})[1])
 
 
@@ -285,7 +286,7 @@ def payments_get_order(order_number: str) -> dict[str, Any]:
     """Get an order: customer email, gift flag, delivery date, shipping fee, open dispute, lines."""
     o = _copy()["orders"].get(order_number)
     if not o:
-        raise ValueError("no such order")
+        raise ToolError("no such order")
     return {"order_number": order_number, **o}
 
 
@@ -301,7 +302,7 @@ def _line(c: dict[str, Any], order_number: str, line_id: str) -> dict[str, Any]:
     for ln in c["orders"][order_number]["lines"]:
         if ln["line_id"] == str(line_id):
             return ln
-    raise ValueError("no such line")
+    raise ToolError("no such line")
 
 
 @world.tool()
@@ -313,7 +314,7 @@ def payments_refund(order_number: str, line_id: str, amount: float, idempotency_
     def do() -> dict[str, Any]:
         ln = _line(c, order_number, line_id)
         if amount > ln["price_paid"] + c["orders"][order_number].get("shipping_fee", 0) - ln["refunded"] + 1e-6:
-            raise ValueError("refund exceeds remaining paid amount")
+            raise ToolError("refund exceeds remaining paid amount")
         ln["refunded"] += amount
         r = {"refund_id": f"rf-{next(_ids)}", "order_number": order_number, "line_id": line_id,
              "amount": round(amount, 2), "reason": reason}

@@ -131,9 +131,20 @@ async def load_tools() -> None:
               for t in tools if t["name"] not in FACTORY_ONLY]
 
 
-def idem_key(tool: str, args: dict[str, Any]) -> str:
-    canon = json.dumps({k: v for k, v in args.items() if k not in HIDDEN_ARGS}, sort_keys=True, default=str)
-    return f"{PRODUCT}-{tool}-" + hashlib.sha256(f"{tool}|{canon}".encode()).hexdigest()[:24]
+def _free_text(v: Any) -> bool:
+    """Wording the model writes (reply bodies, reasons, summaries): it changes from run to run. Ids, amounts,
+    channels and statuses have no spaces."""
+    return isinstance(v, str) and any(c.isspace() for c in v.strip())
+
+
+def idem_key(tool: str, args: dict[str, Any], scope: str | None = None) -> str:
+    """The same action on the same case gets the same key, however the model words it. In rehearsal 3 a
+    re-sent ticket got a second reply because the wording (and so the key) differed; a refund's free-text
+    "reason" would have done the same to money. With a case scope, free text is left out of the key; without
+    one (case unknown) it stays in, so two different messages are never merged."""
+    kept = {k: v for k, v in args.items() if k not in HIDDEN_ARGS and not (scope and _free_text(v))}
+    canon = json.dumps(kept, sort_keys=True, default=str)
+    return f"{PRODUCT}-{tool}-" + hashlib.sha256(f"{tool}|{scope or ''}|{canon}".encode()).hexdigest()[:24]
 
 
 def _approved(kind: str, payload: dict[str, Any]) -> bool | None:
@@ -278,6 +289,10 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
         extra += f"\nSide effects already made for this case (do not repeat): {json.dumps(done_effects)[:3000]}"
     messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt(vnow)},
                                       {"role": "user", "content": content + extra}]
+    # one key scope per case and event: a re-sent ticket repeats nothing; an approval decision on the same
+    # case is a new event and may reply again
+    approval_id = next((str(payload[k]) for k in ("approval_id", "event_id") if payload.get(k)), "")
+    scope = f"{case}|{kind}|{approval_id}" if case else None
     deadline = time.monotonic() + 600  # the traffic channel answers 'deferred' if we run long
     world_down = False
     for _step in range(MAX_STEPS):
@@ -310,7 +325,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                 else:
                     call_args = dict(args)
                     if "idempotency_key" in (_schemas.get(name, {}).get("properties") or {}):
-                        call_args["idempotency_key"] = idem_key(name, args)
+                        call_args["idempotency_key"] = idem_key(name, args, scope)
                     try:
                         out = await WORLD.call(name, call_args)
                         _capture_approval(name, args, out, delivery)

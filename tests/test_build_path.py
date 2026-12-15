@@ -247,3 +247,66 @@ def test_runtime_guard_uses_the_approval_limit_in_force(monkeypatch, tmp_path):
     assert "REFUSED" in app.guard("payments_refund", {"amount": 200}, "ticket.created", {}, None, after)
     assert app.guard("payments_refund", {"amount": 150}, "ticket.created", {}, None, after) is None
     assert '"approval_limit": 150' in app.system_prompt(after) and "worksheet" in app.system_prompt(after)
+
+
+def test_a_bare_tool_error_is_retried_as_temporary(monkeypatch):
+    from harness import world as wmod
+    n = {"calls": 0}
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def call_tool(self, tool, args):
+            n["calls"] += 1
+            text = "Error executing tool helpdesk_get_ticket" if n["calls"] < 3 else "{}"
+            return SimpleNamespace(is_error=n["calls"] < 3, structured_content=None,
+                                   content=[SimpleNamespace(text=text)])
+
+    async def no_sleep(s):
+        return None
+    monkeypatch.setattr(wmod.asyncio, "sleep", no_sleep)
+    w = wmod.World("http://x", "t")
+    w._schemas = {}
+    monkeypatch.setattr(w, "_client", lambda: FakeClient())
+    assert asyncio.run(w.call("helpdesk_get_ticket", {"ticket_id": "T"})) == {} and n["calls"] == 3
+    assert not wmod._bare("Error executing tool helpdesk_get_ticket: no such ticket", "helpdesk_get_ticket")
+
+
+def test_fake_world_errors_keep_their_message():
+    from fakesim import world
+    try:
+        asyncio.run(world.world.call_tool("helpdesk_get_ticket", {"ticket_id": "nope"}))
+    except Exception as e:
+        assert "unauthorized token" in str(e)
+    else:
+        raise AssertionError("expected an error")
+
+
+def test_runtime_keys_ignore_wording_within_a_case(monkeypatch, tmp_path):
+    import importlib
+    (tmp_path / "mold").mkdir()
+    (tmp_path / "mold" / "mold.yaml").write_text("rules: []\n")
+    monkeypatch.setenv("APP_DIR", str(tmp_path))
+    monkeypatch.setenv("APP_STATE_DIR", str(tmp_path))
+    from harness.runtime import agent_app
+    app = importlib.reload(agent_app)
+    scope = "ticket_id:T-E9|ticket.created|"
+    a = {"order_number": "HT-1", "line_id": "1", "amount": 43.43, "reason": "R12 kit part refund"}
+    b = {**a, "reason": "Refund per R12 and R5 (label fee)"}
+    assert app.idem_key("payments_refund", a, scope) == app.idem_key("payments_refund", b, scope)   # no double refund
+    assert app.idem_key("payments_refund", a, scope) != app.idem_key("payments_refund", {**a, "amount": 10}, scope)
+    assert app.idem_key("helpdesk_reply", {"ticket_id": "T-E9", "body": "Per R12 ..."}, scope) == \
+        app.idem_key("helpdesk_reply", {"ticket_id": "T-E9", "body": "Per R7 ..."}, scope)            # one reply
+    assert app.idem_key("helpdesk_reply", {"ticket_id": "T-E9", "body": "x y"}, scope) != \
+        app.idem_key("helpdesk_reply", {"ticket_id": "T-E9", "body": "x y"}, "ticket_id:T-E9|approval.decided|ap-1")
+    assert app.idem_key("teamchat_post", {"text": "one message"}) != app.idem_key("teamchat_post", {"text": "another"})
+
+
+def test_parse_json_ignores_stray_text_after_the_object():
+    from harness.models import llm
+    assert llm.parse_json('{"checks": [1]} {"extra": true}') == {"checks": [1]}
+    assert llm.parse_json('```json\n{"a": 1}\n```') == {"a": 1}

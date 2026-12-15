@@ -86,7 +86,7 @@ class World:
                 data = _result_data(res)
                 if res.is_error:
                     text = json.dumps(data) if not isinstance(data, str) else data
-                    transient = any(s in text.lower() for s in TRANSIENT)
+                    transient = any(s in text.lower() for s in TRANSIENT) or _bare(text, tool)
                     raise WorldError(tool, text[:500], transient)
                 self._log(tool, args, data, attempt, None)
                 return data
@@ -110,6 +110,15 @@ class World:
         records.append(self.log_path, {"at": records.now_iso(), "who": self.label, "tool": tool,
                                        "args": safe_args, "attempt": attempt, "error": error,
                                        "result": data if error is None else None})
+
+
+def _bare(text: str, tool: str) -> bool:
+    """An error with no reason at all ("Error executing tool <name>"): MCP servers send this when the tool
+    crashed and the cause is hidden. In rehearsal 3 a help-desk outage arrived exactly like this, was taken
+    as permanent and never retried. Retrying is safe (changes carry fixed idempotency keys), so treat it as
+    temporary."""
+    t = text.strip().strip('"').rstrip(".")
+    return t.lower() in (f"error executing tool {tool}".lower(), "error executing tool")
 
 
 def _result_data(res: Any) -> Any:
