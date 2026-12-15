@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from typing import Any
 
@@ -13,7 +14,16 @@ from mcp.shared._httpx_utils import create_mcp_http_client
 
 from harness.core import records
 
-TRANSIENT = ("503", "unavailable", "temporarily", "timeout", "try again", "rate limit", "429", "502", "504")
+TRANSIENT = ("unavailable", "temporarily", "timeout", "timed out", "try again", "rate limit", "rate-limited",
+             "brownout", "overloaded")
+# a status code counts only on its own ("503 Service Unavailable", "error 429"), never inside an id: "no such
+# order HT-5030" or "ticket T-429 not found" are permanent and must not be retried for minutes
+_STATUS = re.compile(r"(?<![\w-])(429|50[234])(?![\w-])")
+
+
+def is_transient(text: str) -> bool:
+    t = text.lower()
+    return any(s in t for s in TRANSIENT) or bool(_STATUS.search(t))
 
 
 class WorldError(Exception):
@@ -86,7 +96,7 @@ class World:
                 data = _result_data(res)
                 if res.is_error:
                     text = json.dumps(data) if not isinstance(data, str) else data
-                    transient = any(s in text.lower() for s in TRANSIENT) or _bare(text, tool)
+                    transient = is_transient(text) or _bare(text, tool)
                     raise WorldError(tool, text[:500], transient)
                 self._log(tool, args, data, attempt, None)
                 return data

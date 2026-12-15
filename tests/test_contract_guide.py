@@ -699,3 +699,11 @@ def test_runtime_retries_a_model_outage_instead_of_dropping_the_ticket(monkeypat
     monkeypatch.setattr(app.asyncio, "sleep", no_sleep)
     res = asyncio.run(app.handle_delivery({"request_id": "r1", "kind": "ticket.created", "payload": {}}))
     assert res["status"] == "handled" and len(tries) == 3
+
+
+def test_ids_with_status_numbers_are_not_outages():
+    from harness.world import is_transient
+    assert not is_transient("no such order HT-5030") and not is_transient("ticket T-429 not found")
+    assert not is_transient("order R-5001 not found")
+    assert is_transient("503 Service Unavailable") and is_transient("HTTP 429: too many requests")
+    assert is_transient("help desk is temporarily down, try again") and is_transient("Error 502")
