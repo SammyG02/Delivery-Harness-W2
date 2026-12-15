@@ -165,6 +165,15 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
     return None, info
 
 
+def _runs_built_app(version_dir: Path) -> bool:
+    """What a version runs is what its app.json says, not which files it holds: after a runtime fallback the
+    repo still keeps the last built app's files, but the version runs the generic runtime."""
+    try:
+        return json.loads((version_dir / "app.json").read_text()).get("kind") == APPHOST["kind"]
+    except (FileNotFoundError, json.JSONDecodeError):
+        return (version_dir / "app" / "handlers.py").exists()
+
+
 def _release(order: dict[str, Any], product_id: str, mold: dict[str, Any], app_src: Path | None,
              issue_numbers: list[int], title: str, info: dict[str, Any]) -> tuple[str, str, Path, str]:
     """Commit mold + app to the product repo and export the version directory."""
@@ -310,15 +319,18 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     records.append(f"conversations/{product_id}/{order['order_id']}.jsonl", {
         "at": records.now_iso(), "order_id": order["order_id"], "round": 0, "persona_id": "change_order",
         "question": None, "answer": order.get("request_text"), "virtual_now": effective})
-    live_app = live_dir / "app" if (live_dir / "app" / "handlers.py").exists() else None
+    live_app = live_dir / "app" if _runs_built_app(live_dir) else None
+    fallback = ""   # why a built app's change is shipped on the generic runtime instead (empty: it is not)
     try:
         try:
             change = await planner.plan_change(product_id, old_mold, order.get("request_text", ""), effective)
         except Exception:   # one retry: a model hiccup must not lose the change
             change = await planner.plan_change(product_id, old_mold, order.get("request_text", ""), effective)
-    except Exception:
+    except Exception as e:
         if live_app is not None:
-            raise          # a built app needs a planned change; the old version stays live
+            if ON_GATE_FAIL != "runtime":
+                raise      # a built app needs a planned change; the old version stays live
+            fallback, live_app = f"change could not be planned ({type(e).__name__})", None
         # the generic runtime reads the change text from the mold, so no plan is needed to apply it
         change = {"kind": "logic", "params": {}, "new_params": {}, "rules_changed": [],
                   "issue": {"title": f"Change order {order['order_id']}", "body": order.get("request_text", "")}}
@@ -348,9 +360,15 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     if live_app is None:   # generic runtime: it reads the mold, so the new mold is the whole change
         staging, info = None, {"build_id": "mold-only (generic runtime)", "gate": "not gated (generic runtime)"}
     elif change["kind"] == "logic":
-        staging, info = await _build_and_gate(order, product_id, mold, tools, issues, live_app, checks_sha,
-                                              p["repo"], repeat_money=1, rounds=2, samples=shapes, brief=brief,
-                                              sample_sources=_sources(samples, shapes))
+        try:
+            staging, info = await _build_and_gate(order, product_id, mold, tools, issues, live_app, checks_sha,
+                                                  p["repo"], repeat_money=1, rounds=2, samples=shapes, brief=brief,
+                                                  sample_sources=_sources(samples, shapes))
+        except Exception as e:   # a model outage during the build must not lose the change either
+            staging, info = None, {"error": f"{type(e).__name__}: {e}"[:300]}
+            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_build_failed",
+                                                   "order_id": order["order_id"],
+                                                   "error": traceback.format_exc()[-3000:]})
     else:   # values only: same code, new policy version, still through the gate
         staging = config.DATA / "products" / product_id / "staging" / f"params-{order['order_id']}"
         shutil.rmtree(staging, ignore_errors=True)
@@ -367,10 +385,22 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
         info = {"gate": f"{g.passed}/{g.total}", "build_id": "params-only"}
         staging = staging if g.released else None
     if staging is None and live_app is not None:
-        raise RuntimeError(f"change blocked by the gate ({info.get('gate')}); the old version stays live")
+        why = f"change blocked by the gate ({info.get('gate') or info.get('error')})"
+        if ON_GATE_FAIL != "runtime":
+            raise RuntimeError(f"{why}; the old version stays live")
+        # A missed change order is a sure loss on the run; the generic runtime applies the new mold at once,
+        # with the code guards (keys, approval limit in force), but without the gate. Disclosed everywhere.
+        fallback = why
+    if fallback:
+        info = {**info, "build_id": "generic runtime (fallback)",
+                "gate": f"not gated: generic runtime fallback; {fallback}"}
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_on_runtime_fallback",
+                                               "order_id": order["order_id"], "product": product_id,
+                                               "reason": fallback})
 
     version, sha, app_dir, repo_url = _release(order, product_id, mold, staging / "app" if staging else None,
-                                               [number], f"Change order {order['order_id']}", info)
+                                               [number], f"Change order {order['order_id']}"
+                                               + (" on the generic runtime (fallback)" if fallback else ""), info)
     await _start(order, product_id, version, app_dir)          # new version beside the old one
     t0 = time.time()
     old = await deploy.switch(product_id, version)

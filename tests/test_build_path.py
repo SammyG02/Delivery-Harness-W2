@@ -2,6 +2,7 @@
 try_delivery, compact gate feedback, and the fake world's brief. No model is called."""
 import asyncio
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 from harness.core import records
@@ -310,3 +311,142 @@ def test_parse_json_ignores_stray_text_after_the_object():
     from harness.models import llm
     assert llm.parse_json('{"checks": [1]} {"extra": true}') == {"checks": [1]}
     assert llm.parse_json('```json\n{"a": 1}\n```') == {"a": 1}
+
+
+def _runtime(monkeypatch, tmp_path, mold):
+    import importlib
+
+    import yaml
+    (tmp_path / "mold").mkdir(exist_ok=True)
+    (tmp_path / "mold" / "mold.yaml").write_text(yaml.safe_dump(mold))
+    monkeypatch.setenv("APP_DIR", str(tmp_path))
+    monkeypatch.setenv("APP_STATE_DIR", str(tmp_path))
+    from harness.runtime import agent_app
+    return importlib.reload(agent_app)
+
+
+def test_runtime_sees_what_the_built_app_did_and_refuses_to_repeat_money(monkeypatch, tmp_path):
+    from harness.apphost.state import State
+    built = State(tmp_path / "app_state.sqlite3")      # the earlier built version's memory
+    built.put("effect:p:refund:T-E1:1", {"tool": "payments_refund", "version": "1.0.0", "result": {},
+                                          "args": {"order_number": "HT-1001", "line_id": "1", "amount": 172,
+                                                   "idempotency_key": "p:refund:T-E1:1"}})
+    app = _runtime(monkeypatch, tmp_path, {"guards": {"money_tools": ["payments_refund"], "approval_limit": 250}})
+    done = app.built_app_effects("ticket_id:T-E1")
+    assert done == [{"tool": "payments_refund", "by": "1.0.0",
+                     "args": {"order_number": "HT-1001", "line_id": "1", "amount": 172}}]
+    assert app.built_app_effects("ticket_id:T-E2") == []
+    again = {"order_number": "HT-1001", "line_id": "1", "amount": 172.0, "reason": "Refund per R1, reworded"}
+    assert "already done" in app.repeated_money("payments_refund", again, done)
+    assert app.repeated_money("payments_refund", {**again, "line_id": "2"}, done) is None
+    assert app.repeated_money("helpdesk_reply", {"ticket_id": "T-E1"}, done) is None   # not money
+
+
+def test_change_path_reads_what_a_version_runs_from_app_json(tmp_path):
+    from harness.factory import orders
+    v = tmp_path / "v"
+    (v / "app").mkdir(parents=True)
+    (v / "app" / "handlers.py").write_text("")                # old built files kept in the repo
+    (v / "app.json").write_text(json.dumps(orders.GENERIC_RUNTIME))
+    assert not orders._runs_built_app(v)                      # but this version runs the runtime
+    (v / "app.json").write_text(json.dumps(orders.APPHOST))
+    assert orders._runs_built_app(v)
+    (v / "app.json").unlink()
+    assert orders._runs_built_app(v)                          # older versions without app.json
+
+
+def _built_app_live(monkeypatch, tmp_path, name):
+    """A product whose live version 1.0.0 is a built app, with a real local repo and records."""
+    import uuid
+
+    import yaml
+
+    from harness.core import store
+    from harness.factory import orders
+    from harness.forge import LocalForge
+    pid = f"{name}-{uuid.uuid4().hex[:6]}"
+    forge = LocalForge(tmp_path / "repos")
+    monkeypatch.setattr(orders, "FORGE", forge)
+    repo = f"{pid}-repo"
+    forge.ensure_repo(repo)
+    live = tmp_path / "live"
+    (live / "app").mkdir(parents=True)
+    (live / "app" / "handlers.py").write_text("async def handle(ctx):\n    return ctx.result('handled', 'x')\n")
+    (live / "mold").mkdir()
+    (live / "mold" / "mold.yaml").write_text(yaml.safe_dump({"rules": [{"id": "R10", "text": "limit 250"}],
+                                                            "guards": {"approval_limit": 250}, "mold_version": 1}))
+    (live / "app.json").write_text(json.dumps(orders.APPHOST))
+    store.upsert_product(pid, "Client", "run-1", repo, {"world_url": "http://w", "factory_token": "f",
+                                                         "app_token": "a"})
+    store.put_version(pid, "1.0.0", port=1, app_dir=str(live), commit_sha="s")
+    store.set_live(pid, "1.0.0")
+    order = {"order_id": f"chg-{pid}", "run_id": "run-1", "kind": "change", "virtual_now": "2026-12-14T14:00:00Z",
+             "request_text": "From now on the approval limit is $150."}
+    store.insert_order(order, pid)
+    reported = []
+
+    class Factory:
+        async def list_tools(self):
+            return []
+
+        async def call(self, tool, args):
+            reported.append((tool, args))
+            return {"ok": True}
+    monkeypatch.setattr(orders, "_factory_world", lambda o, p: Factory())
+
+    async def start(order, product_id, version, app_dir):
+        return None
+
+    async def switch(product_id, version):
+        return "1.0.0"
+    monkeypatch.setattr(orders, "_start", start)
+    monkeypatch.setattr(orders.deploy, "switch", switch)
+
+    async def write_checks(*a, **k):
+        return [], "sha"
+    monkeypatch.setattr(orders.examiner, "write_checks", write_checks)
+    monkeypatch.setattr(orders.examiner, "load", lambda repo: [])
+    return orders, store, pid, order, reported
+
+
+def test_change_that_cannot_be_planned_goes_live_on_the_runtime(monkeypatch, tmp_path):
+    orders, store, pid, order, reported = _built_app_live(monkeypatch, tmp_path, "cp")
+
+    async def plan_change(*a, **k):
+        raise RuntimeError("model down")
+    monkeypatch.setattr(orders.planner, "plan_change", plan_change)
+    asyncio.run(orders._change(order, pid))
+    v = store.get_version(pid, "1.1.0")
+    assert json.loads((Path(v["app_dir"]) / "app.json").read_text())["kind"] == "generic-runtime"
+    assert "150" in (Path(v["app_dir"]) / "mold" / "mold.yaml").read_text()       # the change text is in the mold
+    assert reported and reported[0][0] == "report_change_live" and reported[0][1]["version"] == "1.1.0"
+    ev = [e for e in records.read("ledger/events.jsonl") if e["event"] == "change_on_runtime_fallback"]
+    assert ev and "could not be planned" in ev[0]["reason"]
+    rel = records.read("ledger/releases.jsonl")[-1]
+    assert "not gated: generic runtime fallback" in rel["notes"]
+
+
+def test_change_blocked_by_the_gate_goes_live_on_the_runtime(monkeypatch, tmp_path):
+    orders, store, pid, order, reported = _built_app_live(monkeypatch, tmp_path, "cg")
+
+    async def plan_change(product_id, mold, text, effective):
+        return {"kind": "logic", "params": {"approval_limit": 150}, "new_params": {}, "rules_changed": ["R10"],
+                "issue": {"title": "Lower the limit", "body": "limit 150"}, "effective_from": effective}
+
+    async def build_and_gate(*a, **k):
+        return None, {"gate": "3/9", "build_id": "b-x"}
+    monkeypatch.setattr(orders.planner, "plan_change", plan_change)
+    monkeypatch.setattr(orders, "_build_and_gate", build_and_gate)
+    asyncio.run(orders._change(order, pid))
+    v = store.get_version(pid, "1.1.0")
+    assert json.loads((Path(v["app_dir"]) / "app.json").read_text())["kind"] == "generic-runtime"
+    assert reported[0][0] == "report_change_live"
+    ev = [e for e in records.read("ledger/events.jsonl") if e["event"] == "change_on_runtime_fallback"]
+    assert ev and "3/9" in ev[0]["reason"]
+    monkeypatch.setattr(orders, "ON_GATE_FAIL", "keep")            # the old behaviour is still available
+    order2 = {**order, "order_id": order["order_id"] + "-2"}
+    store.set_live(pid, "1.0.0")
+    store.insert_order(order2, pid)
+    import pytest
+    with pytest.raises(RuntimeError, match="old version stays live"):
+        asyncio.run(orders._change(order2, pid))

@@ -75,6 +75,47 @@ class State:
 STATE = State(STATE_DIR / "runtime_state.sqlite3")
 
 
+def built_app_effects(case: str) -> list[dict[str, Any]]:
+    """Side effects an earlier *built* version made for this case. After a change-order fallback to this
+    runtime, a re-sent ticket must not be refunded again just because the two keep separate memories and
+    derive keys differently. The app host stores effects under keys that name the case (e.g. refund:T-1:2)."""
+    path = STATE_DIR / "app_state.sqlite3"
+    value = case.split(":", 1)[-1]
+    if not path.exists() or not value:
+        return []
+    try:
+        c = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+        rows = c.execute("SELECT k, v FROM kv WHERE k LIKE 'effect:%'").fetchall()
+        c.close()
+    except sqlite3.Error:
+        return []
+    out = []
+    for k, v in rows:
+        e = json.loads(v)
+        if value in k or value in json.dumps(e.get("args"), default=str):
+            out.append({"tool": e.get("tool"), "args": {a: x for a, x in (e.get("args") or {}).items()
+                                                         if a not in HIDDEN_ARGS}, "by": e.get("version")})
+    return out
+
+
+def _ids(args: dict[str, Any]) -> dict[str, Any]:
+    """The identifying arguments of an action: no free text, no amount, no keys."""
+    amount_arg = GUARDS.get("amount_arg") or "amount"
+    return {k: str(v) for k, v in args.items()
+            if k not in HIDDEN_ARGS and k not in (amount_arg, "amount") and not _free_text(v)}
+
+
+def repeated_money(tool: str, args: dict[str, Any], done: list[dict[str, Any]]) -> str | None:
+    """Refuse (in code, not prompt) a money call that repeats one already made for this case."""
+    if tool not in set(GUARDS.get("money_tools") or []):
+        return None
+    for e in done:
+        if e.get("tool") == tool and _ids(e.get("args") or {}) == _ids(args):
+            return (f"REFUSED by guard: {tool} was already done for this case with these ids "
+                    f"({'by version ' + str(e['by']) if e.get('by') else 'earlier'}). Do not repeat it.")
+    return None
+
+
 # ---------- helper tools the model can use (exact arithmetic, no model maths)
 def _days_between(start: str, end: str) -> int:
     def d(s: str) -> date:
@@ -277,7 +318,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
         await load_tools()
     approval_ctx = _find_approval_ctx(payload) if kind.startswith("approval") else None
     case = _case_key(payload) or (approval_ctx and _case_key(approval_ctx.get("payload") or {}))
-    done_effects = STATE.get(f"effects:{case}") or [] if case else []
+    done_effects = (STATE.get(f"effects:{case}") or []) + built_app_effects(case) if case else []
     user = {"delivery": {"request_id": delivery["request_id"], "kind": kind, "virtual_now": vnow},
             "payload": payload}
     content = json.dumps(user, ensure_ascii=False)
@@ -319,7 +360,9 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
             elif name == "calculate":
                 out = _calc(str(args.get("expression", "")))
             else:
-                refusal = guard(name, args, kind, payload, approval_ctx, vnow)
+                # done_effects: earlier deliveries only (this delivery may split item and shipping on one line)
+                refusal = guard(name, args, kind, payload, approval_ctx, vnow) or \
+                    repeated_money(name, args, done_effects)
                 if refusal:
                     out = refusal
                 else:
