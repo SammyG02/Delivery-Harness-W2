@@ -450,3 +450,55 @@ def test_change_blocked_by_the_gate_goes_live_on_the_runtime(monkeypatch, tmp_pa
     import pytest
     with pytest.raises(RuntimeError, match="old version stays live"):
         asyncio.run(orders._change(order2, pid))
+
+
+def test_built_app_matching_is_exact_and_approvals_carry_over(monkeypatch, tmp_path):
+    from harness.apphost.state import State
+    built = State(tmp_path / "app_state.sqlite3")
+    built.put("effect:p:refund:T-10:1", {"tool": "payments_refund", "version": "1.0.0", "result": {},
+                                          "args": {"order_number": "HT-10", "line_id": "1", "amount": 50,
+                                                   "idempotency_key": "p:refund:T-10:1"}})
+    built.put("approval:ap-1", {"amount": 300.0, "context": {"ticket_id": "T-12"}, "key": "refund:T-12:1"})
+    app = _runtime(monkeypatch, tmp_path, {"guards": {"money_tools": ["payments_refund"], "approval_limit": 250}})
+    assert app.built_app_effects("ticket_id:T-1") == []                  # T-1 never matches T-10
+    assert len(app.built_app_effects("ticket_id:T-10")) == 1
+    assert app._find_approval_ctx({"approval_id": "ap-10"}) is None      # ap-1 never matches ap-10
+    ctx = app._find_approval_ctx({"approval_id": "ap-1", "decision": "approved"})
+    assert ctx["amount"] == 300.0 and ctx["payload"] == {"ticket_id": "T-12"}
+    approved = {"approval_id": "ap-1", "decision": "approved"}
+    assert app.guard("payments_refund", {"amount": 300}, "approval.decided", approved, ctx) is None
+    assert "more than the approved" in app.guard("payments_refund", {"amount": 400}, "approval.decided",
+                                                 approved, ctx)
+    assert "cannot be matched" in app.guard("payments_refund", {"amount": 400}, "approval.decided",
+                                            {"approval_id": "ap-x", "decision": "approved"}, None)
+
+
+def test_repeat_guard_compares_shared_ids_and_refuses_when_memory_is_unreadable(monkeypatch, tmp_path):
+    app = _runtime(monkeypatch, tmp_path, {"guards": {"money_tools": ["payments_refund"]}})
+    done = [{"tool": "payments_refund", "by": "1.0.0",
+             "args": {"order_number": "HT-1", "line_id": "1", "amount": 172, "reason_code": "damaged"}}]
+    assert app.repeated_money("payments_refund", {"order_number": "HT-1", "line_id": "1", "amount": 180}, done)
+    assert app.repeated_money("payments_refund", {"order_number": "HT-1", "line_id": "2", "amount": 5}, done) is None
+    assert "cannot be read" in app.repeated_money("payments_refund", {"order_number": "HT-1"}, app.UNREADABLE)
+    (tmp_path / "app_state.sqlite3").write_text("not a database")
+    assert app.built_app_effects("ticket_id:T-1") is app.UNREADABLE
+
+
+def test_a_crashed_gate_on_a_values_change_still_ships_the_change(monkeypatch, tmp_path):
+    orders, _store, pid, order, reported = _built_app_live(monkeypatch, tmp_path, "cv")
+
+    async def plan_change(product_id, mold, text, effective):
+        return {"kind": "params", "params": {"approval_limit": 150}, "new_params": {}, "rules_changed": ["R10"],
+                "issue": {"title": "Lower the limit", "body": "limit 150"}, "effective_from": effective}
+
+    def boom(*a, **k):
+        raise OSError("checks file missing")
+    monkeypatch.setattr(orders.planner, "plan_change", plan_change)
+    monkeypatch.setattr(orders.gate, "run", boom)
+    asyncio.run(orders._change(order, pid))
+    assert reported[0][0] == "report_change_live"
+    events = [e["event"] for e in records.read("ledger/events.jsonl")]
+    assert "change_gate_failed" in events and "change_on_runtime_fallback" in events
+    for bad in ("null", "[]", "{"):
+        (tmp_path / "live" / "app.json").write_text(bad)
+        assert orders._runs_built_app(tmp_path / "live")              # malformed app.json: judged by files

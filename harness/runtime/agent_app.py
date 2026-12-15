@@ -75,27 +75,63 @@ class State:
 STATE = State(STATE_DIR / "runtime_state.sqlite3")
 
 
-def built_app_effects(case: str) -> list[dict[str, Any]]:
+UNREADABLE = None   # built_app_effects result when the built app's memory exists but cannot be read
+
+
+def _built_app_rows(like: str, needle: str) -> list[tuple[str, Any]] | None:
+    """Rows of the earlier built version's memory (app_state.sqlite3, shared state dir). [] when there is
+    none; None when it exists but cannot be read (logged: the money guard then refuses rather than guess)."""
+    path = STATE_DIR / "app_state.sqlite3"
+    if not path.exists():
+        return []
+    for attempt in range(2):
+        c = None
+        try:
+            c = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+            rows = c.execute("SELECT k, v FROM kv WHERE k LIKE ? AND (k LIKE ? OR v LIKE ?)",
+                             (like, f"%{needle}%", f"%{needle}%")).fetchall()
+            return [(k, json.loads(v)) for k, v in rows]
+        except (sqlite3.Error, json.JSONDecodeError) as e:
+            if attempt:
+                records.append(f"deliveries/app-{PRODUCT}-problems.jsonl", {
+                    "at": records.now_iso(), "version": VERSION, "problem": "built app memory unreadable",
+                    "error": f"{type(e).__name__}: {e}"[:300]})
+        finally:
+            if c is not None:
+                c.close()
+    return None
+
+
+def built_app_effects(case: str) -> list[dict[str, Any]] | None:
     """Side effects an earlier *built* version made for this case. After a change-order fallback to this
     runtime, a re-sent ticket must not be refunded again just because the two keep separate memories and
-    derive keys differently. The app host stores effects under keys that name the case (e.g. refund:T-1:2)."""
-    path = STATE_DIR / "app_state.sqlite3"
+    derive keys differently. Matching is exact: the case id must be a whole segment of the effect's key
+    (e.g. refund:T-1:2; T-1 never matches T-10) or the exact value of one of its arguments."""
     value = case.split(":", 1)[-1]
-    if not path.exists() or not value:
+    if not value:
         return []
-    try:
-        c = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
-        rows = c.execute("SELECT k, v FROM kv WHERE k LIKE 'effect:%'").fetchall()
-        c.close()
-    except sqlite3.Error:
-        return []
+    rows = _built_app_rows("effect:%", value)
+    if rows is None:
+        return UNREADABLE
     out = []
-    for k, v in rows:
-        e = json.loads(v)
-        if value in k or value in json.dumps(e.get("args"), default=str):
-            out.append({"tool": e.get("tool"), "args": {a: x for a, x in (e.get("args") or {}).items()
-                                                         if a not in HIDDEN_ARGS}, "by": e.get("version")})
+    for k, e in rows:
+        args = {a: x for a, x in (e.get("args") or {}).items() if a not in HIDDEN_ARGS}
+        if value in k.split(":")[2:] or any(str(x) == value for x in args.values()):
+            out.append({"tool": e.get("tool"), "args": args, "by": e.get("version") or "built app"})
     return out
+
+
+def built_app_approval(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """An approval the earlier built version requested (it stores approval:<id> with the amount), so the
+    money guard still knows the approved amount after a fallback switch."""
+    text = json.dumps(payload)
+    for k, v in _built_app_rows("approval:%", "") or []:
+        aid = k.split(":", 1)[1]
+        if aid and re.search(rf'"{re.escape(aid)}"', text):
+            ctx = v.get("context") if isinstance(v.get("context"), dict) else {}
+            return {"amount": v.get("amount"), "context": ctx, "key": v.get("key"), "by": "built app",
+                    "payload": {"ticket_id": ctx["ticket_id"]} if ctx.get("ticket_id") else {}}
+    return None
 
 
 def _ids(args: dict[str, Any]) -> dict[str, Any]:
@@ -105,12 +141,19 @@ def _ids(args: dict[str, Any]) -> dict[str, Any]:
             if k not in HIDDEN_ARGS and k not in (amount_arg, "amount") and not _free_text(v)}
 
 
-def repeated_money(tool: str, args: dict[str, Any], done: list[dict[str, Any]]) -> str | None:
-    """Refuse (in code, not prompt) a money call that repeats one already made for this case."""
+def repeated_money(tool: str, args: dict[str, Any], done: list[dict[str, Any]] | None) -> str | None:
+    """Refuse (in code, not prompt) a money call that repeats one the earlier built version made for this
+    case. The runtime's own repeats are already stopped by its keys. Compared on the id arguments both calls
+    have (order, line, ...), never on wording or amount: a recomputed amount must not pass as a new refund."""
     if tool not in set(GUARDS.get("money_tools") or []):
         return None
-    for e in done:
-        if e.get("tool") == tool and _ids(e.get("args") or {}) == _ids(args):
+    if done is UNREADABLE:
+        return ("REFUSED by guard: the earlier version's record of this case cannot be read, so a repeat "
+                "cannot be ruled out. Do not move money; hand the case to a person as the mold says.")
+    for e in done or []:
+        mine, theirs = _ids(args), _ids(e.get("args") or {})
+        shared = set(mine) & set(theirs)
+        if e.get("tool") == tool and shared and all(mine[k] == theirs[k] for k in shared):
             return (f"REFUSED by guard: {tool} was already done for this case with these ids "
                     f"({'by version ' + str(e['by']) if e.get('by') else 'earlier'}). Do not repeat it.")
     return None
@@ -243,8 +286,11 @@ def guard(tool: str, args: dict[str, Any], kind: str, payload: dict[str, Any],
     if limit is None or amount is None or amount <= float(limit):
         return None
     if approved:
-        asked = (approval_ctx or {}).get("amount")
-        if asked is None or amount <= float(asked) + 0.005:
+        if approval_ctx is None:   # an approval we cannot match to any request: never above the limit
+            return (f"REFUSED by guard: this approval cannot be matched to a request, so nothing above the "
+                    f"limit {limit} may be paid. Hand the case to a person.")
+        asked = approval_ctx.get("amount")
+        if asked is None or amount <= float(asked) + 0.005:   # our own request, made without an amount field
             return None
         return f"REFUSED by guard: amount {amount} is more than the approved {asked}."
     return (f"REFUSED by guard: {amount} is above the approval limit {limit}. Request approval with "
@@ -279,11 +325,14 @@ MOLD (YAML):
 
 
 def _find_approval_ctx(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """The request this approval answers: the runtime's own, else one the earlier built version made.
+    The id must appear as a whole JSON string (ap-1 never matches ap-10)."""
     text = json.dumps(payload)
     for k, v in STATE.find("approval:"):
-        if k.split(":", 1)[1] in text:
+        aid = k.split(":", 1)[1]
+        if aid and re.search(rf'"{re.escape(aid)}"', text):
             return v
-    return None
+    return built_app_approval(payload)
 
 
 def _capture_approval(tool: str, args: dict[str, Any], result: Any, delivery: dict[str, Any]) -> None:
@@ -318,7 +367,8 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
         await load_tools()
     approval_ctx = _find_approval_ctx(payload) if kind.startswith("approval") else None
     case = _case_key(payload) or (approval_ctx and _case_key(approval_ctx.get("payload") or {}))
-    done_effects = (STATE.get(f"effects:{case}") or []) + built_app_effects(case) if case else []
+    built_done = built_app_effects(case) if case else []
+    done_effects = (STATE.get(f"effects:{case}") or []) + (built_done or []) if case else []
     user = {"delivery": {"request_id": delivery["request_id"], "kind": kind, "virtual_now": vnow},
             "payload": payload}
     content = json.dumps(user, ensure_ascii=False)
@@ -360,9 +410,9 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
             elif name == "calculate":
                 out = _calc(str(args.get("expression", "")))
             else:
-                # done_effects: earlier deliveries only (this delivery may split item and shipping on one line)
+                # only the built version's effects: the runtime's own repeats are stopped by its keys
                 refusal = guard(name, args, kind, payload, approval_ctx, vnow) or \
-                    repeated_money(name, args, done_effects)
+                    repeated_money(name, args, built_done)
                 if refusal:
                     out = refusal
                 else:

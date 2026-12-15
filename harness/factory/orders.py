@@ -30,8 +30,10 @@ FORGE = LocalForge()
 APPHOST = {"cmd": ["{python}", "-m", "harness.apphost.server"], "kind": "built-app"}
 GENERIC_RUNTIME = {"cmd": ["{python}", "-m", "harness.runtime.agent_app"], "kind": "generic-runtime"}
 BUILD_ROUNDS = int(config.env("HARNESS_BUILD_ROUNDS", "3"))
-# What to do when a new product's build never passes the gate: "runtime" releases the generic runtime
-# (harness code, flagged in the release notes); "stop" fails the order.
+# What to do when a build cannot ship: a new product's build never passes the gate, or a built app's change
+# order cannot be planned, crashes or is blocked by the gate. "runtime" (default) releases the generic
+# runtime with the new mold (harness code, ungated, flagged in the ledger and release notes); any other value
+# keeps the old behaviour: the new product's order fails, or the change is dropped and the old version stays.
 ON_GATE_FAIL = config.env("HARNESS_ON_GATE_FAIL", "runtime")
 
 
@@ -169,9 +171,12 @@ def _runs_built_app(version_dir: Path) -> bool:
     """What a version runs is what its app.json says, not which files it holds: after a runtime fallback the
     repo still keeps the last built app's files, but the version runs the generic runtime."""
     try:
-        return json.loads((version_dir / "app.json").read_text()).get("kind") == APPHOST["kind"]
-    except (FileNotFoundError, json.JSONDecodeError):
-        return (version_dir / "app" / "handlers.py").exists()
+        manifest = json.loads((version_dir / "app.json").read_text())
+        if isinstance(manifest, dict) and manifest.get("kind"):
+            return manifest["kind"] == APPHOST["kind"]
+    except (OSError, ValueError):   # missing, unreadable or not JSON: judge by the files, as before
+        pass
+    return (version_dir / "app" / "handlers.py").exists()
 
 
 def _release(order: dict[str, Any], product_id: str, mold: dict[str, Any], app_src: Path | None,
@@ -330,7 +335,10 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
         if live_app is not None:
             if ON_GATE_FAIL != "runtime":
                 raise      # a built app needs a planned change; the old version stays live
-            fallback, live_app = f"change could not be planned ({type(e).__name__})", None
+            # no plan means no new policy values: the code guards keep the old values and the runtime follows
+            # the change text in the mold. Said in the release notes, never hidden.
+            fallback, live_app = (f"change could not be planned ({type(e).__name__}); new values are not in the "
+                                  f"code guards, the runtime follows the change text"), None
         # the generic runtime reads the change text from the mold, so no plan is needed to apply it
         change = {"kind": "logic", "params": {}, "new_params": {}, "rules_changed": [],
                   "issue": {"title": f"Change order {order['order_id']}", "body": order.get("request_text", "")}}
@@ -344,7 +352,8 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     issue = (change.get("issue") or {})
     number = FORGE.create_issue(p["repo"], issue.get("title") or f"Change order {order['order_id']}",
                                 f"{order.get('request_text')}\n\n{issue.get('body', '')}\nEffective from {effective}.")
-    _ledger_stage(product_id, order, "plan", t0, change["kind"], note=f"rules {change.get('rules_changed')}")
+    _ledger_stage(product_id, order, "plan", t0, "plan failed" if fallback else change["kind"],
+                  note=f"rules {change.get('rules_changed')}" + (f"; {fallback}" if fallback else ""))
 
     # examine: add checks for the changed rules (cases opened after the change); the generic runtime is not gated
     t0 = time.time()
@@ -378,12 +387,18 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
         tools_file = staging / "world_tools.json"
         tools_file.write_text(json.dumps(tools, default=str))
         t1 = time.time()
-        g = await asyncio.to_thread(gate.run, product_id, f"params-{order['order_id']}", staging,
-                                    examiner.checks_path(p["repo"]), tools_file, checks_sha, 1)
-        _ledger_stage(product_id, order, "gate", t1, "released" if g.released else "blocked",
-                      note=f"params change: {g.passed}/{g.total} checks")
-        info = {"gate": f"{g.passed}/{g.total}", "build_id": "params-only"}
-        staging = staging if g.released else None
+        try:
+            g = await asyncio.to_thread(gate.run, product_id, f"params-{order['order_id']}", staging,
+                                        examiner.checks_path(p["repo"]), tools_file, checks_sha, 1)
+            _ledger_stage(product_id, order, "gate", t1, "released" if g.released else "blocked",
+                          note=f"params change: {g.passed}/{g.total} checks")
+            info = {"gate": f"{g.passed}/{g.total}", "build_id": "params-only"}
+            staging = staging if g.released else None
+        except Exception as e:   # a crashed gate must not lose the change: the fallback below applies
+            staging, info = None, {"error": f"{type(e).__name__}: {e}"[:300], "build_id": "params-only"}
+            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_gate_failed",
+                                                   "order_id": order["order_id"],
+                                                   "error": traceback.format_exc()[-3000:]})
     if staging is None and live_app is not None:
         why = f"change blocked by the gate ({info.get('gate') or info.get('error')})"
         if ON_GATE_FAIL != "runtime":
