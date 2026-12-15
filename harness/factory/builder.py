@@ -227,7 +227,7 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
             break
         try:
             reply = await llm.chat(msgs, purpose="builder", product=product_id, stage=stage, tools=TOOLS,
-                                   tool_choice="required", max_tokens=16000,
+                                   tool_choice="required", max_tokens=16000, reasoning_tokens=3000,
                                    timeout_s=min(600, t_end - time.monotonic()), models=r["models"])
         except llm.LLMError as e:
             res.summary = f"model unavailable: {e}"[:500]
@@ -292,9 +292,12 @@ def _log(wd: Path, build_id: str, step: int, tool: str, args: dict[str, Any], ou
 def _do(wd: Path, name: str, args: dict[str, Any], res: BuildResult) -> str:
     try:
         if name == "list_files":
-            return "\n".join(str(p.relative_to(wd)) for p in sorted(wd.rglob("*"))
-                             if p.is_file() and not any(x.startswith(".") or x == "__pycache__"
-                                                        for x in p.relative_to(wd).parts))
+            # rehearsal 4: the agent asked for "harness/apphost" and got only the workdir, so it kept asking.
+            # The listing now ends with the read-only library files and their exact paths.
+            own = [str(p.relative_to(wd)) for p in sorted(wd.rglob("*"))
+                   if p.is_file() and not any(x.startswith(".") or x == "__pycache__" for x in p.relative_to(wd).parts)]
+            lib = sorted(f"{LIBRARY}{p.name}" for p in (config.ROOT / LIBRARY).glob("*.py"))
+            return "\n".join(own) + "\n\nLibrary (read-only, read with read_file):\n" + "\n".join(lib)
         if name == "read_file":
             text = _safe(wd, args["path"]).read_text()
             off = max(0, int(args.get("offset") or 0))

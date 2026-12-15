@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 import re
 from pathlib import Path
 from typing import Any
@@ -44,7 +45,8 @@ FORMAT_RULES = """Format rules (checks that break them are rejected):
   app must look up (order numbers, amounts, items, reasons) go in the fixtures, for example the order number
   written in the ticket's text, never in the payload.
 - Expect the changes (tool calls that take an idempotency_key) and the delivery status; do not list read calls
-  as expected effects."""
+  as expected effects.
+- Every number in the JSON is a computed number, never a formula ("4343", not "12000 * 6000 / 14000 - 800")."""
 def format_rules(mold: dict[str, Any]) -> str:
     """The format rules, with the amount unit of this world (Halden Trail's tools count US cents)."""
     from harness.apphost.money import scale
@@ -54,6 +56,22 @@ def format_rules(mold: dict[str, Any]) -> str:
              f"them: whole numbers, {f} per currency unit (for example $172.00 is {172 * f}; $43.43 is {4343 * f // 100}). "
              f"Policy values and amounts in reply text stay in currency (\"$172.00\").")
     return FORMAT_RULES.replace("{units}", units)
+
+
+def money_unit_problems(check: dict[str, Any], mold: dict[str, Any]) -> list[str]:
+    """When the world counts cents, an expected amount must be a whole number of cents (a formula that was
+    turned into a number, e.g. 4342.857, is a check the app can never match)."""
+    from harness.apphost.money import scale
+    if scale(mold) == 1:
+        return []
+    probs = []
+    for i, step in enumerate(check.get("steps") or []):
+        for e in (step.get("expect") or {}).get("effects") or []:
+            for k, v in ((e.get("args") or {}) if isinstance(e, dict) else {}).items():
+                if "amount" in k.lower() and isinstance(v, float) and not v.is_integer():
+                    probs.append(f"step {i}: {e.get('tool')} {k}={v} is not a whole number of cents; round the "
+                                 f"currency amount to cents first, then write cents")
+    return probs
 
 
 def shape(mold: dict[str, Any]) -> str:
@@ -185,7 +203,8 @@ Reply with JSON only, in this shape:
             for c in new:
                 if not isinstance(c, dict) or not c.get("steps"):
                     continue
-                problems = format_problems(c) + fixture_shape_problems(c, samples) + payload_problems(c, specs)
+                problems = format_problems(c) + fixture_shape_problems(c, samples) + payload_problems(c, specs) + \
+                    money_unit_problems(c, mold)
                 if problems and not retry:
                     notes.setdefault(rule.get("id"), []).extend(problems)
                     continue        # rejected: retried once in the second pass with the problems named
@@ -211,7 +230,14 @@ async def _ask(prompt: str, product_id: str, stage: str) -> list[dict[str, Any]]
                                timeout_s=420, models=routing.route("examine")["models"])
             if getattr(r, "finish_reason", None) == "length":   # cut off: the last checks would be partial or missing
                 raise ValueError("reply cut off at max_tokens")
-            return llm.parse_json(r.text).get("checks", [])
+            try:
+                return llm.parse_json(r.text).get("checks", [])
+            except ValueError:
+                # kept for diagnosis outside every builder's reach (the checks are holdout): DATA, not records
+                d = config.DATA / "examiner-failures"
+                d.mkdir(parents=True, exist_ok=True)
+                (d / f"{product_id}-{int(time.time() * 1000)}.txt").write_text(r.text or "")
+                raise
         except (ValueError, AttributeError) as e:
             last = e
     raise last or ValueError("no checks")

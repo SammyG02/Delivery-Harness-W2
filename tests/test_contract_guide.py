@@ -466,3 +466,14 @@ def test_request_cap_is_shared_by_every_process(tmp_path):
                            capture_output=True, text=True, cwd=str(config.ROOT), check=True)
     assert other.stdout.strip() == "3"                  # another process counts against the same cap
     assert llm.take_request(3, path) is None and llm.requests_today(path) == 3
+
+
+def test_formula_in_json_becomes_a_number_and_fractional_cents_are_rejected():
+    from harness.models.llm import parse_json
+    assert parse_json('{"a": {"amount": (180 - 8) * 100, "id": "T-1"}, "d": "2026-12-14"}') == \
+        {"a": {"amount": 17200, "id": "T-1"}, "d": "2026-12-14"}
+    check = {"steps": [{"expect": {"effects": [{"tool": "payments_refund", "args": {"amount": 4342.857143}}]}}]}
+    assert examiner.money_unit_problems(check, {"money": {"unit": "cents"}})
+    assert not examiner.money_unit_problems(check, {})
+    ok = {"steps": [{"expect": {"effects": [{"tool": "payments_refund", "args": {"amount": 4343}}]}}]}
+    assert not examiner.money_unit_problems(ok, {"money": {"unit": "cents"}})

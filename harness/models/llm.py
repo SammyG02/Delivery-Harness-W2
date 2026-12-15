@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import sqlite3
 import time
 import uuid
@@ -132,6 +133,7 @@ _attempts_this_process = 0
 # it counted per process, so each app process could spend its own cap on top of the harness's.
 REQUEST_CAP = int(config.env("HARNESS_REQUEST_CAP", "400"))
 SLOW_FAILURE_S = 60.0
+UPSTREAM_COOLDOWN_S = float(config.env("HARNESS_UPSTREAM_COOLDOWN_S", "300"))
 SLOW_FAILURE_COOLDOWN_S = float(config.env("HARNESS_SLOW_FAILURE_COOLDOWN_S", "600"))
 # Reasoning models may spend the whole token budget thinking (rehearsal 4: the mold reply used 8000 of 8000
 # tokens on reasoning and had no answer). OpenRouter's "reasoning.max_tokens" caps the thinking; the rest of
@@ -256,7 +258,8 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                stage: str | None = None, tools: list[dict[str, Any]] | None = None,
                tool_choice: Any = None, max_tokens: int = 2000, temperature: float = 0.0,
                timeout_s: float = 90.0, models: list[str] | None = None,
-               endpoint: Endpoint | None = None, json_mode: bool = False) -> Result:
+               endpoint: Endpoint | None = None, json_mode: bool = False,
+               reasoning_tokens: int | None = None) -> Result:
     if _killed or (config.DATA / "KILL").exists():   # kill switch: touch <HARNESS_DATA>/KILL
         raise BudgetStop("kill switch is on")
     ep = endpoint or default_endpoint()
@@ -280,7 +283,9 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
             body_base["tool_choice"] = tool_choice
     if json_mode:
         body_base["response_format"] = {"type": "json_object"}
-    if REASONING_SHARE > 0 and max_tokens >= 1000:
+    if reasoning_tokens:   # a stage's own cap (the builder's steps are small tool calls: 3000)
+        body_base["reasoning"] = {"max_tokens": reasoning_tokens}
+    elif REASONING_SHARE > 0 and max_tokens >= 1000:
         body_base["reasoning"] = {"max_tokens": max(256, int(max_tokens * REASONING_SHARE))}
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s, connect=15)) as client:
@@ -344,7 +349,12 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                         raise BudgetStop(f"402 from {ep.name}: {resp.text[:200]}")
                     elif resp.status_code == 429:
                         outcome = "rate_limited"
-                        _cooldown[model] = time.monotonic() + _retry_after(resp)
+                        wait = _retry_after(resp)
+                        if "upstream" in resp.text.lower():
+                            # the free provider itself is saturated (rehearsal 4: GLM answered this 17 times in
+                            # 9 minutes, each one a counted request): leave it alone for a while
+                            wait = max(wait, UPSTREAM_COOLDOWN_S)
+                        _cooldown[model] = time.monotonic() + wait
                         last_err = f"{model}: 429 {resp.text[:160]}"
                     elif resp.status_code == 413:
                         outcome = "too_large"
@@ -389,6 +399,29 @@ def parse_json(text: str) -> Any:
     try:
         return json.loads(t[start:end + 1])
     except json.JSONDecodeError as e:
-        if "Extra data" not in str(e):
+        if "Extra data" in str(e):
+            return json.JSONDecoder().raw_decode(t, start)[0]   # a complete object followed by stray text
+        fixed = _arithmetic_to_numbers(t[start:end + 1])
+        if fixed == t[start:end + 1]:
             raise
-        return json.JSONDecoder().raw_decode(t, start)[0]   # a complete object followed by stray text
+        return json.loads(fixed)
+
+
+# a value that is plain arithmetic, e.g. "amount": 12000 * 6000 / 14000 - 800 (not JSON)
+_ARITH = re.compile(r"(?<=[:\[,])(\s*)(\(?\s*-?\d+(?:\.\d+)?(?:\s*[-+*/]\s*\(?\s*-?\d+(?:\.\d+)?\s*\)?)+\s*\)?)"
+                    r"(?=\s*[,}\]])")
+
+
+def _arithmetic_to_numbers(text: str) -> str:
+    """Models sometimes write a formula where JSON needs a number (rehearsal 4: rule R12's kit price,
+    "12000 * 6000 / 14000"). Only digits, + - * / and brackets are evaluated; anything else is left alone."""
+    def ev(m: re.Match[str]) -> str:
+        expr = m.group(2)
+        if not re.fullmatch(r"[\d\s.+\-*/()]+", expr) or not re.search(r"\d\s*[-+*/]", expr):
+            return m.group(0)
+        try:
+            v = eval(expr, {"__builtins__": {}}, {})   # noqa: S307 (digits and operators only, checked above)
+        except Exception:
+            return m.group(0)
+        return m.group(1) + (str(int(v)) if float(v).is_integer() else str(round(v, 6)))
+    return _ARITH.sub(ev, text)
