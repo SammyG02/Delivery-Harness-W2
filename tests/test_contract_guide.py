@@ -613,3 +613,10 @@ def test_gate_reads_each_text_once_and_never_releases_a_partial_run(tmp_path, mo
     (tmp_path / "staging" / "app").mkdir()
     g = gate.run("p", "v1", tmp_path / "staging" / "app", tmp_path / "c.json", tmp_path / "t.json", "sha")
     assert not g.released and g.passed == 1
+
+
+def test_the_gate_reads_with_the_same_model_as_the_live_app(tmp_path):
+    from harness.models import routing
+    ctx, _ = make_ctx({"kind": "ticket.created"}, {}, {}, {}, tmp_path)
+    assert ctx.reader_models == routing.route("reader")["models"]
+    assert "nemotron-3-ultra" not in ctx.reader_models[0]

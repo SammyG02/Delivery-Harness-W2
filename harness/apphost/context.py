@@ -6,7 +6,7 @@ import re
 import time
 from typing import Any
 
-from harness.models import llm
+from harness.models import llm, routing
 from harness.world import World, WorldError
 
 from harness.apphost.money import days_between, from_world, money, scale, to_world
@@ -29,7 +29,10 @@ class Ctx:
         self.guards: dict[str, Any] = mold.get("guards") or {}
         # world units per unit of currency: 100 when the world's tools count money in cents (mold "money")
         self.money_scale: int = scale(mold)
-        self.reader_models = reader_models
+        # the reader model is the same everywhere: in the live app, in the builder's trials and in the gate.
+        # Rehearsal 4: the gate passed none, so its reads fell back to the general chain (nemotron-ultra first,
+        # down all day): 35 failed calls, and the gate was testing reading with a different model than live.
+        self.reader_models = reader_models or routing.route("reader")["models"]
         self.effects: list[dict[str, Any]] = []
         self._approval = self._find_approval() if self.kind.startswith("approval") else None
         # the time the case was opened decides which policy version applies
