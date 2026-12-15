@@ -371,6 +371,29 @@ def test_relay_answers_health_with_describe_and_calls_with_the_front_door():
     assert out is None and err == {"code": "unknown_tool"}
 
 
+def test_check_contract_calls_as_sim_hours_sends_them_over_relay():
+    """The real Check contract items (15 Dec): args under "args"; no nulls in answers (output_schema);
+    the same submit_order again answers exactly as the first time (idempotent)."""
+    from harness import relay
+    tag = uuid.uuid4().hex[:8]
+    world = {"app_token": "a", "factory_token": "f", "mcp_url": "check-mcp_url", "expires_at": "x"}
+    order = {"client_name": "check-client_name", "kind": "new_product", "order_id": f"check-order-{tag}",
+             "request_text": "r", "run_id": f"check-run-{tag}", "virtual_now": "2026-01-05T08:00:00+00:00",
+             "world": world}
+
+    def call(tool, args):
+        out, err = asyncio.run(relay.handle({"kind": "call", "tool": tool, "args": args}))
+        assert err is None
+        return out
+    first = call("submit_order", order)
+    assert first["accepted"] is True
+    status = call("order_status", {"order_id": order["order_id"]})
+    delivered = call("deliver", {"kind": "check-kind", "payload": {}, "product_id": first["product_id"],
+                                 "request_id": f"check-req-{tag}", "virtual_now": order["virtual_now"]})
+    assert None not in status.values() and None not in delivered.values()
+    assert call("submit_order", order) == first
+
+
 def test_relay_loop_acks_handles_replies_and_repeats_the_first_reply():
     from harness import relay
 

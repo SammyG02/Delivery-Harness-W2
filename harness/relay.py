@@ -17,6 +17,7 @@ after 30 s with the same message_id; we acknowledge at once and answer a repeat 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import re
 import threading
@@ -24,7 +25,7 @@ import time
 from typing import Any
 
 from harness.core import config, records
-from harness.world import World, WorldError
+from harness.world import World, WorldError, _result_data
 
 POLLERS = 3                 # the relay allows at most 4 concurrent polls
 WAIT_S = 20
@@ -139,9 +140,37 @@ async def handle(item: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str,
     return (out.model_dump() if hasattr(out, "model_dump") else out), None
 
 
+class RelaySession:
+    """One MCP connection to the relay, kept open for the whole loop. Opening one costs about 2 s (initialize
+    and the first round trip), and a health item must be answered within 5 s: a new connection for each ack
+    and reply made Check health time out (7.8 s, 15 Dec)."""
+
+    def __init__(self, url: str, key: str):
+        self._world = World(url, key, label="relay", log_path=None)
+        self.client: Any = None
+
+    @contextlib.asynccontextmanager
+    async def open(self):
+        async with self._world._client() as c:
+            self.client = c
+            try:
+                yield self
+            finally:
+                self.client = None
+
+    async def call(self, tool: str, args: dict[str, Any], **_: Any) -> Any:
+        if self.client is None:   # not opened (one-off use): fall back to a connection per call
+            return await self._world.call(tool, args, retries=0)
+        res = await self.client.call_tool(tool, args)
+        data = _result_data(res)
+        if res.is_error:
+            raise WorldError(tool, (data if isinstance(data, str) else json.dumps(data))[:500], False)
+        return data
+
+
 class Relay:
     def __init__(self, key: str, url: str | None = None):
-        self.world = World(url or relay_url(), key, label="relay", log_path=None)
+        self.world: Any = RelaySession(url or relay_url(), key)
 
     async def _one(self, item: dict[str, Any]) -> None:
         mid = str(_first(item, "message_id", "id") or "")
@@ -157,36 +186,54 @@ class Relay:
             prior = {"output": output} if error is None else {"error": error}
             with _lock:
                 _replied[mid] = prior
+        last = ""
+        for _ in range(3):
+            try:
+                res = await self.world.call("endpoint_reply", {"message_id": mid, **prior})
+                records.append("ledger/relay-replies.jsonl", {"at": records.now_iso(), "message_id": mid,
+                                                              "status": res, "error": prior.get("error")})
+                return
+            except WorldError as e:
+                last = e.message
+                break   # the relay refused it: retrying will not help
+            except Exception as e:
+                last = f"{type(e).__name__}: {e}"
+                await asyncio.sleep(0.5)
+        records.append("ledger/relay-replies.jsonl", {"at": records.now_iso(), "message_id": mid,
+                                                      "reply_failed": last[:300]})
+
+    async def _ack(self, mid: Any) -> None:
         try:
-            res = await self.world.call("endpoint_reply", {"message_id": mid, **prior}, retries=2)
-            records.append("ledger/relay-replies.jsonl", {"at": records.now_iso(), "message_id": mid,
-                                                          "status": res, "error": prior.get("error")})
-        except WorldError as e:
-            records.append("ledger/relay-replies.jsonl", {"at": records.now_iso(), "message_id": mid,
-                                                          "reply_failed": e.message[:300]})
+            await self.world.call("endpoint_inbox_ack", {"message_id": mid})
+        except Exception:
+            pass   # unacknowledged items come back after 30 s; the repeat gets the same reply
 
     async def poller(self, n: int) -> None:
+        failures = 0
         while True:
             try:
-                res = await self.world.call("endpoint_inbox_next", {"wait_s": WAIT_S}, retries=0)
-            except WorldError as e:
+                res = await self.world.call("endpoint_inbox_next", {"wait_s": WAIT_S})
+                failures = 0
+            except Exception as e:
+                failures += 1
                 records.append("ledger/relay-errors.jsonl", {"at": records.now_iso(), "poller": n,
-                                                             "error": e.message[:300]})
+                                                             "error": f"{type(e).__name__}: {e}"[:300]})
+                if failures >= 3:
+                    raise   # the connection is broken: start_in_thread reconnects
                 await asyncio.sleep(2)
                 continue
             item = res.get("item") if isinstance(res, dict) else None
             if not isinstance(item, dict):
                 continue
+            loop = asyncio.get_running_loop()
             mid = _first(item, "message_id", "id")
-            if mid is not None:
-                try:
-                    await self.world.call("endpoint_inbox_ack", {"message_id": mid}, retries=2)
-                except WorldError:
-                    pass   # unacknowledged items come back after 30 s; the repeat gets the same reply
-            asyncio.get_running_loop().create_task(self._one(item))
+            if mid is not None:   # acknowledge alongside the work, not before it: every round trip counts
+                loop.create_task(self._ack(mid))
+            loop.create_task(self._one(item))
 
     async def run(self) -> None:
-        await asyncio.gather(*(self.poller(i) for i in range(POLLERS)))
+        async with self.world.open():
+            await asyncio.gather(*(self.poller(i) for i in range(POLLERS)))
 
 
 def start_in_thread(key: str) -> threading.Thread:

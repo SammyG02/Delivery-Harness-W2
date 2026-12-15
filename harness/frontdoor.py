@@ -16,7 +16,7 @@ from typing import Any
 import uvicorn
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import BaseModel
+from pydantic import BaseModel, model_serializer
 
 from harness.core import config, engine, records, sign, store, webhook_ids
 from harness import deploy, hooks, traffic
@@ -43,17 +43,26 @@ class Accepted(BaseModel):
     message: str
 
 
-class Status(BaseModel):
+class _NoNulls(BaseModel):
+    """Optional fields are left out, never sent as null: the contract's output schema types them as strings,
+    so null fails Check contract's output_schema rule (15 Dec)."""
+
+    @model_serializer(mode="wrap")
+    def _drop_nulls(self, handler: Any) -> dict[str, Any]:
+        return {k: v for k, v in handler(self).items() if v is not None}
+
+
+class Status(_NoNulls):
     state: str
     stage: str
     note: str
-    release: str | None   # the live version, e.g. "1.0.0" (contract guide: a string, not an object)
+    release: str | None = None   # the live version, e.g. "1.0.0" (contract guide: a string, not an object)
 
 
-class Delivered(BaseModel):
+class Delivered(_NoNulls):
     request_id: str
     status: str
-    served_by_version: str | None
+    served_by_version: str | None = None
     summary: str
 
 
@@ -86,16 +95,30 @@ async def submit_order(order_id: str, run_id: str = "", kind: str = "new_product
                        | {"product_id": pid})
         if kind != "change":
             orders.register_product(order, pid)
-        url = (world or {}).get("mcp_url") or ((store.get_product(pid) or {}).get("data") or {}).get("world_url")
+        url = _order_world_url(order, pid)
         if not orders.world_is_real(url):   # Check contract: a synthetic world, so no background world calls
             store.update_order(order_id, state="queued", stage="queued",
                                note="synthetic world (contract check): nothing is built")
-            return Accepted(accepted=True, product_id=pid, message="accepted (synthetic world: nothing to build)")
-        engine.submit(orders.process(order_id))
-        return Accepted(accepted=True, product_id=pid, message="accepted; working in the background")
+        else:
+            engine.submit(orders.process(order_id))
+        return _accepted(pid, url)
+    # The same order_id again gets exactly the first answer (Check contract's idempotent rule compares them).
     existing = store.get_order(order_id)
-    return Accepted(accepted=True, product_id=existing["product_id"] if existing else pid,
-                    message="already accepted (same order_id)")
+    if existing:
+        pid = existing["product_id"]
+        order = existing.get("payload") or order
+    return _accepted(pid, _order_world_url(order, pid))
+
+
+def _order_world_url(order: dict[str, Any], pid: str) -> str | None:
+    return (order.get("world") or {}).get("mcp_url") or \
+        ((store.get_product(pid) or {}).get("data") or {}).get("world_url")
+
+
+def _accepted(pid: str, url: str | None) -> Accepted:
+    if not orders.world_is_real(url):
+        return Accepted(accepted=True, product_id=pid, message="accepted (synthetic world: nothing to build)")
+    return Accepted(accepted=True, product_id=pid, message="accepted; working in the background")
 
 
 @mcp.tool()
@@ -103,7 +126,7 @@ def order_status(order_id: str) -> Status:
     """State of an order: queued, discovering, building, testing, deploying, live or failed."""
     o = store.get_order(order_id)
     if not o:
-        return Status(state="failed", stage="unknown", note="unknown order_id", release=None)
+        return Status(state="failed", stage="unknown", note="unknown order_id")
     rel = o["release"]
     version = rel.get("version") if isinstance(rel, dict) else rel
     return Status(state=o["state"], stage=o["stage"] or "", note=o["note"] or "",
