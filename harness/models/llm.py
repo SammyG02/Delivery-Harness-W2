@@ -402,9 +402,43 @@ def parse_json(text: str) -> Any:
         if "Extra data" in str(e):
             return json.JSONDecoder().raw_decode(t, start)[0]   # a complete object followed by stray text
         fixed = _arithmetic_to_numbers(t[start:end + 1])
-        if fixed == t[start:end + 1]:
-            raise
-        return json.loads(fixed)
+        try:
+            return json.loads(fixed)
+        except json.JSONDecodeError:
+            repaired = _repair_brackets(fixed)
+            if repaired is None:
+                raise e from None
+            return repaired
+
+
+def _repair_brackets(text: str, max_edits: int = 8, window: int = 60) -> Any:
+    """Free models misplace a closing bracket in deeply nested JSON (rehearsal 4: 8 examiner replies broke as
+    `...}]}]}]}, "steps"`). At each parse error, try deleting one closing bracket just before the error or
+    inserting one at it, keep the edit that lets parsing get furthest, and repeat. None if that never works.
+    Repaired checks still go through every format and shape check, so a wrong repair is rejected there."""
+    def attempt(t: str) -> tuple[Any, int]:
+        try:
+            return json.loads(t), -1
+        except json.JSONDecodeError as err:
+            return None, err.pos
+    cur = text
+    for _ in range(max_edits):
+        val, pos = attempt(cur)
+        if pos < 0:
+            return val
+        best: tuple[int, str] | None = None
+        cands = [cur[:i] + cur[i + 1:] for i in range(max(0, pos - window), min(pos + 1, len(cur))) if cur[i] in "}]"]
+        cands += [cur[:pos] + c + cur[pos:] for c in "}]"]
+        for c in cands:
+            v, p2 = attempt(c)
+            if p2 < 0:
+                return v
+            if p2 > pos and (best is None or p2 > best[0]):
+                best = (p2, c)
+        if best is None:
+            return None
+        cur = best[1]
+    return None
 
 
 # a value that is plain arithmetic, e.g. "amount": 12000 * 6000 / 14000 - 800 (not JSON)

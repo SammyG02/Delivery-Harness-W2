@@ -477,3 +477,12 @@ def test_formula_in_json_becomes_a_number_and_fractional_cents_are_rejected():
     assert not examiner.money_unit_problems(check, {})
     ok = {"steps": [{"expect": {"effects": [{"tool": "payments_refund", "args": {"amount": 4343}}]}}]}
     assert not examiner.money_unit_problems(ok, {"money": {"unit": "cents"}})
+
+
+def test_a_misplaced_bracket_in_nested_json_is_repaired():
+    from harness.models.llm import parse_json
+    broken = ('{"checks": [{"id": "C1", "fixtures": {"payments_get_order": [{"returns": {"lines": [{"paid": 15000}]}]}]}, '
+              '"steps": [{"delivery": {"kind": "ticket.created"}}]}]}')
+    d = parse_json(broken)
+    assert d["checks"][0]["steps"][0]["delivery"]["kind"] == "ticket.created"
+    assert d["checks"][0]["fixtures"]["payments_get_order"][0]["returns"]["lines"][0]["paid"] == 15000
