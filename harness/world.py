@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from typing import Any
 
 from mcp import Client
@@ -22,8 +23,14 @@ class WorldError(Exception):
 
 
 class World:
-    def __init__(self, mcp_url: str, token: str, label: str = "world", log_path: str | None = None):
+    def __init__(self, mcp_url: str, token: str, label: str = "world", log_path: str | None = None,
+                 transient_window_s: float = 0.0):
+        """transient_window_s: keep retrying temporary errors (503, network) for this long, beyond the fixed
+        retries. Live apps use a long window: in rehearsal 3 a 15-second help-desk outage outlasted the
+        ~15 s of fixed retries and six tickets were never handled. The front door answers "deferred" at the
+        deadline and lets the app finish, so waiting out an outage loses nothing."""
         self.url, self.token, self.label, self.log_path = mcp_url, token, label, log_path
+        self.transient_window_s = transient_window_s
         self._schemas: dict[str, dict[str, Any]] | None = None
 
     def _client(self) -> Client:
@@ -68,7 +75,11 @@ class World:
             args["token"] = self.token
         delay = 1.0
         last: WorldError | None = None
-        for attempt in range(retries + 1):
+        until = time.monotonic() + self.transient_window_s
+        attempt = -1
+        while True:
+            attempt += 1
+            final = attempt >= retries and time.monotonic() + delay > until
             try:
                 async with self._client() as c:
                     res = await c.call_tool(tool, args)
@@ -82,16 +93,15 @@ class World:
             except WorldError as e:
                 last = e
                 self._log(tool, args, None, attempt, e.message)
-                if not e.transient or attempt == retries:
+                if not e.transient or final:
                     raise
             except Exception as e:  # network or protocol errors: treat as transient
                 last = WorldError(tool, f"{type(e).__name__}: {e}"[:500], True)
                 self._log(tool, args, None, attempt, last.message)
-                if attempt == retries:
+                if final:
                     raise last from e
             await asyncio.sleep(delay)
             delay = min(delay * 2, 8)
-        raise last or WorldError(tool, "unknown")
 
     def _log(self, tool: str, args: dict[str, Any], data: Any, attempt: int, error: str | None) -> None:
         if not self.log_path:

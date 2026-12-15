@@ -161,14 +161,17 @@ def try_delivery(wd: Path, spec: dict[str, Any], timeout_s: int = 120) -> str:
         env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": f"{wd}:{config.ROOT}", "HOME": str(wd),
                "HARNESS_RECORDS": str(wd / ".records"), "HARNESS_DATA": str(wd / ".data"), "HARNESS_NO_DOTENV": "1"}
         try:
-            subprocess.run([sys.executable, *cmd[:2], str(wd), str(tdir / "in.json"), str(tdir / "out.json")],
-                           cwd=wd, env=env, capture_output=True, text=True, timeout=timeout_s, check=False)
+            p = subprocess.run([sys.executable, *cmd[:2], str(wd), str(tdir / "in.json"), str(tdir / "out.json")],
+                               cwd=wd, env=env, capture_output=True, text=True, timeout=timeout_s, check=False)
+            output = p.stdout + p.stderr
         except subprocess.TimeoutExpired:
             return f"the app did not finish within {timeout_s}s"
+    else:
+        output = out.output
     try:
         return (tdir / "out.json").read_text()[:8000]
-    except FileNotFoundError:
-        return f"the trial did not run: {out.output[-1500:]}"
+    except FileNotFoundError:   # the trial itself crashed: show why, never an empty error
+        return f"the trial did not run:\n{output[-2500:] or '(no output)'}"
 
 
 TOOLS = [
@@ -256,8 +259,8 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
                 out = await asyncio.to_thread(_do, wd, name, args, res)
                 if name in ("list_files", "read_file"):
                     seen[sig] = step
-                elif name == "write_file" and out.startswith("wrote"):
-                    seen.clear()
+                elif (name == "write_file" and out.startswith("wrote")) or name in ("run_tests", "try_delivery"):
+                    seen.clear()   # files may have changed: a later read is answered in full
             msgs.append({"role": "tool", "tool_call_id": tc.get("id", name), "content": out[:READ_CHUNK + 400]})
             _log(wd, build_id, step, name, args, out)
             if name == "write_file" and out.startswith("wrote"):
@@ -290,7 +293,8 @@ def _do(wd: Path, name: str, args: dict[str, Any], res: BuildResult) -> str:
     try:
         if name == "list_files":
             return "\n".join(str(p.relative_to(wd)) for p in sorted(wd.rglob("*"))
-                             if p.is_file() and not any(x.startswith(".") for x in p.relative_to(wd).parts))
+                             if p.is_file() and not any(x.startswith(".") or x == "__pycache__"
+                                                        for x in p.relative_to(wd).parts))
         if name == "read_file":
             text = _safe(wd, args["path"]).read_text()
             off = max(0, int(args.get("offset") or 0))

@@ -92,6 +92,14 @@ def payload_problems(check: dict[str, Any], specs: dict[str, set[str]]) -> list[
     return probs
 
 
+def _how_many(rule: dict[str, Any], retry: bool) -> str:
+    """First pass: 2-4 checks. Second pass (the rule still has no valid check, often because long replies
+    came back broken: rule D4 in rehearsal 3 failed four times): fewer and shorter, so the reply is small."""
+    if not retry:
+        return "2 to 4 compact checks"
+    return "exactly 2 short checks" if _mentions_money(rule) else "exactly 1 short check"
+
+
 def checks_repo(product_repo: str) -> str:
     return f"{product_repo}-checks"
 
@@ -117,7 +125,7 @@ async def write_checks(product_id: str, product_repo: str, mold: dict[str, Any],
         prompt = f"""You are the examiner. Write executable checks for this rule of the client's app. You never see the
 app's code; you write what the client's rules require, with exact amounts.
 
-Rule to cover now (write {'exactly 2 short' if retry else '2 to 4 compact'} checks; money rules need a positive and a
+Rule to cover now (write {_how_many(rule, retry)}; money rules need a positive and a
 negative case; include boundaries such as exactly-at-limit and one-day-over):
 {json.dumps(rule, ensure_ascii=False)}
 
@@ -183,6 +191,8 @@ async def _ask(prompt: str, product_id: str, stage: str) -> list[dict[str, Any]]
                                 {"role": "user", "content": prompt}],
                                purpose="examiner.checks", product=product_id, stage=stage, max_tokens=20000,
                                timeout_s=420, models=routing.route("examine")["models"])
+            if getattr(r, "finish_reason", None) == "length":   # cut off: the last checks would be partial or missing
+                raise ValueError("reply cut off at max_tokens")
             return llm.parse_json(r.text).get("checks", [])
         except (ValueError, AttributeError) as e:
             last = e

@@ -85,6 +85,7 @@ root (your tests run from it).
 ## Tools you have
 `list_files`, `read_file(path, offset)`, `write_file(path, content)` (only under app/, at most 12000 characters:
 split code into small modules), `try_delivery(...)`, `run_tests()`, `finish(summary)`.
-You may read the library your app runs on: `harness/apphost/context.py` (Ctx), `testing.py`, `replay.py`.
+You may read the library your app runs on: `harness/apphost/context.py` (Ctx), `harness/apphost/testing.py`,
+`harness/apphost/replay.py` (use these full paths).
 Read each file once: a repeated read of an unchanged file gets a short answer, not the file again.
 Work issue by issue: one module, try it, fix it, next issue. Run the tests before you finish.

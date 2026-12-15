@@ -35,7 +35,8 @@ PRODUCT = os.environ.get("APP_PRODUCT_ID", "product")
 MOLD: dict[str, Any] = yaml.safe_load((APP_DIR / "mold" / "mold.yaml").read_text()) or {}
 STATE = State(Path(os.environ.get("APP_STATE_DIR", ".")) / "app_state.sqlite3")
 WORLD = World(os.environ.get("WORLD_MCP_URL", ""), os.environ.get("WORLD_APP_TOKEN", ""),
-              label=f"app:{PRODUCT}:{VERSION}", log_path=f"deliveries/world-calls/{PRODUCT}.jsonl")
+              label=f"app:{PRODUCT}:{VERSION}", log_path=f"deliveries/world-calls/{PRODUCT}.jsonl",
+              transient_window_s=float(os.environ.get("APP_WORLD_RETRY_S", "150")))   # wait out short outages
 READER = [m for m in os.environ.get("HARNESS_READER_MODELS", "").split(",") if m] or routing.route("reader")["models"]
 handlers = importlib.import_module("app.handlers")
 

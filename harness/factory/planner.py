@@ -14,9 +14,9 @@ from harness.models import llm, routing
 FALLBACK_GROUP = 4   # rules per issue when the planner model gives no usable issues
 
 
-async def _ask_json(prompt: str, product_id: str, purpose: str, max_tokens: int = 8000) -> dict[str, Any]:
+async def _ask_json(prompt: str, product_id: str, purpose: str, max_tokens: int = 8000) -> dict[str, Any] | None:
     """One planning question, asked at most twice. A reply cut off at max_tokens (finish_reason "length") or
-    broken JSON is asked again with a request to be shorter. Returns {} if both fail; the caller decides."""
+    broken JSON is asked again with a request to be shorter. Returns None if both fail; the caller decides."""
     shorter = ""
     for attempt in range(2):
         try:
@@ -24,9 +24,12 @@ async def _ask_json(prompt: str, product_id: str, purpose: str, max_tokens: int 
                                 {"role": "user", "content": prompt + shorter}],
                                purpose=purpose, product=product_id, stage="plan", max_tokens=max_tokens,
                                timeout_s=420, models=routing.route("plan")["models"])
+            if getattr(r, "finish_reason", None) == "length":   # cut off: even if the JSON parses, part of the plan is missing
+                raise ValueError(f"reply cut off at {max_tokens} tokens")
             out = llm.parse_json(r.text)
             if isinstance(out, dict):
                 return out
+            raise ValueError("reply is not a JSON object")
         except llm.BudgetStop:
             raise   # kill switch or request cap: stop now, never retry around it
         except (ValueError, llm.LLMError) as e:
@@ -34,13 +37,14 @@ async def _ask_json(prompt: str, product_id: str, purpose: str, max_tokens: int 
                                                    "product": product_id, "purpose": purpose, "attempt": attempt + 1,
                                                    "error": f"{type(e).__name__}: {e}"[:300]})
         shorter = "\n\nYour last reply was cut off or was not valid JSON. Reply again, much shorter: no prose."
-    return {}
+    return None
 
 
-def fallback_issues(mold: dict[str, Any]) -> list[dict[str, Any]]:
+def fallback_issues(mold: dict[str, Any], only: set[str] | None = None) -> list[dict[str, Any]]:
     """Issues made by the harness from the mold's rules, in order, when the planner model fails: the builder
     always gets a task list. Each issue quotes its rules, so nothing is lost; only the grouping is plainer."""
-    rules = [r for r in mold.get("rules") or [] if isinstance(r, dict) and r.get("id")]
+    rules = [r for r in mold.get("rules") or [] if isinstance(r, dict) and r.get("id")
+             and (only is None or str(r["id"]) in only)]
     issues = []
     for i in range(0, len(rules), FALLBACK_GROUP):
         group = rules[i:i + FALLBACK_GROUP]
@@ -73,6 +77,10 @@ Mold:
 
 Reply with JSON only: {{"params": {{}}, "untestable": [{{"id": "R14", "reason": "..."}}]}}""",
                            product_id, "planner.params")
+    if values is None:
+        # without policy values the builder would hard-code numbers and a later value change would not reach
+        # the app: stop here; the order falls back to the generic runtime (logged as build_pipeline_failed)
+        raise llm.LLMError("planner could not produce the policy values (two unusable replies)")
     params = values.get("params") if isinstance(values.get("params"), dict) else {}
     plan_out = await _ask_json(f"""Group the rules of this mold into 3 to 6 implementable issues (for example:
 identification and hand-off, windows and refunds, fees and caps, approvals, replies). Every rule id belongs to
@@ -86,14 +94,18 @@ Mold:
 
 Reply with JSON only: {{"issues": [{{"title": "...", "body": "...", "rules": ["R1"]}}]}}""",
                                product_id, "planner.issues")
-    issues = [i for i in plan_out.get("issues") or [] if isinstance(i, dict) and i.get("title")]
+    issues = [i for i in (plan_out or {}).get("issues") or [] if isinstance(i, dict) and i.get("title")]
     from_fallback = not issues
     if from_fallback:
         issues = fallback_issues(mold)
-    if from_fallback or not params:   # loud: a silent empty plan cost rehearsal 3 its build
+    covered = {str(r) for i in issues for r in i.get("rules") or []}
+    missing = {str(r["id"]) for r in mold.get("rules") or [] if isinstance(r, dict) and r.get("id")} - covered
+    if missing:   # a rule in no issue would never be built: give it an issue of its own
+        issues += fallback_issues(mold, only=missing)
+    if from_fallback or missing or not params:   # loud: a silent empty plan cost rehearsal 3 its build
         records.append("ledger/events.jsonl", {
             "at": records.now_iso(), "event": "planner_degraded", "product": product_id,
-            "params": len(params), "issues": len(issues),
+            "params": len(params), "issues": len(issues), "rules_added_by_harness": sorted(missing),
             "issues_from": "fallback (one issue per group of rules)" if from_fallback else "planner"})
     mold = dict(mold)
     mold["policy"] = {"versions": [{"effective_from": None, "params": params, "source": "mold v1 rules"}]}

@@ -36,11 +36,35 @@ def test_planner_uses_model_issues_when_they_arrive(monkeypatch):
     async def chat(messages, purpose, **k):
         if purpose == "planner.params":
             return _reply('{"params": {"fee": 8}}')
-        return _reply('{"issues": [{"title": "Fees", "body": "b", "rules": ["R1"]}]}')
+        return _reply(json.dumps({"issues": [{"title": "All", "body": "b", "rules": [f"R{i}" for i in range(1, 10)]}]}))
     monkeypatch.setattr(planner.llm, "chat", chat)
     _, issues = asyncio.run(planner.plan("p", MOLD))
-    assert issues == [{"title": "Fees", "body": "b", "rules": ["R1"]}]
+    assert issues == [{"title": "All", "body": "b", "rules": [f"R{i}" for i in range(1, 10)]}]
     assert "planner_degraded" not in [e["event"] for e in records.read("ledger/events.jsonl")]
+
+
+def test_rules_the_planner_leaves_out_get_an_issue_of_their_own(monkeypatch):
+    async def chat(messages, purpose, **k):
+        if purpose == "planner.params":
+            return _reply('{"params": {"fee": 8}}')
+        return _reply('{"issues": [{"title": "Fees", "body": "b", "rules": ["R1", "R2"]}]}')
+    monkeypatch.setattr(planner.llm, "chat", chat)
+    _, issues = asyncio.run(planner.plan("p", MOLD))
+    assert issues[0]["title"] == "Fees"
+    assert sorted(r for i in issues[1:] for r in i["rules"]) == sorted(f"R{i}" for i in range(3, 10))
+    ev = [e for e in records.read("ledger/events.jsonl") if e["event"] == "planner_degraded"]
+    assert ev and ev[0]["rules_added_by_harness"] == sorted(f"R{i}" for i in range(3, 10))
+
+
+def test_planner_stops_when_policy_values_fail_and_treats_cut_off_as_unusable(monkeypatch):
+    import pytest
+
+    async def chat(messages, purpose, **k):     # parses, but was cut off: not trusted
+        return _reply('{"params": {"fee": 8}}', "length")
+    monkeypatch.setattr(planner.llm, "chat", chat)
+    with pytest.raises(planner.llm.LLMError):
+        asyncio.run(planner.plan("p", MOLD))
+    assert [e["event"] for e in records.read("ledger/events.jsonl")].count("planner_reply_unusable") == 2
 
 
 def test_expected_read_call_matches_any_call_and_changes_still_need_an_effect():
@@ -152,3 +176,74 @@ def test_planner_never_retries_around_the_kill_switch(monkeypatch):
     with pytest.raises(planner.llm.BudgetStop):
         asyncio.run(planner.plan("p", MOLD))
     assert calls == ["planner.params"]
+
+
+def test_try_delivery_reports_why_a_crashed_trial_did_not_run(monkeypatch, tmp_path):
+    from harness.core import isolation
+    monkeypatch.setattr(isolation, "run", lambda *a, **k: isolation.Outcome(-1, "", "subprocess (no isolation)"))
+    wd = _wd(tmp_path, "")
+    (wd / "world_tools.json").write_text("{broken")       # the trial crashes before writing its result
+    out = builder.try_delivery(wd, {"delivery": {}})
+    assert out.startswith("the trial did not run") and "JSONDecodeError" in out
+
+
+def test_examiner_retry_pass_asks_for_fewer_checks():
+    assert examiner._how_many({"text": "notes"}, False) == "2 to 4 compact checks"
+    assert examiner._how_many({"text": "send a note"}, True) == "exactly 1 short check"
+    assert examiner._how_many({"text": "refund above the limit"}, True) == "exactly 2 short checks"
+
+
+def test_live_world_waits_out_a_short_outage(monkeypatch):
+    from harness import world as wmod
+    fails = {"n": 0}
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def call_tool(self, tool, args):
+            fails["n"] += 1
+            if fails["n"] <= 7:                         # longer than the fixed 4 retries
+                raise wmod.WorldError(tool, "503 Service Unavailable", True)
+            return SimpleNamespace(is_error=False, structured_content={"ok": True}, content=[])
+
+    async def no_sleep(s):
+        return None
+    monkeypatch.setattr(wmod.asyncio, "sleep", no_sleep)
+    short = wmod.World("http://x", "t")
+    short._schemas = {}
+    monkeypatch.setattr(short, "_client", lambda: FakeClient())
+    import pytest
+    with pytest.raises(wmod.WorldError):                # harness-side default: fixed retries only (as before)
+        asyncio.run(short.call("helpdesk_get_ticket", {}))
+    assert fails["n"] == 5
+    fails["n"] = 0
+    clock = {"t": 0.0}
+    monkeypatch.setattr(wmod.time, "monotonic", lambda: clock.__setitem__("t", clock["t"] + 3) or clock["t"])
+    live = wmod.World("http://x", "t", transient_window_s=150)
+    live._schemas = {}
+    monkeypatch.setattr(live, "_client", lambda: FakeClient())
+    assert asyncio.run(live.call("helpdesk_get_ticket", {})) is not None and fails["n"] == 8
+
+
+def test_runtime_guard_uses_the_approval_limit_in_force(monkeypatch, tmp_path):
+    import importlib
+
+    import yaml
+    (tmp_path / "mold").mkdir()
+    (tmp_path / "mold" / "mold.yaml").write_text(yaml.safe_dump({
+        "guards": {"approval_limit": 250, "money_tools": ["payments_refund"], "amount_arg": "amount"},
+        "policy": {"versions": [{"effective_from": None, "params": {}},
+                                {"effective_from": "2026-12-14T14:00:00Z", "params": {"approval_limit": 150}}]}}))
+    monkeypatch.setenv("APP_DIR", str(tmp_path))
+    monkeypatch.setenv("APP_STATE_DIR", str(tmp_path))
+    from harness.runtime import agent_app
+    app = importlib.reload(agent_app)
+    before, after = "2026-12-14T09:00:00Z", "2026-12-14T15:00:00Z"
+    assert app.guard("payments_refund", {"amount": 200}, "ticket.created", {}, None, before) is None
+    assert "REFUSED" in app.guard("payments_refund", {"amount": 200}, "ticket.created", {}, None, after)
+    assert app.guard("payments_refund", {"amount": 150}, "ticket.created", {}, None, after) is None
+    assert '"approval_limit": 150' in app.system_prompt(after) and "worksheet" in app.system_prompt(after)

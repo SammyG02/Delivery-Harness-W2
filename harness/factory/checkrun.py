@@ -43,6 +43,10 @@ def _matches(effect: dict[str, Any], want: dict[str, Any]) -> bool:
                for k, v in (want.get("args") or {}).items() if k != "idempotency_key")
 
 
+def _shown(e: dict[str, Any]) -> dict[str, Any]:
+    return {"tool": e["tool"], **{k: v for k, v in e["args"].items() if k != "idempotency_key"}}
+
+
 def _changes(schemas: dict[str, Any], tool: Any) -> bool:
     """A tool that changes something takes an idempotency key; a read tool does not. An expected read is
     matched against every call the app made, a change against the recorded side effects."""
@@ -81,15 +85,16 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
                 problems.append(f"step {i}: status {(res or {}).get('status')} not in {want_status}")
                 public.append(f"a {d.get('kind')} delivery ended with status {(res or {}).get('status')}, "
                               f"which the rule does not allow here")
-            seen = [{'tool': e['tool'], **{k: v for k, v in e['args'].items() if k != 'idempotency_key'}}
-                    for e in new]
+            seen = [_shown(e) for e in new]
+            seen_reads = [_shown(e) for e in reads]
             for want in exp.get("effects") or []:
-                pool = new if _changes(schemas, want.get("tool")) else reads
+                is_change = _changes(schemas, want.get("tool"))
+                pool, did = (new, seen) if is_change else (reads, seen_reads)
                 if not any(_matches(e, want) for e in pool):
+                    what = "changes" if is_change else "calls"
                     public.append(f"a {d.get('kind')} delivery did not lead to the required {want.get('tool')} "
-                                  f"call with the right arguments; the app did: {seen}")
-                    problems.append(f"step {i}: expected {want.get('tool')} {want.get('args') or ''}; "
-                                    f"got {[{'tool': e['tool'], **{k: v for k, v in e['args'].items() if k != 'idempotency_key'}} for e in new]}")
+                                  f"call with the right arguments; the app's {what}: {did}")
+                    problems.append(f"step {i}: expected {want.get('tool')} {want.get('args') or ''}; got {did}")
             for bad in exp.get("forbid") or []:
                 if any(_matches(e, bad) for e in new):
                     problems.append(f"step {i}: must not call {bad.get('tool')} {bad.get('args') or ''}")
