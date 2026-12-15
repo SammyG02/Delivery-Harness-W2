@@ -30,6 +30,11 @@ class ReplayWorld:
         self.calls.append({"tool": tool, "args": args})
         if tool not in self._schemas:
             raise WorldError(tool, "unknown tool")
+        # like the real world's MCP server: a call without a required argument is refused (extra ones are ignored)
+        missing = [r for r in (self._schemas.get(tool) or {}).get("required") or [] if r not in args]
+        if missing:
+            self.calls.append({"tool": tool, "args": args, "refused": f"missing {missing}"})
+            raise WorldError(tool, f"validation error: missing required arguments {missing}")
         key = args.get("idempotency_key")
         if key and key in self._keys:
             return self._keys[key]

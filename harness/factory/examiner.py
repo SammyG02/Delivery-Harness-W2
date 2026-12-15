@@ -38,8 +38,9 @@ FORMAT_RULES = """Format rules (checks that break them are rejected):
   A ticket's status (solved, waiting_on_customer, with_person, ...) is checked as an effect: the call to the tool
   that sets it, with the status as an argument.
 - Never put idempotency_key in expected arguments: the app host makes those keys.
-- For text arguments (replies, notes, messages) give only a short fragment that must appear in the text, such as
-  the rule id "R1" or "$172.00", never a whole sentence.
+- For text the customer reads (replies) give only a short fragment that must appear in it, such as the rule id
+  "R1" or "$172.00", never a whole sentence. Do not expect wording in internal text arguments (reason, summary,
+  note titles): no rule asks for it. Expect their amounts and ids only.
 - {units}
 - A delivery's payload holds only the fields the mold's event_kinds list for that kind (when listed). Facts the
   app must look up (order numbers, amounts, items, reasons) go in the fixtures, for example the order number
@@ -56,6 +57,21 @@ def format_rules(mold: dict[str, Any]) -> str:
              f"them: whole numbers, {f} per currency unit (for example $172.00 is {172 * f}; $43.43 is {4343 * f // 100}). "
              f"Policy values and amounts in reply text stay in currency (\"$172.00\").")
     return FORMAT_RULES.replace("{units}", units)
+
+
+def tool_problems(check: dict[str, Any], tool_names: set[str]) -> list[str]:
+    """Rehearsal 5: a check expected `helpdesh_reply` (a typo); it could never pass. Every tool a check names
+    (fixtures, expected and forbidden calls) must be one of the world's tools."""
+    probs = []
+    for t in (check.get("fixtures") or {}):
+        if t not in tool_names:
+            probs.append(f"fixture for unknown tool {t!r}; the world's tools are {sorted(tool_names)}")
+    for i, step in enumerate(check.get("steps") or []):
+        exp = step.get("expect") or {}
+        for e in (exp.get("effects") or []) + (exp.get("forbid") or []):
+            if isinstance(e, dict) and e.get("tool") not in tool_names:
+                probs.append(f"step {i}: unknown tool {e.get('tool')!r}; use the exact names of the world's tools")
+    return probs
 
 
 def money_unit_problems(check: dict[str, Any], mold: dict[str, Any]) -> list[str]:
@@ -205,7 +221,7 @@ Reply with JSON only, in this shape:
                 if not isinstance(c, dict) or not c.get("steps"):
                     continue
                 problems = format_problems(c) + fixture_shape_problems(c, samples) + payload_problems(c, specs) + \
-                    money_unit_problems(c, mold)
+                    money_unit_problems(c, mold) + tool_problems(c, {t["name"] for t in tools})
                 if problems and not retry:
                     notes.setdefault(rule.get("id"), []).extend(problems)
                     continue        # rejected: retried once in the second pass with the problems named

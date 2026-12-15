@@ -653,3 +653,31 @@ def test_builds_stop_before_the_live_reserve(tmp_path, monkeypatch):
     assert llm.lane_for("app.read") == "build"
     monkeypatch.delenv("HARNESS_LANE")
     assert llm.lane_for("app.read") == "live" and llm.lane_for("builder") == "build"
+
+
+def test_checks_do_not_demand_wording_in_internal_fields():
+    from harness.factory.checkrun import _matches
+    effect = {"tool": "payments_credit_line", "args": {"amount": 12000, "reason": "late return store credit"}}
+    assert _matches(effect, {"tool": "payments_credit_line", "args": {"amount": 12000, "reason": "R2"}})
+    assert not _matches(effect, {"tool": "payments_credit_line", "args": {"amount": 13200, "reason": "R2"}})
+    reply = {"tool": "helpdesk_reply", "args": {"text": "Store credit under R2."}}
+    assert _matches(reply, {"tool": "helpdesk_reply", "args": {"text": "R2"}})
+    assert not _matches(reply, {"tool": "helpdesk_reply", "args": {"text": "R5"}})
+
+
+def test_gate_flaws_from_rehearsal_5():
+    from harness.apphost.replay import ReplayWorld
+    from harness.factory.checkrun import _matches
+    from harness.world import WorldError
+    # a phrase in subject is wording; an id in subject is still checked
+    e = {"tool": "teamchat_request_approval", "args": {"amount": 30000, "subject": "ticket T-9 refund"}}
+    assert _matches(e, {"tool": "teamchat_request_approval", "args": {"amount": 30000, "subject": "Refund HT-R10B"}})
+    assert not _matches(e, {"tool": "teamchat_request_approval", "args": {"subject": "T-10"}})
+    # a check naming a tool the world does not have is rejected
+    check = {"steps": [{"expect": {"effects": [{"tool": "helpdesh_reply"}]}}]}
+    assert examiner.tool_problems(check, {"helpdesk_reply"})
+    # the replay world refuses a call without a required argument, as the real MCP server does
+    w = ReplayWorld({}, {"teamchat_request_approval": {"properties": {"amount": {}, "reason": {}},
+                                                       "required": ["amount", "reason"]}})
+    with pytest.raises(WorldError):
+        asyncio.run(w.call("teamchat_request_approval", {"amount": 1}))

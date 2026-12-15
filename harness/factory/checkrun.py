@@ -45,11 +45,35 @@ def _num_eq(a: Any, b: Any) -> bool:
         return actual == want
 
 
+# Free-text arguments the customer never reads (an internal reason, a summary, a note's title). Rehearsal 5:
+# the app credited exactly the right amount, but the check also wanted "R2" inside the internal `reason`, which
+# no rule asks for (the client wants the rule named to the customer, in the reply). The wording of these is
+# not checked; their numbers and ids still are.
+INTERNAL_TEXT_ARGS = {"reason", "summary", "memo", "comment", "description", "title", "label"}
+
+
+def _is_number(v: Any) -> bool:
+    try:
+        float(v)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
 def _matches(effect: dict[str, Any], want: dict[str, Any]) -> bool:
     if effect["tool"] != want.get("tool"):
         return False
     return all(k in effect["args"] and _num_eq(effect["args"][k], v)
-               for k, v in (want.get("args") or {}).items() if k != "idempotency_key")
+               for k, v in (want.get("args") or {}).items()
+               if k != "idempotency_key" and not _wording_only(k, v))
+
+
+def _wording_only(key: str, value: Any) -> bool:
+    """Internal wording is not checked: free text in internal fields, and a phrase (not an id) in `subject`."""
+    k = key.lower()
+    if _is_number(value):
+        return False
+    return k in INTERNAL_TEXT_ARGS or (k == "subject" and " " in str(value).strip())
 
 
 def _shown(e: dict[str, Any]) -> dict[str, Any]:
