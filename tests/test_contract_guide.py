@@ -553,3 +553,63 @@ def test_approval_flow_in_cents_pays_once_whichever_path_the_decision_takes(tmp_
     refunds = [e for e in world.effects if e["tool"] == "payments_refund"]
     assert a["status"] == "handled" and "already handled" in b["summary"] and polled == []
     assert len(refunds) == 1 and refunds[0]["args"]["amount"] == 41200
+
+
+def test_upstream_rate_limit_benches_the_model_for_minutes(monkeypatch):
+    from harness.models import llm
+
+    class Resp:
+        status_code, headers, text = 429, {}, '{"error":{"metadata":{"raw":"x is temporarily rate-limited upstream"}}}'
+
+    class Client:
+        def __init__(self, *a, **k): ...
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, *a, **k): return Resp()
+    monkeypatch.setattr(llm.httpx, "AsyncClient", Client)
+    monkeypatch.setattr(llm, "take_request", lambda *a, **k: 1)
+    llm._cooldown.clear()
+    ep = llm.Endpoint("t", "http://x", "k", free_only=False, rpm=600)
+    with pytest.raises(llm.LLMError):
+        asyncio.run(llm.chat([{"role": "user", "content": "hi"}], purpose="t", endpoint=ep, models=["glm:free"],
+                             timeout_s=3))
+    assert llm._cooldown["glm:free"] - time.monotonic() > 200   # benched for ~5 min, not a few seconds
+
+
+def test_builder_listing_shows_library_paths_and_steps_cap_thinking(tmp_path):
+    from harness.factory import builder
+    out = builder._do(tmp_path, "list_files", {"path": "harness/apphost"}, builder.BuildResult("b", tmp_path, False, ""))
+    assert "harness/apphost/context.py" in out and "Library (read-only" in out
+    assert "reasoning_tokens=3000" in (config.ROOT / "harness" / "factory" / "builder.py").read_text()
+
+
+def test_gate_reads_each_text_once_and_never_releases_a_partial_run(tmp_path, monkeypatch):
+    from harness.factory import checkrun, gate
+    calls = []
+
+    class Ctx:
+        async def read(self, text, fields, instructions=""):
+            calls.append(text)
+            return {"intent": "refund"}
+    cache = checkrun.ReaderCache(str(tmp_path / "cache.json"))
+    for _ in range(3):                      # a money check run 3 times
+        c = Ctx()
+        cache.wrap(c)
+        assert asyncio.run(c.read("my jacket is too big", {"intent": {}})) == {"intent": "refund"}
+    again = checkrun.ReaderCache(str(tmp_path / "cache.json"))   # the next build round
+    c = Ctx()
+    again.wrap(c)
+    asyncio.run(c.read("my jacket is too big", {"intent": {}}))
+    assert len(calls) == 1
+    # a gate whose check run stopped part-way never releases, even if every finished check passed
+    out = tmp_path / "staging" / "gate-v1"
+    out.mkdir(parents=True)
+    (out / "result.json").write_text(json.dumps({"complete": False, "results": [
+        {"id": "C1", "rules": ["R1"], "money": False, "ok": True, "problems": [], "public": []}]}))
+
+    class Iso:
+        mode, output = "docker", ""
+    monkeypatch.setattr(gate.isolation, "run", lambda *a, **k: Iso())
+    (tmp_path / "staging" / "app").mkdir()
+    g = gate.run("p", "v1", tmp_path / "staging" / "app", tmp_path / "c.json", tmp_path / "t.json", "sha")
+    assert not g.released and g.passed == 1
