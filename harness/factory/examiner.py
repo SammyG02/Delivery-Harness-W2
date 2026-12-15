@@ -31,7 +31,7 @@ SHAPE = """{"checks": [{"id": "C-R1-a", "rules": ["R1"], "money": true, "title":
                "<approval tool>": [{"returns": {"approval_id": "AP-1"}}]},
   "steps": [{"delivery": {"kind": "ticket.created", "virtual_now": "2026-12-14T09:00:00Z", "payload": {}},
              "expect": {"delivery_status": ["handled"],
-                        "effects": [{"tool": "<tool>", "args": {"amount": 172.0, "body": "R1"}}],
+                        "effects": [{"tool": "<tool>", "args": {"amount": 172.0, "<text arg>": "R1"}}],
                         "forbid": [{"tool": "<money tool>"}]}}]}]}"""
 FORMAT_RULES = """Format rules (checks that break them are rejected):
 - "delivery_status" is the app's answer to the delivery and can only be "handled", "deferred" or "rejected".

@@ -308,7 +308,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
                                           order.get("client_name", ""), view, tools, brief, time_cap_s=cap)
     samples = await explorer.sample(factory, product_id, tools, brief, view, conv.transcript())
     _save_surface(product_id, brief, samples)
-    mold = discovery.settle_money(mold, brief, samples)   # does the world count money in cents? (in code)
+    mold = discovery.settle_money(mold, brief, samples, tools)   # does the world count money in cents? (in code)
     # the world's own value wins; the mold's (written by a model) is only a fallback
     deadline = (view.get("delivery_deadline_s") if isinstance(view, dict) else None) or mold.get("delivery_deadline_s")
     if deadline:

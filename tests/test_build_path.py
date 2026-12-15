@@ -165,7 +165,9 @@ def test_fake_world_serves_the_brief_in_view():
         v = asyncio.run(world.world.call_tool("view", {})).structured_content
     finally:
         world._who.reset(tok)
-    assert "ticket.created" in v["brief"] and '"ticket_id"' in v["brief"] and "cents" in v["brief"]
+    assert "ticket.created" in v["brief"] and '"ticket_id"' in v["brief"]
+    tools = asyncio.run(world.world.list_tools())   # like the real world: the unit is in the payments tools
+    assert any("minor units" in (t.description or "") for t in tools if t.name == "payments_get_order")
 
 
 def test_planner_never_retries_around_the_kill_switch(monkeypatch):

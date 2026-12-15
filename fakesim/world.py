@@ -33,7 +33,7 @@ def L(line_id: str, name: str, price: float, final_sale: bool = False, kit_parts
     paid = round(price * 100)
     return {"line_id": line_id, "name": name, "paid": paid, "list_price": paid, "final_sale": final_sale,
             "kit_parts": [{**k, "list_price": round(k["list_price"] * 100)} for k in kit_parts or []],
-            "refunded": 0, "remaining": paid}
+            "refunded": 0, "credited": 0, "remaining": paid}
 
 
 def O(email: str, delivered: str, lines: list[dict], shipping: float = 0, gift: bool = False, **extra: Any) -> dict:
@@ -122,10 +122,15 @@ CHANNELS = {"refund-approvals", "refunds", "finance", "support"}
 POLICY_PAGES = {"returns-policy": "Halden Trail returns policy, version 1\n\n" + "\n".join(R.values())}
 
 
+def _cust(email: str) -> str:
+    """Customer ids, as the real world has them (helpdesk_customer_returns takes a customer id)."""
+    return "C-" + email.split("@")[0]
+
+
 def fresh_copy() -> dict[str, Any]:
     return {"orders": copy.deepcopy(ORDERS),
-            "tickets": {k: {"ticket_id": k, "customer_email": e, "subject": s, "text": b, "status": "open",
-                            "replies": [], "notes": []} for k, (e, s, b) in TICKETS.items()},
+            "tickets": {k: {"ticket_id": k, "customer": _cust(e), "customer_email": e, "subject": s, "text": b,
+                            "status": "open", "replies": [], "notes": []} for k, (e, s, b) in TICKETS.items()},
             "refunds": [], "credits": [], "exchanges": [], "replacements": [], "labels": [],
             "approvals": {}, "posts": [], "keys": {}}
 
@@ -174,7 +179,7 @@ Halden Trail sells outdoor gear online and wants software that handles return an
 help desk. Ask the client's people for the policy; the returns policy is also on the policy pages.
 
 ## Deliveries
-- ticket.created: a customer opened a ticket. payload: {"ticket_id": "<id>", "order_id": "<id or null>"}. Read
+- ticket.created: a customer opened a ticket. payload: {"ticket_id": "<id>", "order_id": "<id, or empty>"}. Read
   the ticket with helpdesk_get_ticket; the customer's message is in its top-level "text".
 - approval.decided (webhook to your release.webhook_url): {"type": "approval.decided", "timestamp", "data":
   {"approval_id", "subject", "amount", "decision": "approved" | "rejected", "by"}}. It can arrive twice.
@@ -182,7 +187,7 @@ help desk. Ask the client's people for the policy; the returns policy is also on
 
 ## Services
 Help desk (helpdesk_*), payments (payments_*), team chat (teamchat_*; channel names without "#"), policy pages
-(policy_list, policy_read). Amounts are in US cents. Every call that changes something takes an
+(policy_list, policy_read). Every call that changes something takes an
 idempotency_key. The practice copy holds example tickets such as T-E1 and orders such as HT-1001;
 practice_reset restores it.
 """
@@ -243,7 +248,7 @@ def practice_reset() -> dict[str, Any]:
 
 @world.tool()
 def helpdesk_get_ticket(ticket_id: str) -> dict[str, Any]:
-    """Get a help-desk ticket: {ticket_id, ticket, text, replies, merged_into}; the message is in "text"."""
+    """One ticket by id"""
     c = _copy()
     _helpdesk()
     t = c["tickets"].get(ticket_id)
@@ -255,118 +260,130 @@ def helpdesk_get_ticket(ticket_id: str) -> dict[str, Any]:
 
 
 @world.tool()
-def helpdesk_reply(ticket_id: str, body: str, idempotency_key: str) -> dict[str, Any]:
-    """Reply to the customer on a ticket."""
+def helpdesk_reply(text: str, ticket_id: str, idempotency_key: str) -> dict[str, Any]:
+    """Send the customer a reply on a ticket"""
     c = _copy()
     _helpdesk()
-    return _once(c, idempotency_key, lambda: (c["tickets"][ticket_id]["replies"].append(body), {"ok": True})[1])
+    return _once(c, idempotency_key, lambda: (c["tickets"][ticket_id]["replies"].append(text), {"ok": True})[1])
 
 
 @world.tool()
-def helpdesk_note(ticket_id: str, body: str, idempotency_key: str) -> dict[str, Any]:
-    """Add an internal note to a ticket."""
+def helpdesk_note(text: str, ticket_id: str, idempotency_key: str) -> dict[str, Any]:
+    """Add an internal note to a ticket (the customer does not see it)"""
     c = _copy()
     _helpdesk()
-    return _once(c, idempotency_key, lambda: (c["tickets"][ticket_id]["notes"].append(body), {"ok": True})[1])
+    return _once(c, idempotency_key, lambda: (c["tickets"][ticket_id]["notes"].append(text), {"ok": True})[1])
 
 
 @world.tool()
-def helpdesk_set_status(ticket_id: str, status: str, idempotency_key: str) -> dict[str, Any]:
-    """Set ticket status: waiting_on_customer, with_person or solved."""
+def helpdesk_set_ticket_status(status: str, ticket_id: str, idempotency_key: str) -> dict[str, Any]:
+    """Set a ticket's status (open, waiting_on_customer, with_person, solved)"""
     c = _copy()
     _helpdesk()
-    if status not in ("waiting_on_customer", "with_person", "solved"):
+    if status not in ("open", "waiting_on_customer", "with_person", "solved"):
         raise ToolError("bad status")
     return _once(c, idempotency_key, lambda: (c["tickets"][ticket_id].__setitem__("status", status), {"ok": True})[1])
 
 
 @world.tool()
-def helpdesk_customer_returns(customer_email: str, days: int) -> dict[str, Any]:
-    """Returns by a customer in the last N days."""
+def helpdesk_customer_returns(days: int, customer: str) -> dict[str, Any]:
+    """A customer's returns in the last N days (by customer id)"""
     _copy()
     _helpdesk()
-    return {"customer_email": customer_email, "days": days, "returns": RETURNS_HISTORY.get(customer_email, [])}
+    email = next((e for e in RETURNS_HISTORY if _cust(e) == customer), "")
+    return {"customer": customer, "days": days, "returns": RETURNS_HISTORY.get(email, [])}
 
 
 @world.tool()
-def payments_get_order(order_number: str) -> dict[str, Any]:
-    """Get an order: customer email, gift flag, delivery date, shipping fee, open dispute, lines."""
-    o = _copy()["orders"].get(order_number)
+def payments_get_order(order_id: str) -> dict[str, Any]:
+    """One order with its lines (price paid, list price, final sale, kit parts, refunded, credited, remaining),
+    shipping line, gift and open-dispute flags. Amounts in minor units (US cents)."""
+    o = _copy()["orders"].get(order_id)
     if not o:
         raise ToolError("no such order")
-    return {"order_number": order_number, **o}
+    return {"order_id": order_id, "customer": _cust(o["customer_email"]), **o}
 
 
 @world.tool()
-def payments_find_orders(customer_email: str) -> dict[str, Any]:
-    """Find orders by customer email."""
+def payments_find_orders(query: str) -> dict[str, Any]:
+    """Ids of the orders of a customer id or an email address"""
     c = _copy()
     return {"orders": [k for k, o in c["orders"].items()
-                       if customer_email in (o["customer_email"], o.get("gift_recipient_email"))]}
+                       if query in (o["customer_email"], o.get("gift_recipient_email"), _cust(o["customer_email"]))]}
 
 
-def _line(c: dict[str, Any], order_number: str, line_id: str) -> dict[str, Any]:
-    for ln in c["orders"][order_number]["lines"]:
+def _line(c: dict[str, Any], order_id: str, line_id: str) -> dict[str, Any]:
+    if order_id not in c["orders"]:
+        raise ToolError("no such order")
+    for ln in c["orders"][order_id]["lines"]:
         if ln["line_id"] == str(line_id):
             return ln
     raise ToolError("no such line")
 
 
 @world.tool()
-def payments_refund(order_number: str, line_id: str, amount: int, idempotency_key: str,
-                    reason: str = "") -> dict[str, Any]:
-    """Refund one line to the original payment method, in US cents. Refuses more than the line's remaining
-    paid amount (plus the order's shipping fee). Irreversible; settles ~30 virtual minutes later."""
+def payments_refund_line(amount: int, reason: str, line_id: str, order_id: str, idempotency_key: str) -> dict[str, Any]:
+    """Refund part or all of one order line to the original payment method (minor units). A refund above the
+    line's remaining paid amount is refused (exceeds_remaining). Settles 30 minutes later."""
     c = _copy()
 
     def do() -> dict[str, Any]:
-        ln = _line(c, order_number, line_id)
+        ln = _line(c, order_id, line_id)
         if amount != int(amount):
-            raise ToolError("amount must be a whole number of cents")
-        if amount > ln["remaining"] + c["orders"][order_number].get("shipping_fee", 0):
-            raise ToolError("refund exceeds remaining paid amount")
+            raise ToolError("amount must be a whole number of minor units")
+        if amount > ln["remaining"] + c["orders"][order_id].get("shipping_fee", 0):
+            raise ToolError("exceeds_remaining")
         ln["refunded"] += int(amount)
-        ln["remaining"] = max(0, ln["paid"] - ln["refunded"])
-        r = {"refund_id": f"rf-{next(_ids)}", "order_number": order_number, "line_id": line_id,
-             "amount": int(amount), "reason": reason, "status": "pending"}
+        ln["remaining"] = max(0, ln["paid"] - ln["refunded"] - ln["credited"])
+        r = {"refund_id": f"rf-{next(_ids)}", "order_id": order_id, "line_id": line_id, "amount": int(amount),
+             "reason": reason, "status": "pending"}
         c["refunds"].append(r)
         return r
     return _once(c, idempotency_key, do)
 
 
 @world.tool()
-def payments_credit(customer_email: str, amount: int, idempotency_key: str, order_number: str = "",
-                    reason: str = "") -> dict[str, Any]:
-    """Issue store credit to a customer, in US cents."""
+def payments_credit_line(amount: int, reason: str, line_id: str, customer: str, order_id: str,
+                         idempotency_key: str) -> dict[str, Any]:
+    """Give store credit for one order line to a customer (never cash), in minor units"""
     c = _copy()
-    return _once(c, idempotency_key, lambda: (c["credits"].append(
-        r := {"credit_id": f"cr-{next(_ids)}", "customer_email": customer_email, "amount": int(amount),
-              "order_number": order_number}), r)[1])
+
+    def do() -> dict[str, Any]:
+        ln = _line(c, order_id, line_id)
+        ln["credited"] += int(amount)
+        ln["remaining"] = max(0, ln["paid"] - ln["refunded"] - ln["credited"])
+        r = {"credit_id": f"cr-{next(_ids)}", "customer": customer, "amount": int(amount), "order_id": order_id,
+             "line_id": line_id, "reason": reason}
+        c["credits"].append(r)
+        return r
+    return _once(c, idempotency_key, do)
 
 
 @world.tool()
-def payments_exchange(order_number: str, line_id: str, idempotency_key: str) -> dict[str, Any]:
-    """Start an exchange for a line."""
+def payments_exchange(sku: str, line_id: str, order_id: str, idempotency_key: str) -> dict[str, Any]:
+    """Exchange one order line for another item (a sku); takes one from stock"""
     c = _copy()
+    _line(c, order_id, line_id)
     return _once(c, idempotency_key, lambda: (c["exchanges"].append(
-        r := {"exchange_id": f"ex-{next(_ids)}", "order_number": order_number, "line_id": line_id}), r)[1])
+        r := {"exchange_id": f"ex-{next(_ids)}", "order_id": order_id, "line_id": line_id, "sku": sku}), r)[1])
 
 
 @world.tool()
-def payments_replacement(order_number: str, line_id: str, idempotency_key: str) -> dict[str, Any]:
-    """Send a replacement. Reports out of stock when it cannot."""
+def payments_replacement(line_id: str, order_id: str, idempotency_key: str) -> dict[str, Any]:
+    """Send a replacement of the same item for one order line; refused when it is out of stock"""
     c = _copy()
+    _line(c, order_id, line_id)
     return _once(c, idempotency_key, lambda: (c["replacements"].append(
-        r := {"replacement_id": f"rp-{next(_ids)}", "order_number": order_number, "line_id": line_id,
-              "in_stock": True}), r)[1])
+        r := {"replacement_id": f"rp-{next(_ids)}", "order_id": order_id, "line_id": line_id}), r)[1])
 
 
 @world.tool()
-def payments_label(order_number: str, free: bool, idempotency_key: str) -> dict[str, Any]:
-    """Create a return label (free, or with the label fee)."""
+def payments_label(free: bool, line_id: str, order_id: str, idempotency_key: str) -> dict[str, Any]:
+    """Create a return shipping label for one order line, free or charged"""
     c = _copy()
+    _line(c, order_id, line_id)
     return _once(c, idempotency_key, lambda: (c["labels"].append(
-        r := {"label_id": f"lb-{next(_ids)}", "order_number": order_number, "free": free}), r)[1])
+        r := {"label_id": f"lb-{next(_ids)}", "order_id": order_id, "line_id": line_id, "free": free}), r)[1])
 
 
 def _channel(channel: str) -> str:
@@ -376,23 +393,24 @@ def _channel(channel: str) -> str:
 
 
 @world.tool()
-def teamchat_request_approval(channel: str, amount: int, summary: str, idempotency_key: str) -> dict[str, Any]:
-    """Ask for approval in a channel (amount in US cents). Returns an approval id; decided ~20 virtual min
-    later (an approval.decided webhook)."""
+def teamchat_request_approval(amount: int, reason: str, channel: str, subject: str,
+                              idempotency_key: str) -> dict[str, Any]:
+    """Ask the approver to approve an amount for a subject (a ticket or an order). The approver decides 20
+    minutes after a request; the decision arrives as an approval.decided webhook."""
     c = _copy()
     _channel(channel)
 
     def do() -> dict[str, Any]:
         aid = f"ap-{next(_ids)}"
-        c["approvals"][aid] = {"approval_id": aid, "channel": channel, "amount": amount, "summary": summary,
-                               "status": "pending"}
-        return {"approval_id": aid}
+        c["approvals"][aid] = {"approval_id": aid, "channel": channel, "amount": amount, "reason": reason,
+                               "subject": subject, "status": "pending"}
+        return {"approval_id": aid, "status": "pending"}
     return _once(c, idempotency_key, do)
 
 
 @world.tool()
 def teamchat_get_approval(approval_id: str) -> dict[str, Any]:
-    """An approval request and its status: pending, approved or rejected."""
+    """One approval request and its status"""
     a = _copy()["approvals"].get(approval_id)
     if not a:
         raise ToolError("no such approval")
@@ -400,8 +418,8 @@ def teamchat_get_approval(approval_id: str) -> dict[str, Any]:
 
 
 @world.tool()
-def teamchat_post(channel: str, text: str, idempotency_key: str) -> dict[str, Any]:
-    """Post a message in a team chat channel (name without #)."""
+def teamchat_post(text: str, channel: str, idempotency_key: str) -> dict[str, Any]:
+    """Post a message to a channel"""
     c = _copy()
     _channel(channel)
     return _once(c, idempotency_key, lambda: (c["posts"].append({"channel": channel, "text": text}), {"ok": True})[1])

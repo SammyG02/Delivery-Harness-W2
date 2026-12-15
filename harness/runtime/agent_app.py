@@ -371,7 +371,7 @@ def _capture_approval(tool: str, args: dict[str, Any], result: Any, delivery: di
 
 def _case_key(payload: dict[str, Any], kind: str = "") -> str | None:
     for k in ("ticket_id", "case_id", "order_id", "id"):
-        if isinstance(payload.get(k), (str, int)):
+        if isinstance(payload.get(k), (str, int)) and str(payload[k]).strip():   # order_id may be "" (none given)
             return f"{k}:{payload[k]}"
     t = payload.get("ticket")
     if isinstance(t, dict):

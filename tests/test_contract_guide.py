@@ -337,7 +337,7 @@ def _check_fake_world(fw):
     assert "brief" in v and {"id", "display_name", "role", "suggested_questions"} <= set(v["people"][0])
     t = asyncio.run(fw.world.call_tool("helpdesk_get_ticket", {"ticket_id": "T-E1"})).structured_content
     assert t["text"].startswith("Order HT-1001") and t["ticket"]["text"] == ""
-    o = asyncio.run(fw.world.call_tool("payments_get_order", {"order_number": "HT-1004"})).structured_content
+    o = asyncio.run(fw.world.call_tool("payments_get_order", {"order_id": "HT-1004"})).structured_content
     assert o["lines"][0]["paid"] == 4500 and o["shipping_fee"] == 695
     with pytest.raises(Exception, match="channel_unknown"):   # the real world refuses "#"; our client strips it
         asyncio.run(fw.world.call_tool("teamchat_post", {"channel": "#refunds", "text": "x", "idempotency_key": "k"}))
@@ -620,3 +620,13 @@ def test_the_gate_reads_with_the_same_model_as_the_live_app(tmp_path):
     ctx, _ = make_ctx({"kind": "ticket.created"}, {}, {}, {}, tmp_path)
     assert ctx.reader_models == routing.route("reader")["models"]
     assert "nemotron-3-ultra" not in ctx.reader_models[0]
+
+
+
+def test_money_unit_from_a_tool_description_and_empty_ids_are_no_case(monkeypatch, tmp_path):
+    tools = [{"name": "payments_get_order", "description": "One order with its lines ... in minor units"}]
+    m = discovery.settle_money({}, "prices are in US dollars", {}, tools)
+    assert m["money"]["unit"] == "cents" and m["money"]["source"] == "tools"
+    app = _runtime(monkeypatch, tmp_path, "rules: []\n")
+    assert app._case_key({"order_id": "", "ticket_id": ""}, "ticket.created") is None
+    assert app._case_key({"ticket_id": "T-9", "order_id": ""}, "ticket.created") == "ticket_id:T-9"

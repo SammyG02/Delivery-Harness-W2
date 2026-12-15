@@ -43,7 +43,8 @@ async def handle(ctx: Ctx) -> dict:
 Policy values (limits, fees, caps) are in the client's currency, as the people said them. The world's tools
 may count money in minor units (mold `money.unit: cents`: an $180 item has `"paid": 18000`). Always convert
 at the edge: `price = ctx.from_world(line["paid"])`, compute in currency with `money()`, then pass
-`ctx.to_world(amount)` to every tool that takes an amount. `request_approval(..., amount=...)` takes the
+`ctx.to_world(amount)` to every tool that takes an amount. A delivery's id field may be empty (for example
+`order_id` when the customer gave none): then find it from the ticket, or ask the customer as the mold says. `request_approval(..., amount=...)` takes the
 currency amount (412.00); its `args` carry the world's units. Replies quote currency ("$172.00").
 
 ## Events that are not customer tickets
@@ -59,11 +60,12 @@ nothing twice. Team-chat channel names go without "#" (the host strips it if you
 
 ```python
 # RIGHT: a semantic key from stable ids. The host turns it into the idempotency key.
-await ctx.call("payments_refund", {"order_number": o, "line_id": l, "amount": float(amt)}, key=f"refund:{ticket}:{l}")
+# (REFUND_TOOL and the argument names are placeholders: use the exact names in world_tools.json)
+await ctx.call(REFUND_TOOL, {"order_id": o, "line_id": l, "amount": ctx.to_world(amt)}, key=f"refund:{ticket}:{l}")
 if not await ctx.already_done(f"refund:{ticket}:{l}"): ...
 
 # WRONG (the host refuses it): passing idempotency_key yourself, or any key built from time or request id.
-await ctx.call("payments_refund", {..., "idempotency_key": f"{ticket}-{ctx.virtual_now}"})
+await ctx.call(REFUND_TOOL, {..., "idempotency_key": f"{ticket}-{ctx.virtual_now}"})
 ```
 A re-sent request arrives with a new request id and a later time; only stable ids give the same key, so
 nothing happens twice. Ignore any key format written in the mold: the host owns idempotency.

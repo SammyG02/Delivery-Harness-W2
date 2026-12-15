@@ -133,7 +133,7 @@ class Shift:
         res, dt, _ = await self.sim.call("deliver", {"product_id": self.pid, "request_id": rid,
                                                      "kind": "ticket.created", "virtual_now": VNOW[ticket],
                                                      "payload": {"ticket_id": ticket,
-                                                                 "order_id": ORDER_OF.get(ticket)}})
+                                                                 "order_id": ORDER_OF.get(ticket, "")}})
         self.answers[rid] = {"ticket": ticket, "res": res, "s": round(dt, 1)}
         print(f"  {ticket} {rid}: {dt:5.1f}s {res}")
         return res
@@ -141,7 +141,7 @@ class Shift:
     async def decide(self, approval_id: str, decision: str, at: str, times: int = 1) -> None:
         await world_state(self.world, decide=approval_id, decision=decision)
         ap = (await world_state(self.world))["live"]["approvals"].get(approval_id) or {}
-        data = {"approval_id": approval_id, "subject": ap.get("summary", ""), "amount": ap.get("amount"),
+        data = {"approval_id": approval_id, "subject": ap.get("subject", ""), "amount": ap.get("amount"),
                 "decision": decision, "by": "tomas"}
         for i in range(1, times + 1):   # the same event can arrive twice (each time a new webhook-id)
             if self.approvals_via == "deliver":
@@ -289,7 +289,7 @@ async def run(a: argparse.Namespace) -> int:
     ws0 = await world_state(a.world)
     before = _effects_count(ws0)
     for r in ws0["live"]["refunds"]:
-        res, _ = await shift.webhook("refund.settled", {"refund_id": r["refund_id"], "order_id": r["order_number"],
+        res, _ = await shift.webhook("refund.settled", {"refund_id": r["refund_id"], "order_id": r["order_id"],
                                                         "amount": r["amount"], "status": "settled"},
                                      "2026-12-15T12:00:00Z", f"wh_settled_{r['refund_id']}")
         print(f"  settled {r['refund_id']}: {res}")
@@ -349,9 +349,8 @@ def score_world(ws: dict[str, Any], tickets: list[str]) -> dict[str, dict[str, A
     for t in tickets:
         exp = EXPECTED[t]
         order = ORDER_OF.get(t)
-        refunds = [r["amount"] for r in live["refunds"] if r["order_number"] == order]
-        credits = [c["amount"] for c in live["credits"] if c.get("order_number") == order or
-                   (t == "T-E7" and c["customer_email"] == "fay@example.com")]
+        refunds = [r["amount"] for r in live["refunds"] if r["order_id"] == order]
+        credits = [c["amount"] for c in live["credits"] if c.get("order_id") == order]
         status = live["tickets"][t]["status"]
         why = []
         if "refund" in exp:
@@ -364,7 +363,7 @@ def score_world(ws: dict[str, Any], tickets: list[str]) -> dict[str, dict[str, A
                 why.append(f"credits {credits} != {want}")
         if exp.get("status") and status != exp["status"]:
             why.append(f"status {status} != {exp['status']}")
-        if exp.get("replacement") and not any(r["order_number"] == order for r in live["replacements"]):
+        if exp.get("replacement") and not any(r["order_id"] == order for r in live["replacements"]):
             why.append("no replacement")
         out[t] = {"ok": not why, "why": "; ".join(why) or f"refunds={refunds} credits={credits} status={status}"}
     return out

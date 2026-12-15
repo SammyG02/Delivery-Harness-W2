@@ -223,17 +223,23 @@ def _money_values(x: Any, out: list[Any], key: str = "") -> list[Any]:
     return out
 
 
-def settle_money(mold: dict[str, Any], brief: str, samples: dict[str, Any]) -> dict[str, Any]:
+def settle_money(mold: dict[str, Any], brief: str, samples: dict[str, Any],
+                 tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Decide how the world's tools count money, from evidence, in code: Halden Trail's world counts US cents
     (contract guide), so "$180" arrives as 18000. Evidence in order: the brief says so; the sample amounts are
     all whole numbers and some are at least 1000; a sample amount has a fraction (currency). Without evidence the
     mold's own answer stays, else "currency" as a marked default."""
     m = dict(mold.get("money") or {}) if isinstance(mold.get("money"), dict) else {}
     vals = _money_values(samples, [])
-    says_cents = re.search(r"\b(in (us |usd |eur |gbp )?cents|minor units|amounts? (are )?(in|as) cents)\b",
-                           brief or "", re.I)
+    pattern = r"\b(in (us |usd |eur |gbp )?cents|minor units|amounts? (are )?(in|as) cents)\b"
+    says_cents = re.search(pattern, brief or "", re.I)
+    # the Halden world says it in the payments component itself ("... return labels, in minor units")
+    tool_says = next((t["name"] for t in tools or [] if re.search(pattern, t.get("description") or "", re.I)), None)
     if says_cents:
         m.update(unit="cents", source="brief", default=False, reason="the world's brief says amounts are in cents")
+    elif tool_says:
+        m.update(unit="cents", source="tools", default=False,
+                 reason=f"the world's tool {tool_says} says amounts are in minor units")
     elif vals and all(float(v).is_integer() for v in vals) and max(abs(float(v)) for v in vals) >= 1000:
         m.update(unit="cents", source="samples", default=False,
                  reason=f"every money amount in the practice data is a whole number, up to {max(vals)}")
