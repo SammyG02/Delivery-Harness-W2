@@ -29,7 +29,7 @@ class GateResult:
 
 
 def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_file: Path,
-        checks_sha: str, repeat_money: int = 3, timeout_s: int = 1200) -> GateResult:
+        checks_sha: str, repeat_money: int = 3, timeout_s: int = 2400) -> GateResult:
     app_dir, checks_file, tools_file = app_dir.resolve(), checks_file.resolve(), tools_file.resolve()
     out = app_dir.parent / f"gate-{version}.json"
     outdir = app_dir.parent / f"gate-{version}"
@@ -46,13 +46,18 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
         mounts=[isolation.Mount(app_dir, "/app"), isolation.Mount(checks_file.parent, "/checks"),
                 isolation.Mount(tools_file, "/tools.json"), isolation.Mount(rate_dir, "/data/rate", read_only=False)],
         env={"PYTHONPATH": "/app:/opt/harness", "HARNESS_DATA": "/data", "HARNESS_RECORDS": "/work/records",
-             "HOME": "/work", "HARNESS_NO_DOTENV": "1", **model_env})
+             "HOME": "/work", "HARNESS_NO_DOTENV": "1", **model_env,
+             # one reading per customer text, kept across build rounds; unstarted checks stop before the timeout
+             "HARNESS_READER_CACHE": f"/data/rate/reader-cache-{product_id}.json",
+             "HARNESS_CHECK_BUDGET_S": str(max(60, timeout_s - 180))})
     mode = iso.mode
     if iso.mode == "docker":
         out = outdir / "result.json"
     else:
         env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": f"{app_dir}:{config.ROOT}", "HARNESS_NO_DOTENV": "1",
-               "HARNESS_RECORDS": str(config.DATA / "gate-records"), "HARNESS_DATA": str(config.DATA), **model_env}
+               "HARNESS_RECORDS": str(config.DATA / "gate-records"), "HARNESS_DATA": str(config.DATA), **model_env,
+               "HARNESS_READER_CACHE": str(rate_dir / f"reader-cache-{product_id}.json"),
+               "HARNESS_CHECK_BUDGET_S": str(max(60, timeout_s - 180))}
         try:
             subprocess.run([sys.executable, "-m", "harness.factory.checkrun", str(app_dir), str(checks_file),
                             str(tools_file), str(out), "--repeat-money", str(repeat_money)],
@@ -68,13 +73,17 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
     other = [r for r in results if not r["money"]]
     money_failed = [r["id"] for r in money if not r["ok"]]
     other_rate = (sum(r["ok"] for r in other) / len(other)) if other else 1.0
-    released = bool(results) and not data.get("import_error") and not money_failed and other_rate >= OTHER_PASS_RATE
+    not_run = sum(1 for r in results if r.get("not_run"))
+    complete = data.get("complete", True) and not not_run   # a partial run (timeout) never releases
+    released = (bool(results) and complete and not data.get("import_error") and not money_failed
+                and other_rate >= OTHER_PASS_RATE)
     feedback = _feedback(results, data.get("import_error"))
     records.append("ledger/gate.jsonl", {
         "at": records.now_iso(), "product": product_id, "version": version, "checks_commit": checks_sha,
         "released": released, "passed": sum(r["ok"] for r in results), "total": len(results),
         "money_checks": len(money), "money_failed": money_failed, "other_pass_rate": round(other_rate, 3),
         "repeat_money": repeat_money, "import_error": data.get("import_error"), "isolation": mode,
+        "complete": complete, "not_run": not_run, "reader_calls": data.get("reader_calls"),
         "failed": [{"id": r["id"], "rules": r["rules"], "problems": r["problems"][:3]} for r in results if not r["ok"]]})
     return GateResult(released, sum(r["ok"] for r in results), len(results), money_failed, feedback, results)
 
@@ -99,8 +108,12 @@ def _feedback(results: list[dict[str, Any]], import_error: str | None) -> str:
             if p not in groups.setdefault(rules, []) and len(groups[rules]) < FEEDBACK_PER_RULE:
                 groups[rules].append(p)
     passed = sum(1 for r in results if r["ok"])
+    not_run = sum(1 for r in results if r.get("not_run"))
     lines = ["# Gate findings", "", (f"{passed} of {len(results)} checks passed. These behaviours did not match "
                                       "the client's rules (most failures first):"), ""]
+    if not_run:
+        lines[2] += (f" ({not_run} checks could not be run in time: make each delivery finish quickly and call "
+                     f"ctx.read at most once per delivery.)")
     for rules in sorted(groups, key=lambda k: -failed[k]):
         lines.append(f"## {rules} ({failed[rules]} failing)")
         lines += [f"- {p[:600]}" for p in groups[rules]]

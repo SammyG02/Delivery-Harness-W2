@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,7 +46,8 @@ def run(cmd: list[str], *, workdir: Path, mounts: list[Mount], env: dict[str, st
     """Run `cmd` inside a container (cwd = /work = workdir). Paths in cmd must be container paths when
     Docker is used; `fallback_env` / host paths are used for the subprocess fallback by the caller."""
     if docker_available():
-        args = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}", "--workdir", "/work",
+        name = f"harness-{uuid.uuid4().hex[:12]}"
+        args = ["docker", "run", "--rm", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}", "--workdir", "/work",
                 "--memory", "1g", "--cpus", "1", "--pids-limit", "256",
                 "-v", f"{workdir}:/work:rw", "-v", f"{config.ROOT / 'harness'}:/opt/harness/harness:ro",
                 "-v", f"{config.ROOT / 'routing.yaml'}:/opt/harness/routing.yaml:ro"]
@@ -60,5 +62,7 @@ def run(cmd: list[str], *, workdir: Path, mounts: list[Mount], env: dict[str, st
             p = subprocess.run(args, capture_output=True, text=True, timeout=timeout_s)
             return Outcome(p.returncode, (p.stdout + p.stderr)[-6000:], "docker")
         except subprocess.TimeoutExpired:
+            # rehearsal 4: the client timed out but the container kept running (and spending model requests)
+            subprocess.run(["docker", "kill", name], capture_output=True, timeout=30, check=False)
             return Outcome(124, f"timed out after {timeout_s}s", "docker")
     return Outcome(-1, "", "subprocess (no isolation)")   # caller runs its own subprocess fallback

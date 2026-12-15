@@ -494,3 +494,62 @@ def test_builder_reads_by_lines_when_asked(tmp_path):
     out = builder._do(tmp_path, "read_file", {"path": "a.py", "offset": 3, "limit": "2"}, builder.BuildResult("b", tmp_path, False, ""))
     assert "    3  line3" in out and "    4  line4" in out and "line5" not in out and "6 more lines" in out
     assert builder._do(tmp_path, "read_file", {"path": "a.py"}, builder.BuildResult("b", tmp_path, False, "")).startswith("line1")
+
+
+def test_approval_flow_in_cents_pays_once_whichever_path_the_decision_takes(tmp_path, monkeypatch):
+    """Ticket over the limit -> approval requested (deferred) -> the decision arrives by webhook, again by
+    webhook (new id), and by the backup poll: exactly one refund of 41200 cents."""
+    import importlib
+    import sys
+    import types
+    from harness.apphost.replay import ReplayWorld
+    from harness.apphost.state import State
+    (tmp_path / "mold").mkdir()
+    (tmp_path / "mold" / "mold.yaml").write_text(
+        "money: {unit: cents}\nguards: {money_tools: [payments_refund], approval_tool: teamchat_request_approval}\n"
+        "policy: {params: {approval_limit: 250}}\n")
+    handlers = types.ModuleType("app.handlers")   # a tiny handler written for this test (harness test code)
+
+    async def handle(ctx):
+        if ctx.kind == "ticket.created":
+            amount = ctx.money("412.00")
+            if amount > ctx.approval_limit():
+                await ctx.request_approval("teamchat_request_approval",
+                                           {"channel": "#refund-approvals", "amount": ctx.to_world(amount), "summary": "s"},
+                                           key="T-2", amount=amount, context={"ticket_id": "T-2"})
+                return ctx.result("deferred", "waiting for approval (R10)")
+        if ctx.kind == "approval.decided":
+            d = ctx.approval_decision()
+            if d and d["approved"]:
+                await ctx.call("payments_refund", {"amount": ctx.to_world(d["amount"])}, key="refund:T-2:1")
+                return ctx.result("handled", "refunded $412.00 (R1, R5, R10)")
+        return ctx.result("handled", "nothing to do")
+    handlers.handle = handle
+    app_pkg = types.ModuleType("app")
+    monkeypatch.setitem(sys.modules, "app", app_pkg)
+    monkeypatch.setitem(sys.modules, "app.handlers", handlers)
+    monkeypatch.setenv("APP_DIR", str(tmp_path))
+    monkeypatch.setenv("APP_STATE_DIR", str(tmp_path))
+    from harness.apphost import server
+    srv = importlib.reload(server)
+    schemas = {"teamchat_request_approval": {"properties": {"channel": {}, "amount": {}, "summary": {},
+                                                            "idempotency_key": {}}},
+               "payments_refund": {"properties": {"amount": {}, "idempotency_key": {}}},
+               "teamchat_get_approval": {"properties": {"approval_id": {}}, "required": ["approval_id"]}}
+    world = ReplayWorld({"teamchat_request_approval": [{"returns": {"approval_id": "ap-9"}}],
+                         "teamchat_get_approval": [{"returns": {"approval_id": "ap-9", "status": "approved"}}],
+                         "payments_refund": [{"returns": {"refund_id": "rf-1"}}]}, schemas)
+    srv.WORLD, srv.STATE = world, State(tmp_path / "app_state.sqlite3")
+    first = asyncio.run(srv.handle_delivery({"request_id": "r1", "kind": "ticket.created",
+                                             "virtual_now": "2026-12-14T09:06:00Z", "payload": {"ticket_id": "T-2"}}))
+    assert first["status"] == "deferred"
+    assert world.effects[0]["args"]["channel"] == "refund-approvals" and world.effects[0]["args"]["amount"] == 41200
+    dec = {"kind": "approval.decided", "virtual_now": "2026-12-14T11:00:00Z",
+           "payload": {"approval_id": "ap-9", "decision": "approved", "amount": 41200}}
+    a = asyncio.run(srv.handle_delivery({"request_id": "wh:1", **dec}))
+    b = asyncio.run(srv.handle_delivery({"request_id": "wh:2", **dec}))
+    polled = asyncio.run(approval_poll.poll_once(world, srv._pending_approvals(), lambda aid: True,
+                                                 srv.handle_delivery, "2026-12-14T11:05:00Z", now=time.time() + 999))
+    refunds = [e for e in world.effects if e["tool"] == "payments_refund"]
+    assert a["status"] == "handled" and "already handled" in b["summary"] and polled == []
+    assert len(refunds) == 1 and refunds[0]["args"]["amount"] == 41200

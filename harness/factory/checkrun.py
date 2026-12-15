@@ -4,14 +4,23 @@
 
 app_dir holds app/ and mold/mold.yaml. Each check gets a fresh ReplayWorld and state; steps share them.
 Money checks run `repeat_money` times (pass^k). The model reader is live unless HARNESS_CHECK_READER=off.
+
+Rehearsal 4: 71 checks (money ones x3) ran one by one, each customer text read again by the model; after 20
+minutes and 124 reader calls the gate timed out with no result at all. Now: one reading per text (a shared
+cache, kept across build rounds in HARNESS_READER_CACHE), CHECK_CONCURRENCY checks at a time, a time budget
+(HARNESS_CHECK_BUDGET_S) after which unstarted checks are reported as not run, and results written after
+every check, so a timeout still leaves real findings.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import importlib
 import json
+import os
 import sys
+import time
 import tempfile
 import traceback
 from pathlib import Path
@@ -60,8 +69,56 @@ def _merge(own: dict[str, Any], base: dict[str, Any]) -> dict[str, Any]:
     return merged
 
 
+CHECK_CONCURRENCY = int(os.environ.get("HARNESS_CHECK_CONCURRENCY", "4"))
+
+
+class ReaderCache:
+    """One model reading per (text, fields, instructions) for the whole gate, and across rounds when a file
+    is given. Same as the live app, whose reader also caches per text: a re-sent ticket reads the same."""
+    def __init__(self, path: str | None = None):
+        self.path = Path(path) if path else None
+        self.data: dict[str, Any] = {}
+        if self.path and self.path.exists():
+            try:
+                self.data = json.loads(self.path.read_text())
+            except (OSError, json.JSONDecodeError):
+                self.data = {}
+        self.calls = 0
+
+    def wrap(self, ctx: Any) -> None:
+        if os.environ.get("HARNESS_CHECK_READER") == "off":
+            async def off(text: str, fields: dict[str, Any], instructions: str = "") -> None:
+                return None
+            ctx.read = off
+            return
+        orig = ctx.read
+
+        async def cached(text: str, fields: dict[str, Any], instructions: str = "") -> Any:
+            k = hashlib.sha256(json.dumps([text, fields, instructions], sort_keys=True, default=str)
+                               .encode()).hexdigest()[:32]
+            if k in self.data:
+                return self.data[k]
+            self.calls += 1
+            out = await orig(text, fields, instructions)
+            if out is not None:
+                self.data[k] = out
+                self._save()
+            return out
+        ctx.read = cached
+
+    def _save(self) -> None:
+        if not self.path:
+            return
+        try:
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.data))
+            tmp.replace(self.path)
+        except OSError:
+            pass
+
+
 async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any], mold: dict[str, Any],
-                    base: dict[str, Any] | None = None) -> dict[str, Any]:
+                    base: dict[str, Any] | None = None, reader: ReaderCache | None = None) -> dict[str, Any]:
     world = ReplayWorld(_merge(check.get("fixtures") or {}, base or {}), schemas)
     with tempfile.TemporaryDirectory() as tmp:
         state = State(Path(tmp) / "s.sqlite3")
@@ -71,6 +128,8 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
             before, before_calls = len(world.effects), len(world.calls)
             d = {"request_id": f"rq-{check['id']}-{i}", **(step.get("delivery") or {})}
             ctx, _ = make_ctx(d, {}, schemas, mold, tmp, state=state, world=world)
+            if reader is not None:
+                reader.wrap(ctx)
             try:
                 res = await asyncio.wait_for(handle(ctx), timeout=90)
             except Exception as e:
@@ -116,16 +175,34 @@ async def main_async(a: argparse.Namespace) -> None:
     except Exception:
         Path(a.out).write_text(json.dumps({"import_error": traceback.format_exc()[-2000:], "results": []}))
         return
-    results = []
-    for c in checks:
-        if c.get("shape_mismatch") or c.get("set_aside") or c.get("superseded_by"):
-            continue   # bad test data, or written before a change that made it outdated; listed in COVERAGE.md
-        runs = [await run_check(handle, c, schemas, mold, base) for _ in range(a.repeat_money if c.get("money") else 1)]
-        r = runs[0] if all(x["ok"] for x in runs) else next(x for x in runs if not x["ok"])
-        r["runs"], r["passed_runs"] = len(runs), sum(1 for x in runs if x["ok"])
-        r["ok"] = r["passed_runs"] == r["runs"]
-        results.append(r)
-    Path(a.out).write_text(json.dumps({"results": results}, indent=1))
+    todo = [c for c in checks if not (c.get("shape_mismatch") or c.get("set_aside") or c.get("superseded_by"))]
+    # (skipped: bad test data, or written before a change that made it outdated; listed in COVERAGE.md)
+    reader = ReaderCache(os.environ.get("HARNESS_READER_CACHE"))
+    budget_end = time.monotonic() + float(os.environ.get("HARNESS_CHECK_BUDGET_S", "1e9"))
+    sem = asyncio.Semaphore(CHECK_CONCURRENCY)
+    results: dict[str, dict[str, Any]] = {}
+
+    def write() -> None:
+        ordered = [results[c["id"]] for c in todo if c["id"] in results]
+        Path(a.out).write_text(json.dumps({"results": ordered, "reader_calls": reader.calls,
+                                           "complete": len(ordered) == len(todo)}, indent=1))
+
+    async def one(c: dict[str, Any]) -> None:
+        async with sem:
+            if time.monotonic() > budget_end:
+                results[c["id"]] = {"id": c["id"], "rules": c.get("rules", []), "money": bool(c.get("money")),
+                                    "ok": False, "not_run": True, "problems": ["not run: the gate's time budget ran out"],
+                                    "public": [], "runs": 0, "passed_runs": 0}
+            else:
+                runs = [await run_check(handle, c, schemas, mold, base, reader)
+                        for _ in range(a.repeat_money if c.get("money") else 1)]
+                r = runs[0] if all(x["ok"] for x in runs) else next(x for x in runs if not x["ok"])
+                r["runs"], r["passed_runs"] = len(runs), sum(1 for x in runs if x["ok"])
+                r["ok"] = r["passed_runs"] == r["runs"]
+                results[c["id"]] = r
+            write()
+    await asyncio.gather(*(one(c) for c in todo))
+    write()
 
 
 def main() -> None:
