@@ -333,3 +333,16 @@ def test_ask_me_anything_names_no_topic_and_blocks_nothing():
                                 {"persona_id": "sam", "question": "q two over there", "answer": canned}])
     q = {"persona_id": "sam", "question": "When a ticket asks for a refund, how much should we refund?"}
     assert discovery.accept([q], conv, {"sam"}, 5, 9) == [q]
+
+
+def test_a_mold_without_guards_still_gets_money_tools_and_approval_first():
+    from harness.factory.discovery import settle_approvals
+    tools = [{"name": "payments_refund", "inputSchema": {"properties": {"idempotency_key": {}}}},
+             {"name": "payments_get", "inputSchema": {"properties": {"order_id": {}}}},
+             {"name": "teamchat_request_approval", "inputSchema": {"properties": {"idempotency_key": {}}}}]
+    m = settle_approvals({"rules": [{"id": "R3", "text": "Refunds above 5000 minor units need approval.",
+                                     "source": "default", "default": True}]}, tools)
+    assert m["guards"]["money_tools"] == ["payments_refund"] and m["guards"]["approval_limit"] == 0
+    stated = settle_approvals({"rules": [{"id": "R10", "text": "Any refund above $250 waits for approval.",
+                                          "source": "policy"}]}, tools)
+    assert stated["guards"]["approval_limit"] == 250.0
