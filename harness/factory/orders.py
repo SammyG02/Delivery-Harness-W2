@@ -285,9 +285,9 @@ def unwrap_view(view: Any) -> Any:
     """The real Sim Hours view answers {"data": {personas, scenario: {instruction_md}, run, components, ...}}.
     Read at the top level, it showed no people and no brief: the contract check on 16 Dec asked 0 questions.
     Unwrapped, discovery finds `personas`, and the explorer reads `scenario` (the brief) as before."""
-    if isinstance(view, dict) and isinstance(view.get("data"), dict) and len(view) <= 3:
-        return view["data"]
-    return view
+    from harness.world import unwrap_envelope   # the world client opens the envelope already; this is a backstop
+    data, _err = unwrap_envelope(view)
+    return data if isinstance(data, dict) else view
 
 
 def world_is_real(url: str | None) -> bool:

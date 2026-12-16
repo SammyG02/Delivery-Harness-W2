@@ -94,6 +94,9 @@ class World:
                 async with self._client() as c:
                     res = await c.call_tool(tool, args)
                 data = _result_data(res)
+                data, env_error = unwrap_envelope(data)
+                if env_error is not None and not res.is_error:
+                    raise WorldError(tool, env_error[:500], is_transient(env_error))
                 if res.is_error:
                     text = json.dumps(data) if not isinstance(data, str) else data
                     transient = is_transient(text) or _bare(text, tool)
@@ -120,6 +123,23 @@ class World:
         records.append(self.log_path, {"at": records.now_iso(), "who": self.label, "tool": tool,
                                        "args": safe_args, "attempt": attempt, "error": error,
                                        "result": data if error is None else None})
+
+
+ENVELOPE_KEYS = {"ok", "data", "error", "grade"}
+
+
+def unwrap_envelope(data: Any) -> tuple[Any, str | None]:
+    """The real Sim Hours world answers every tool as {"ok", "data", "error", "grade"} (16 Dec: view, helpdesk_*,
+    payments_*, teamchat_*, mark_build_complete). Returns (data, None) when ok, (None, error text) when not.
+    Anything else (our fake world, other servers) is returned as it is."""
+    if isinstance(data, dict) and "ok" in data and set(data) <= ENVELOPE_KEYS and ("data" in data or "error" in data):
+        if data.get("ok") is False:
+            e = data.get("error")
+            if isinstance(e, dict):
+                return None, f"{e.get('code', '')}: {e.get('message', '')}".strip(": ")
+            return None, str(e or "error")
+        return data.get("data"), None
+    return data, None
 
 
 def normalize_args(args: dict[str, Any] | None) -> dict[str, Any]:

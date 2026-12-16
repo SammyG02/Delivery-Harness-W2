@@ -868,3 +868,15 @@ def test_the_same_order_id_in_a_new_run_is_a_new_order(monkeypatch):
     assert a.product_id != b.product_id
     store.update_order(f"run-B/{oid}", state="live", stage="live")
     assert frontdoor.order_status(oid).state == "live"     # order_status answers for the newest run
+
+
+def test_world_envelope_is_opened():
+    """16 Dec, real Sim Hours: every tool answers {"ok", "data", "error", "grade"}."""
+    from harness.world import unwrap_envelope
+    data, err = unwrap_envelope({"ok": True, "data": {"personas": [{"id": "sam"}]}, "error": None, "grade": None})
+    assert data == {"personas": [{"id": "sam"}]} and err is None
+    data, err = unwrap_envelope({"ok": False, "data": None, "error": {"code": "run_ended",
+                                                                      "message": "the run has ended"}, "grade": None})
+    assert data is None and err == "run_ended: the run has ended"
+    assert unwrap_envelope({"ticket_id": "T-1", "ok": True}) == ({"ticket_id": "T-1", "ok": True}, None)  # not one
+    assert unwrap_envelope({"people": []}) == ({"people": []}, None)
