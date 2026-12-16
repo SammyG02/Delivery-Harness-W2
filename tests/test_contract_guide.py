@@ -996,7 +996,13 @@ def test_no_limit_named_means_approval_first():
 
 def test_a_stated_limit_or_a_persons_word_is_kept():
     from harness.factory.discovery import settle_approvals
-    assert settle_approvals(_approval_mold(limit=150), TOOLS_WITH_APPROVAL)["guards"]["approval_limit"] == 150
+    stated = _approval_mold(rules=[{"id": "R10", "text": "Refunds above $150 wait for approval.", "source": "policy"}],
+                            limit=150)
+    assert settle_approvals(stated, TOOLS_WITH_APPROVAL)["guards"]["approval_limit"] == 150
+    # a limit only a default rule backs was made up by the model: approval first (contract check 16 Dec 14:49)
+    made_up = _approval_mold(rules=[{"id": "R3", "text": "Refunds above $250 require approval.", "source": "default",
+                                     "default": True}], limit=250)
+    assert settle_approvals(made_up, TOOLS_WITH_APPROVAL)["guards"]["approval_limit"] == 0
     said = _approval_mold(rules=[{"id": "R1", "text": "No approval needed, ever.", "source": "sam"}])
     assert settle_approvals(said, TOOLS_WITH_APPROVAL)["guards"]["approval_limit"] is None
     assert settle_approvals(_approval_mold(), [{"name": "payments_refund"}])["guards"]["approval_limit"] is None

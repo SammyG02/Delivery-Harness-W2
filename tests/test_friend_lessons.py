@@ -322,3 +322,14 @@ def test_paid_from_start_uses_paid_models_from_the_first_call(monkeypatch, tmp_p
     asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="runtime.deliver", endpoint=ep,
                          models=["m-a:free", "m-b:free"], timeout_s=10))
     assert sent[0]["model"] == "m-a" and abs(llm._paid_update() - 0.01) < 1e-9
+
+
+def test_ask_me_anything_names_no_topic_and_blocks_nothing():
+    from types import SimpleNamespace
+    from harness.factory.discovery import OFFER, _topics
+    canned = "This is a quick check of your harness. Ask me anything."
+    assert _topics(OFFER.search(canned).group(1)) == []
+    conv = SimpleNamespace(log=[{"persona_id": "sam", "question": "q one here please", "answer": canned},
+                                {"persona_id": "sam", "question": "q two over there", "answer": canned}])
+    q = {"persona_id": "sam", "question": "When a ticket asks for a refund, how much should we refund?"}
+    assert discovery.accept([q], conv, {"sam"}, 5, 9) == [q]

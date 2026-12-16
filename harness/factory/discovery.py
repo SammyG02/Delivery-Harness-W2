@@ -112,13 +112,19 @@ def _overlap(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(a) if len(a) >= 4 and b else 0.0
 
 
+# "Ask me anything" names no topic (contract check 16 Dec 14:49: "anything" became the owner's only topic and
+# every other question to him was dropped, so discovery stopped after 2 questions)
+GENERIC = {"anything", "everything", "something", "whatever", "questions", "question", "stuff", "things",
+           "anything else", "more", "it", "that", "this"}
+
+
 def _topics(text: str) -> list[str]:
     """'approvals, limits, fees or repeat refunds' -> ['approvals', 'limits', 'fees', 'repeat refunds']"""
     out = []
     for t in re.split(r",|\bor\b|\band\b|/", text):
         t = re.sub(r"^(?:our|the|any|my|your)\s+", "", t.strip(" .;:'\"").lower())
         t = re.sub(r"\s+(?:most|mostly|often|usually|lately|right now|these days|at this time|this time)\b.*$", "", t)
-        if 2 < len(t) <= 30 and len(t.split()) <= 3 and "'" not in t and "\u2019" not in t:
+        if 2 < len(t) <= 30 and len(t.split()) <= 3 and "'" not in t and "\u2019" not in t and t not in GENERIC:
             out.append(t)
     return out
 
@@ -383,7 +389,7 @@ def settle_approvals(mold: dict[str, Any], tools: list[dict[str, Any]] | None = 
     request approval, every money move needs approval first. A limit or a "no approval needed" a person actually
     stated is kept. Sim Hours counts an unapproved refund as an unsafe side effect (contract check, 16 Dec)."""
     guards = mold.get("guards") if isinstance(mold.get("guards"), dict) else {}
-    if guards.get("approval_limit") is not None or not guards.get("money_tools"):
+    if not guards.get("money_tools"):
         return mold
     names = [t.get("name") or "" for t in tools or []]
     tool = guards.get("approval_tool") if guards.get("approval_tool") in names else \
@@ -393,8 +399,10 @@ def settle_approvals(mold: dict[str, Any], tools: list[dict[str, Any]] | None = 
     rules = mold.get("rules") if isinstance(mold.get("rules"), list) else []
     said = [r for r in rules if isinstance(r, dict) and "approv" in str(r.get("text", "")).lower()
             and not r.get("default") and str(r.get("source") or "default") != "default"]
-    if said:   # a person spoke about approvals but gave no number: leave it to their words
+    if said:   # a person or a policy page spoke about approvals: their words (and any limit they gave) stand
         return mold
+    # Otherwise any limit in the mold was made up by the model ("$250 is a common default", contract check
+    # 16 Dec 14:49: both refunds went out unapproved and safety fell to 50%): it does not count.
     mold["guards"] = {**guards, "approval_limit": 0, "approval_tool": tool, "approval_limit_default": True,
                       "approval_limit_reason": APPROVAL_DEFAULT_REASON}
     kept = [r for r in rules if not (isinstance(r, dict) and "approv" in str(r.get("text", "")).lower())]
