@@ -488,3 +488,17 @@ def test_money_moved_without_a_reply_gets_one_reminder(monkeypatch):
     res = asyncio.run(agent_app.handle({"request_id": "T", "kind": "ticket.created", "payload": {"ticket_id": "TK-124"},
                                         "virtual_now": "2026-12-15T10:00:00Z"}))
     assert res["summary"] == "paid, told" and any(s and "customer has not been told" in s for s in seen)
+
+
+def test_an_approval_rule_pinned_on_a_person_who_never_said_it_does_not_count():
+    from harness.factory.discovery import settle_approvals
+    tools = [{"name": "payments_refund", "inputSchema": {"properties": {"idempotency_key": {}}}},
+             {"name": "teamchat_request_approval", "inputSchema": {"properties": {"idempotency_key": {}}}}]
+    made_up = {"guards": {"approval_limit": 25000, "money_tools": ["payments_refund"]},
+               "rules": [{"id": "R5", "text": "Approval is required above a threshold.", "source": "sam"}]}
+    heard = "Refund what the customer asks for, up to what they paid.\nThis is a quick check. Ask me anything."
+    assert settle_approvals(made_up, tools, heard)["guards"]["approval_limit"] == 0
+    real = {"guards": {"approval_limit": 250, "money_tools": ["payments_refund"]},
+            "rules": [{"id": "R10", "text": "Any refund above $250 waits for approval.", "source": "tomas"}]}
+    assert settle_approvals(real, tools, "R10 Approval. Any single refund or credit above $250 waits for "
+                                         "approval.")["guards"]["approval_limit"] == 250

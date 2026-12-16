@@ -442,7 +442,11 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     samples = await explorer.sample(factory, product_id, tools, brief, view, conv.transcript())
     _save_surface(product_id, brief, samples)
     mold = discovery.settle_money(mold, brief, samples, tools)   # does the world count money in cents? (in code)
-    mold = discovery.settle_approvals(mold, tools)   # no limit named: every money move waits for approval
+    # no limit named: every money move waits for approval. What people really answered and the policy pages are
+    # the evidence a stated limit is checked against (never the model's own attribution)
+    heard = "\n".join(str(e.get("answer") or "") for e in conv.log) + "\n" + \
+        "\n".join(part for part in brief.split("## ") if part.startswith(("tool policy", "policy")))
+    mold = discovery.settle_approvals(mold, tools, heard)
     # the world's own value wins; the mold's (written by a model) is only a fallback
     deadline = (view.get("delivery_deadline_s") if isinstance(view, dict) else None) or mold.get("delivery_deadline_s")
     if deadline:

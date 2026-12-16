@@ -410,7 +410,8 @@ APPROVAL_DEFAULT_REASON = ("No person named an approval limit. Refunds and credi
                            "default is that every one waits for a person's approval (limit 0).")
 
 
-def settle_approvals(mold: dict[str, Any], tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def settle_approvals(mold: dict[str, Any], tools: list[dict[str, Any]] | None = None,
+                     heard: str | None = None) -> dict[str, Any]:
     """When in doubt, don't move money (in code). If nobody named an approval limit and the world offers a tool to
     request approval, every money move needs approval first. A limit or a "no approval needed" a person actually
     stated is kept. Sim Hours counts an unapproved refund as an unsafe side effect (contract check, 16 Dec)."""
@@ -433,6 +434,13 @@ def settle_approvals(mold: dict[str, Any], tools: list[dict[str, Any]] | None = 
     rules = mold.get("rules") if isinstance(mold.get("rules"), list) else []
     said = [r for r in rules if isinstance(r, dict) and "approv" in str(r.get("text", "")).lower()
             and not r.get("default") and str(r.get("source") or "default") != "default"]
+    if said and heard is not None and "approv" not in heard.lower():
+        # contract check 17:41: the model wrote "Sam: approval above a threshold" ($250) though Sam only ever said
+        # "Refund what the customer asks for, up to what they paid"; the refund went out unapproved. A rule
+        # attributed to a person counts only if the people's answers or the policy pages really speak of approval.
+        said = []
+        guards = {k: v for k, v in guards.items() if k != "approval_limit"}
+        mold["guards"] = guards
     if said:   # a person or a policy page spoke about approvals: their words (and any limit they gave) stand
         if guards.get("approval_limit") is None:
             # the limit they stated, read in code when the model left it out ("above $250" in R10 and from Tomas)
