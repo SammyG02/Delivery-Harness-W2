@@ -205,8 +205,8 @@ TOOLS = [
 ]
 
 SYSTEM = f"""You are a careful software engineer in a delivery harness. You write one product app in Python.
-Read BUILD_GUIDE.md first, then mold.yaml, BRIEF.md (if listed), world_tools.json (sample responses: use exactly
-these field names), ISSUES.md and FEEDBACK.md (if listed). Read each file once; you keep what you read.
+The first message holds BUILD_GUIDE.md, ISSUES.md, FEEDBACK.md (if any), mold.yaml, BRIEF.md (if any) and
+world_tools.json (sample responses: use exactly these field names). Read anything else once; you keep what you read.
 Then work issue by issue: write or change one small module under app/ (at most {MAX_FILE_CHARS} characters per
 file), check it with try_delivery on a realistic delivery, fix what the calls show, then go to the next issue.
 app/handlers.py only dispatches by ctx.kind. Read policy values from ctx.policy. Keep your own tests few and
@@ -214,15 +214,42 @@ short (one file under app/tests/). When every issue is done and run_tests passes
 Use tools only."""
 
 
+# The key files go into the first message, so the agent does not spend its first steps opening them one by one
+# (rehearsals 4 and 5: 5-10 steps of reading each round; an idea from a classmate's notes). Each is capped; a
+# file shown whole counts as read, one shown in part can still be read further with read_file.
+FRONT_FILES = [("BUILD_GUIDE.md", 9000), ("ISSUES.md", 5000), ("FEEDBACK.md", 9000), ("mold.yaml", 14000),
+               ("BRIEF.md", 4000), ("world_tools.json", 14000)]
+
+
+def first_message(wd: Path) -> tuple[str, list[str]]:
+    """(the first user message, the files it shows whole)"""
+    listing = ", ".join(str(p.relative_to(wd)) for p in sorted(wd.rglob("*"))
+                        if p.is_file() and ".records" not in p.parts)
+    parts, whole = [f"Start. The workdir files are: {listing}", "",
+                    "These files are below, so you do not need to read them again (a file cut short says so: "
+                    "read the rest with read_file and an offset):"], []
+    for name, cap in FRONT_FILES:
+        f = wd / name
+        if not f.exists():
+            continue
+        text = f.read_text()
+        if len(text) <= cap:
+            whole.append(name)
+            parts.append(f"\n===== {name} =====\n{text}")
+        else:
+            parts.append(f"\n===== {name} (first {cap} of {len(text)} characters) =====\n{text[:cap]}")
+    return "\n".join(parts), whole
+
+
 async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s: float = 2400) -> BuildResult:
     r = routing.route("implement")
     t_end = time.monotonic() + deadline_s
-    msgs: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM},
-                                  {"role": "user", "content": "Start. The workdir files are: " +
-                                   ", ".join(str(p.relative_to(wd)) for p in sorted(wd.rglob("*"))
-                                             if p.is_file() and ".records" not in p.parts)}]
+    start, shown_whole = first_message(wd)
+    msgs: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": start}]
     res = BuildResult(build_id, wd, False, "")
     seen: dict[str, int] = {}   # read call -> step it was answered; cleared when a file is written
+    for name in shown_whole:    # already in the first message: a re-read gets the short answer
+        seen[json.dumps(["read_file", {"path": name}], sort_keys=True, default=str)] = 0
     for step in range(MAX_STEPS):
         if time.monotonic() > t_end:
             res.summary = "build deadline reached"

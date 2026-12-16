@@ -227,7 +227,8 @@ async def run(a: argparse.Namespace) -> int:
         _, _, raw2 = await sim.call("submit_order", order, webhook_id="msg_order_1", body=body)   # retry, same id
         checks["retried webhook-id gets the identical answer"] = raw1 == raw2
         again, _, _ = await sim.call("submit_order", order)                                        # same order, new id
-        checks["same order_id twice is one order"] = "already" in str((again or {}).get("message", ""))
+        # contract: the same order_id again is one order and gets exactly the first answer (checkpoint 36)
+        checks["same order_id twice is one order"] = again == acc
         pid = (acc or {})["product_id"]
 
     st, waited = await wait_state(sim, order_id, a.build_timeout)

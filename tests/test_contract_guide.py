@@ -730,3 +730,42 @@ def test_ids_with_status_numbers_are_not_outages():
     assert not is_transient("order R-5001 not found")
     assert is_transient("503 Service Unavailable") and is_transient("HTTP 429: too many requests")
     assert is_transient("help desk is temporarily down, try again") and is_transient("Error 502")
+
+
+def test_builder_first_message_holds_the_key_files(tmp_path):
+    from harness.factory import builder
+    (tmp_path / "app").mkdir()
+    (tmp_path / "BUILD_GUIDE.md").write_text("guide text")
+    (tmp_path / "ISSUES.md").write_text("## #1 refunds")
+    (tmp_path / "mold.yaml").write_text("x" * 20000)          # bigger than its cap: shown in part
+    msg, whole = builder.first_message(tmp_path)
+    assert "===== BUILD_GUIDE.md =====\nguide text" in msg and "## #1 refunds" in msg
+    assert "mold.yaml (first 14000 of 20000 characters)" in msg
+    assert whole == ["BUILD_GUIDE.md", "ISSUES.md"]
+
+
+def test_a_worse_round_never_becomes_the_starting_point(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from harness.factory import gate
+    from harness.factory import orders as o
+    scores, started_from = iter([5, 2, 4]), []
+
+    def prepare(pid, mold, tools, samples, issues, feedback, prev_app, *a):
+        n = len(started_from)
+        started_from.append((prev_app, feedback))
+        wd = tmp_path / f"w{n}"
+        (wd / "app").mkdir(parents=True)
+        return f"b{n}", wd
+
+    async def build(*a, **k):
+        return SimpleNamespace(finished=True, steps=1, tests_passed=True, files={})
+    monkeypatch.setattr(o.builder, "prepare", prepare)
+    monkeypatch.setattr(o.builder, "build", build)
+    monkeypatch.setattr(gate, "run", lambda *a, **k: (lambda p: SimpleNamespace(
+        released=False, passed=p, total=39, money_failed=["x"], feedback=f"findings at {p}"))(next(scores)))
+    staging, info = asyncio.run(o._build_and_gate({"order_id": "o1"}, "p1", {}, [], [], None, "sha", "repo",
+                                                 repeat_money=1, rounds=3))
+    assert staging is None and info["best_gate"] == 5
+    # round 2 starts from round 1 (5); round 3 also from round 1, not from the worse round 2 (2)
+    assert started_from[1] == (tmp_path / "w0" / "app", "findings at 5")
+    assert started_from[2] == (tmp_path / "w0" / "app", "findings at 5")

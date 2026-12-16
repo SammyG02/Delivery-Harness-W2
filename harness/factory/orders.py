@@ -154,6 +154,9 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
     """Run builder -> gate up to `rounds` times. Returns (staging dir with app/ + mold/, info) or (None, info)."""
     feedback: str | None = None
     info: dict[str, Any] = {}
+    # never build on a worse round: the next round starts from the best app so far and its findings (an idea
+    # from a classmate's notes; a bad round must not undo a good one)
+    best: tuple[int, Path, str] | None = None
     for rnd in range(1, rounds + 1):
         if out_of_time(product_id):
             info = {**info, "error": f"stopped before build round {rnd}: the world's tokens expire in "
@@ -193,7 +196,14 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
                 return staging, info
             feedback, prev_app = smoke.feedback(sm), wd / "app"
             continue
-        feedback, prev_app = g.feedback, wd / "app"
+        if best is None or g.passed > best[0]:
+            best = (g.passed, wd / "app", g.feedback)
+        elif g.passed < best[0]:
+            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "build_round_regressed",
+                                                   "order_id": order["order_id"], "round": rnd, "passed": g.passed,
+                                                   "best": best[0]})
+        info["best_gate"] = best[0]
+        feedback, prev_app = best[2], best[1]
     return None, info
 
 
