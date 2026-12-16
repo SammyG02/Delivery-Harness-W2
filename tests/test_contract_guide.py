@@ -1020,3 +1020,23 @@ def test_runtime_captures_wrapped_approval_id(monkeypatch, tmp_path):
                                  "response": {"ok": True, "approval_id": "ap_1", "status": "pending"}},
                                 {"request_id": "CK-1", "kind": "ticket.created", "virtual_now": "x"})
     assert "approval:ap_1" in saved
+
+
+def test_a_scheduled_job_with_nothing_to_do_is_handled_not_rejected(monkeypatch):
+    # 16 Dec contract check run 6: schedule.daily_summary answered "rejected" was graded wrong
+    import asyncio
+    from harness.runtime import agent_app
+
+    class R:
+        text = ""
+        tool_calls = [{"id": "f", "function": {"name": "finish", "arguments":
+                       '{"status": "rejected", "summary": "no rule for daily_summary"}'}}]
+
+    async def chat(*a, **k):
+        return R()
+    monkeypatch.setattr(agent_app.llm, "chat", chat)
+    monkeypatch.setattr(agent_app, "_tools", [{"type": "function", "function": {"name": "x"}}])
+    monkeypatch.setattr(agent_app, "change_notices", lambda: "")
+    res = asyncio.run(agent_app.handle({"request_id": "schedule-1", "kind": "schedule.daily_summary",
+                                        "payload": {"job": "daily_summary"}, "virtual_now": "2026-01-05T09:04:00Z"}))
+    assert res["status"] == "handled"
