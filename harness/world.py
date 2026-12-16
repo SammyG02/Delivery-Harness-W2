@@ -99,6 +99,9 @@ class World:
                     raise WorldError(tool, env_error[:500], is_transient(env_error))
                 if res.is_error:
                     text = json.dumps(data) if not isinstance(data, str) else data
+                    if data in (None, "", "null"):   # 16 Dec: teamchat_post failed as "null"; keep the raw reply
+                        raw = [getattr(c, "text", None) or repr(c) for c in (res.content or [])]
+                        text = f"no reason given (raw: {raw!r}; structured: {res.structured_content!r})"
                     transient = is_transient(text) or _bare(text, tool)
                     raise WorldError(tool, text[:500], transient)
                 self._log(tool, args, data, attempt, None)
