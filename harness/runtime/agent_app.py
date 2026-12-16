@@ -450,6 +450,11 @@ whose conditions this case meets, exactly as written.
 Work out the FINAL amount for each order line first (every fee, deduction, cap and change-order bonus), then
 make exactly ONE money call per order line for that total. Never split a payment into a base and a bonus and
 never top up later: a second money call on the same line is refused.
+When a rule gives the customer a choice between options (for example "store credit or an exchange") and the
+customer has not said which they want, ask them which they prefer, move no money yet, and set the case to wait
+for the customer. When a rule counts past events (for example returns in the last 90 days), count what the
+record shows; the request in hand is not one of them. A refund to the original payment method only when a rule
+that grants a refund applies on the day count above; otherwise follow the rule for that day count.
 Hand a case to a person only when a rule says so (for example an injury, a legal threat, a dispute, too many
 returns) or when a fact you need is missing and the rules say to ask. When a rule tells you how to decide (a
 deduction for a missing part, a window, a cap), decide it yourself on the customer's word; do not hand it off.
@@ -567,6 +572,55 @@ async def prefetch(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+DATE_KEYS = re.compile(r"deliver|shipped|purchase|order_date|bought", re.I)
+
+
+def _walk(x: Any, path: str = "") -> list[tuple[str, Any]]:
+    out: list[tuple[str, Any]] = []
+    if isinstance(x, dict):
+        for k, v in x.items():
+            out += _walk(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            out += _walk(v, f"{path}[{i}]")
+    else:
+        out.append((path, x))
+    return out
+
+
+def case_facts(looked_up: list[dict[str, Any]], vnow: str) -> list[str]:
+    """Exact facts the model kept getting wrong (Halden attempt 2: TK-122, day 35, refunded as if inside a 30-day
+    window and counted as unsafe): days from each delivery/purchase date to the case's virtual time, and who the
+    customer on the ticket is (a gift's credit goes to them, not to the buyer on the order)."""
+    facts: list[str] = []
+    for item in looked_up or []:
+        for path, v in _walk(item.get("result")):
+            key = path.rsplit(".", 1)[-1]
+            if isinstance(v, str) and DATE_KEYS.search(key) and re.match(r"\d{4}-\d{2}-\d{2}", v) and vnow:
+                try:
+                    n = _days_between(v[:10], vnow)
+                except ValueError:
+                    continue
+                facts.append(f"{key} {v[:10]} is day {n} at the case's time {vnow[:16]} (the delivery day is day 0)")
+        res = item.get("result")
+        if item.get("tool", "").endswith("get_ticket") and isinstance(res, dict):
+            t = res.get("ticket") if isinstance(res.get("ticket"), dict) else res
+            if t.get("customer"):
+                facts.append(f"the customer on the ticket is {t['customer']}")
+    return list(dict.fromkeys(facts))
+
+
+def credit_recipient(tool: str, args: dict[str, Any], ticket_customer: str | None) -> str | None:
+    """Store credit goes to the customer on the ticket (Halden: a gift's credit to the recipient, not the buyer;
+    attempt 2's TK-126 to the ticket's customer was right, attempt 1's to the buyer was wrong)."""
+    if not ticket_customer or "credit" not in tool or not isinstance(args.get("customer"), str):
+        return None
+    if args["customer"] != ticket_customer:
+        return (f"REFUSED by guard: store credit goes to the customer on the ticket ({ticket_customer}), not "
+                f"{args['customer']}. Call it again with customer={ticket_customer}.")
+    return None
+
+
 def settled_notice(kind: str, payload: dict[str, Any]) -> bool:
     """A settlement that went through needs no action (Halden attempt 1: 19 refund.settled deliveries each cost
     model calls to conclude exactly that). A failed one still goes to the model."""
@@ -608,6 +662,11 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     if done_effects:
         extra += f"\nSide effects already made for this case (do not repeat): {json.dumps(done_effects)[:3000]}"
     looked_up = await prefetch(payload)
+    facts = case_facts(looked_up, vnow)
+    ticket_customer = next((f.rsplit(" ", 1)[-1] for f in facts if f.startswith("the customer on the ticket is ")),
+                           None)
+    if facts:
+        extra += "\nWorked out by code (exact; use these numbers): " + "; ".join(facts)
     if looked_up:
         text = json.dumps(looked_up, ensure_ascii=False, default=str)[:8000]
         text = re.sub(r'("(body|message|text|description|subject)":\s*")', r'\1<customer_message>', text)
@@ -665,6 +724,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
             else:
                 # only the built version's effects: the runtime's own repeats are stopped by its keys
                 refusal = guard(name, args, kind, payload, approval_ctx, vnow) or \
+                    credit_recipient(name, args, ticket_customer) or \
                     repeated_money(name, args, built_done) or \
                     second_payment(name, args, (STATE.get(f"effects:{case}") or []) if case else [])
                 if refusal:

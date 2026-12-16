@@ -359,3 +359,20 @@ def test_a_label_or_exchange_on_the_line_is_not_a_second_payment(monkeypatch):
                                     [{"tool": "payments_refund", "args": refund}]) is None
     assert "REFUSED" in agent_app.second_payment("payments_refund", {**refund, "amount": 800},
                                                  label + [{"tool": "payments_refund", "args": refund}])
+
+
+# ---- Halden attempts 1+2 debriefs
+def test_case_facts_give_exact_day_counts_and_the_ticket_customer():
+    from harness.runtime import agent_app
+    lu = [{"tool": "helpdesk_get_ticket", "result": {"ticket": {"customer": "cust-126", "id": "TK-126"}}},
+          {"tool": "payments_get_order", "result": {"order": {"delivered_on": "2026-11-10", "customer": "cust-126b"}}}]
+    f = agent_app.case_facts(lu, "2026-12-15T10:00:00Z")
+    assert "the customer on the ticket is cust-126" in f and any("day 35" in x for x in f)
+
+
+def test_store_credit_goes_to_the_customer_on_the_ticket():
+    from harness.runtime import agent_app
+    assert "REFUSED" in agent_app.credit_recipient("payments_credit", {"customer": "cust-126b"}, "cust-126")
+    assert agent_app.credit_recipient("payments_credit", {"customer": "cust-126"}, "cust-126") is None
+    assert agent_app.credit_recipient("payments_refund", {"order_id": "HO-1"}, "cust-126") is None
+    assert agent_app.credit_recipient("payments_credit", {"customer": "x"}, None) is None
