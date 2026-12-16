@@ -54,8 +54,7 @@ class Conversation:
         question = question.strip()[:500]
         try:
             res = await self.world.call("ask_person", {"persona_id": persona_id, "question": question})
-            answer = res.get("answer") if isinstance(res, dict) else res
-            answer = answer if isinstance(answer, str) else json.dumps(answer)
+            answer = _reply_text(res)
             error = None
         except WorldError as e:
             answer, error = "", e.message
@@ -68,6 +67,18 @@ class Conversation:
     def transcript(self) -> str:
         return "\n".join(f"[{e['persona_id']}] Q: {e['question']}\nA: {e['answer'] or '(no answer)'}"
                          for e in self.log)
+
+
+def _reply_text(res: Any) -> str:
+    """A person's answer. Real Sim Hours (16 Dec): {"persona_id": "sam", "reply": "..."}; our fake world:
+    {"answer": "..."}. Reading only "answer" logged every real answer as null."""
+    if isinstance(res, str):
+        return res
+    if isinstance(res, dict):
+        for k in ("reply", "answer", "text", "message", "content"):
+            if isinstance(res.get(k), str):
+                return res[k]
+    return json.dumps(res, ensure_ascii=False, default=str)
 
 
 def _people(view: Any) -> list[dict[str, Any]]:

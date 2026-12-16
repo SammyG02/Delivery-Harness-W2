@@ -896,3 +896,10 @@ def test_a_change_order_reaches_the_running_runtime_at_once(monkeypatch, tmp_pat
     assert "post every refund in #approvals" in prompt and "CHANGE ORDERS FROM THE CLIENT" in prompt
     app2 = _runtime(monkeypatch, tmp_path, "rules: []\nchanges: [{order_id: chg-1}]\n")   # already in the mold
     assert "CHANGE ORDERS FROM THE CLIENT" not in app2.system_prompt("2026-01-05T09:03:00Z")
+
+
+def test_a_real_persona_reply_is_read():
+    """16 Dec, real Sim Hours: ask_person answers {"persona_id": "sam", "reply": "..."}."""
+    assert discovery._reply_text({"persona_id": "sam", "reply": "Refund what the customer asks for, up to what "
+                                  "they paid."}).startswith("Refund what")
+    assert discovery._reply_text({"answer": "fake world"}) == "fake world"
