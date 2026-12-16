@@ -349,8 +349,9 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
         t0 = time.time()
         _set(order["order_id"], "building", "plan")
         mold, plan_issues = await planner.plan(product_id, mold)
-        FORGE.ensure_repo(repo)
-        issues = [{"number": FORGE.create_issue(repo, i["title"], i.get("body", "") + f"\n\nRules: {i.get('rules')}"),
+        await asyncio.to_thread(FORGE.ensure_repo, repo)
+        issues = [{"number": await asyncio.to_thread(FORGE.create_issue, repo, i["title"],
+                                                     i.get("body", "") + f"\n\nRules: {i.get('rules')}"),
                    "title": i["title"], "body": i.get("body", "")} for i in plan_issues]
         _ledger_stage(product_id, order, "plan", t0, "ok", note=f"{len(issues)} issues")
 
@@ -378,7 +379,8 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
         raise RuntimeError(f"no build passed the gate ({info.get('gate') or info.get('error')})")
     title = "Initial release" if staging else \
         f"Initial release on the generic runtime (no gated build: {info.get('gate') or info.get('error')})"
-    version, sha, app_dir, repo_url = _release(order, product_id, mold, staging / "app" if staging else None,
+    version, sha, app_dir, repo_url = await asyncio.to_thread(  # git + GitHub off the shared loop (16 Dec)
+        _release, order, product_id, mold, staging / "app" if staging else None,
                                                [i["number"] for i in issues], title, info)
     await _start(order, product_id, version, app_dir)
     await deploy.switch(product_id, version)
@@ -437,7 +439,7 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
                                            "what_the_code_must_do": (change.get("issue") or {}).get("body")})
     mold["mold_version"] = int(old_mold.get("mold_version", 1)) + 1
     issue = (change.get("issue") or {})
-    number = FORGE.create_issue(p["repo"], issue.get("title") or f"Change order {order['order_id']}",
+    number = await asyncio.to_thread(FORGE.create_issue, p["repo"], issue.get("title") or f"Change order {order['order_id']}",
                                 f"{order.get('request_text')}\n\n{issue.get('body', '')}\nEffective from {effective}.")
     _ledger_stage(product_id, order, "plan", t0, "plan failed" if fallback else change["kind"],
                   note=f"rules {change.get('rules_changed')}" + (f"; {fallback}" if fallback else ""))
@@ -500,7 +502,8 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
                                                "order_id": order["order_id"], "product": product_id,
                                                "reason": fallback})
 
-    version, sha, app_dir, repo_url = _release(order, product_id, mold, staging / "app" if staging else None,
+    version, sha, app_dir, repo_url = await asyncio.to_thread(  # git + GitHub off the shared loop (16 Dec)
+        _release, order, product_id, mold, staging / "app" if staging else None,
                                                [number], f"Change order {order['order_id']}"
                                                + (" on the generic runtime (fallback)" if fallback else ""), info)
     await _start(order, product_id, version, app_dir)          # new version beside the old one

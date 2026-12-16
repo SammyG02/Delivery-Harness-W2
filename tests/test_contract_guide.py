@@ -792,3 +792,28 @@ def test_the_real_view_shape_is_unwrapped():
     brief = asyncio.run(explorer.read_brief(W(), "p-view", v, []))
     assert "Contract check" in brief and "view.scenario" in brief
     assert orders.unwrap_view({"people": []}) == {"people": []}   # our fake world's flat view is unchanged
+
+
+def test_github_work_never_blocks_live_deliveries(monkeypatch):
+    """16 Dec contract check: a delivery finished in 28 s was answered at 71 s, behind blocking GitHub calls."""
+    import threading
+    from harness.factory import orders as o
+    ticks = []
+
+    def slow_issue(repo, title, body):
+        assert threading.current_thread() is not threading.main_thread()   # runs in a worker thread
+        time.sleep(0.5)
+        return 7
+
+    async def main():
+        async def heartbeat():
+            for _ in range(5):
+                ticks.append(time.monotonic())
+                await asyncio.sleep(0.05)
+        hb = asyncio.create_task(heartbeat())
+        n = await asyncio.to_thread(slow_issue, "repo", "t", "b")   # how orders.py now calls the forge
+        await hb
+        return n
+    assert asyncio.run(main()) == 7 and len(ticks) == 5 and ticks[-1] - ticks[0] < 0.45
+    src = (config.ROOT / "harness" / "factory" / "orders.py").read_text()
+    assert "await asyncio.to_thread(FORGE.create_issue" in src and "await asyncio.to_thread(  # git + GitHub" in src

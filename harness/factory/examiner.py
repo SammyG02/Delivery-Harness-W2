@@ -233,7 +233,7 @@ Reply with JSON only, in this shape:
                 c["id"] = cid
                 have.add(cid)
                 checks.append(c)
-    sha = save(product_repo, checks, mold)
+    sha = await asyncio.to_thread(save, product_repo, checks, mold)   # git + GitHub: off the shared loop
     return checks, sha
 
 
@@ -296,9 +296,12 @@ Reply with JSON only: {{"<tool name>": <default response>, ...}}"""
         data = {}
     base = {k: [{"returns": v}] for k, v in data.items() if k in {t["name"] for t in readers}}
     repo = checks_repo(product_repo)
-    path, _ = CHECKS_FORGE.ensure_repo(repo, "Examiner checks (holdout). Builders have no access to this repository.")
-    (path / "base_fixtures.json").write_text(json.dumps(base, indent=1, ensure_ascii=False))
-    CHECKS_FORGE.commit(repo, f"Neutral default data for {len(base)} read tools")
+
+    def store() -> None:   # git + GitHub: run off the shared loop, so live deliveries never wait on it
+        path, _ = CHECKS_FORGE.ensure_repo(repo, "Examiner checks (holdout). Builders have no access to this repository.")
+        (path / "base_fixtures.json").write_text(json.dumps(base, indent=1, ensure_ascii=False))
+        CHECKS_FORGE.commit(repo, f"Neutral default data for {len(base)} read tools")
+    await asyncio.to_thread(store)
     return base
 
 
