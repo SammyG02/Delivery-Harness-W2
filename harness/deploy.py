@@ -50,6 +50,8 @@ def start(product_id: str, version: str, app_dir: Path, world_url: str, app_toke
     cmd = [sys.executable if part == "{python}" else part for part in manifest["cmd"]]
     port = free_port()
     env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", *MODEL_ENV) if k in os.environ}
+    # per-stage model choices (HARNESS_MODELS_RUNTIME, _READER, ...) reach the apps too: model names, no secrets
+    env.update({k: v for k, v in os.environ.items() if k.startswith("HARNESS_MODELS_")})
     env.update({
         "APP_PORT": str(port), "APP_VERSION": version, "APP_PRODUCT_ID": product_id,
         "APP_STATE_DIR": str(state_dir(product_id)), "APP_DIR": str(app_dir),
