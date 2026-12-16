@@ -774,3 +774,21 @@ def test_a_worse_round_never_becomes_the_starting_point(tmp_path, monkeypatch):
 def test_skip_build_switch_is_off_by_default_and_explicit():
     src = (config.ROOT / "harness" / "factory" / "orders.py").read_text()
     assert 'config.env("HARNESS_SKIP_BUILD") == "1"' in src   # only an explicit "1" skips the build
+
+
+def test_the_real_view_shape_is_unwrapped():
+    """16 Dec, real Sim Hours: view = {"data": {"personas": [...], "scenario": {"instruction_md": ...}, ...}}."""
+    real = {"data": {"personas": [{"display_name": "Sam · Shop owner", "id": "sam", "role": "shop-owner",
+                                   "suggested_questions": []}],
+                     "scenario": {"id": "factory-contract-check", "instruction_md": "**Contract check** ...",
+                                  "title": "Factory contract check"},
+                     "run": {"clock": "09:00", "phase": {"clock": "frozen"}}}}
+    v = orders.unwrap_view(real)
+    assert [discovery._pid(p) for p in discovery._people(v)] == ["sam"]
+
+    class W:
+        async def list_resources(self):
+            return []
+    brief = asyncio.run(explorer.read_brief(W(), "p-view", v, []))
+    assert "Contract check" in brief and "view.scenario" in brief
+    assert orders.unwrap_view({"people": []}) == {"people": []}   # our fake world's flat view is unchanged

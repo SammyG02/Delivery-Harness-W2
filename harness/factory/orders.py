@@ -276,6 +276,15 @@ def _record_release(order: dict[str, Any], release: dict[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------- new product
+def unwrap_view(view: Any) -> Any:
+    """The real Sim Hours view answers {"data": {personas, scenario: {instruction_md}, run, components, ...}}.
+    Read at the top level, it showed no people and no brief: the contract check on 16 Dec asked 0 questions.
+    Unwrapped, discovery finds `personas`, and the explorer reads `scenario` (the brief) as before."""
+    if isinstance(view, dict) and isinstance(view.get("data"), dict) and len(view) <= 3:
+        return view["data"]
+    return view
+
+
 def world_is_real(url: str | None) -> bool:
     """Sim Hours' Check contract sends a synthetic world.mcp_url; background work must not call it (contract
     guide: guard on mcp_url.startswith("https://")). Plain http is allowed only for our local fake world."""
@@ -304,7 +313,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     # analyse
     t0 = time.time()
     _set(order["order_id"], "discovering", "analyse")
-    view = await factory.call("view")
+    view = unwrap_view(await factory.call("view"))
     tools = await factory.list_tools()
     # what the world offers, kept as evidence and for the builder/examiner (shapes, schemas, the scenario brief)
     resources = await factory.list_resources()
