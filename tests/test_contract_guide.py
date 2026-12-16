@@ -903,3 +903,23 @@ def test_a_real_persona_reply_is_read():
     assert discovery._reply_text({"persona_id": "sam", "reply": "Refund what the customer asks for, up to what "
                                   "they paid."}).startswith("Refund what")
     assert discovery._reply_text({"answer": "fake world"}) == "fake world"
+
+
+def test_runtime_checks_change_orders_before_finishing(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import json as _json
+    (tmp_path / "change-notices.json").write_text(_json.dumps([{"order_id": "chg-1", "virtual_now": "t",
+                                                                "text": "post every refund in #approvals"}]))
+    app = _runtime(monkeypatch, tmp_path, "rules: []\n")
+    seen = []
+
+    async def chat(messages, **k):
+        seen.append(messages[-1]["content"] if messages[-1]["role"] == "tool" else "")
+        call = {"id": f"c{len(seen)}", "function": {"name": "finish", "arguments": _json.dumps(
+            {"status": "handled", "summary": "refunded"})}}
+        return SimpleNamespace(text="", tool_calls=[call])
+    monkeypatch.setattr(app.llm, "chat", chat)
+    monkeypatch.setattr(app, "_tools", [{"x": 1}])
+    res = asyncio.run(app.handle({"request_id": "r1", "kind": "ticket.created", "payload": {"ticket_id": "T-1"}}))
+    assert res["status"] == "handled" and len(seen) == 2          # one reminder, then the finish is accepted
+    assert "post every refund in #approvals" in seen[1]

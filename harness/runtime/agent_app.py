@@ -476,6 +476,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     scope = f"{case}|{kind}|{approval_id}" if case else None
     deadline = time.monotonic() + 600  # the traffic channel answers 'deferred' if we run long
     world_down = False
+    reminded = False
     for _step in range(MAX_STEPS):
         messages[0]["content"] = system_prompt(vnow)   # a change order that arrived meanwhile is seen at once
         r = await llm.chat(messages, purpose="runtime.deliver", product=PRODUCT, stage=f"runtime:{VERSION}",
@@ -490,6 +491,15 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                 args = json.loads(tc["function"].get("arguments") or "{}")
             except json.JSONDecodeError:
                 args = {}
+            if name == "finish" and change_notices() and not reminded:
+                # 16 Dec contract check: the model had the change order in its instructions and still did not do
+                # it ("post every refund in #approvals"). One check before finishing, only when changes exist.
+                reminded = True
+                messages.append({"role": "tool", "tool_call_id": tc.get("id", name), "content":
+                                 "Not finished yet. Before finishing, re-read the change orders in force:"
+                                 f"{change_notices()}If any of them applies to what you did in this case, do it "
+                                 "now with the tools; then call finish again."})
+                continue
             if name == "finish":
                 res = {"status": args.get("status", "handled"), "summary": args.get("summary", "")}
                 if res["status"] == "rejected" and world_down:
