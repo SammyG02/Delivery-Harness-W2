@@ -623,7 +623,10 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
             vnow > str(STATE.get("last_virtual_now") or ""):
         STATE.put("last_virtual_now", vnow)
     res: dict[str, Any] = {}
-    for attempt in range(3):
+    # Halden attempt 1 (16 Dec): two tickets were dropped as "model unavailable" after the free provider's
+    # per-minute limit answered 429 and two 20 s waits were not enough. Five tries 30 s apart outlast the window.
+    tries = int(os.environ.get("HARNESS_DELIVERY_TRIES", "5"))
+    for attempt in range(tries):
         try:
             res = await handle(body)
             break
@@ -634,8 +637,8 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
             # rehearsal 5: with a dozen tickets at once the free models timed out and tickets were dropped.
             # The delivery is already answered "deferred", so there is time; fixed keys make a retry safe.
             res = {"status": "rejected", "summary": f"model unavailable ({type(e).__name__}); not handled"}
-            if attempt < 2:
-                await asyncio.sleep(20)
+            if attempt < tries - 1:
+                await asyncio.sleep(30)
     records.append(f"deliveries/app-{PRODUCT}.jsonl", {"at": records.now_iso(), "version": VERSION,
                                                        "request_id": body.get("request_id"), "result": res})
     return res
