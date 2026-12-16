@@ -240,3 +240,75 @@ def test_a_settled_refund_is_answered_in_code_and_a_failed_one_is_not():
     assert agent_app.settled_notice("refund.settled", {"status": "settled", "refund_id": "rf_1"})
     assert not agent_app.settled_notice("refund.settled", {"status": "failed"})
     assert not agent_app.settled_notice("ticket.created", {"status": "settled"})
+
+
+# ---- paid fallback: the user's $1.50 of OpenRouter credit (16 Dec)
+def _fake_openrouter(monkeypatch, tmp_path, replies, cap="1.20"):
+    from harness.models import llm
+    monkeypatch.setattr(llm.config, "DATA", tmp_path)
+    monkeypatch.setattr(llm, "PAID_FALLBACK_USD", float(cap))
+    monkeypatch.setattr(llm, "take_request", lambda *a, **k: 1)
+    monkeypatch.setattr(llm, "_cooldown", {})
+    sent = []
+
+    class Resp:
+        def __init__(self, code, body):
+            self.status_code, self._body, self.headers = code, body, {}
+            self.text = json.dumps(body)
+
+        def json(self):
+            return self._body
+
+    class Client:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, json=None, **k):
+            sent.append(json)
+            return Resp(*replies.pop(0))
+    monkeypatch.setattr(llm.httpx, "AsyncClient", Client)
+    ep = llm.Endpoint("openrouter", "http://x", "k", free_only=True, rpm=600)
+    return llm, ep, sent
+
+
+import json  # noqa: E402
+
+
+def test_free_day_limit_switches_to_paid_and_counts_the_money(monkeypatch, tmp_path):
+    ok = {"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}],
+          "usage": {"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.25}}
+    llm, ep, sent = _fake_openrouter(monkeypatch, tmp_path, [
+        (429, {"error": {"message": "Rate limit exceeded: free-models-per-day. "}}), (200, ok), (200, ok)])
+    r = asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="runtime.deliver", endpoint=ep,
+                             models=["m-a:free", "m-b:free"], timeout_s=30))
+    assert r.text == "hi" and sent[0]["model"] == "m-a:free" and sent[1]["model"] == "m-a"
+    assert llm.paid_mode() and abs(llm._paid_update() - 0.25) < 1e-9
+    asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="runtime.deliver", endpoint=ep,
+                         models=["m-a:free"], timeout_s=30))      # later calls go straight to paid
+    assert sent[2]["model"] == "m-a" and sent[2]["usage"] == {"include": True}
+
+
+def test_paid_fallback_stops_at_its_cap(monkeypatch, tmp_path):
+    llm, ep, sent = _fake_openrouter(monkeypatch, tmp_path, [], cap="0.50")
+    llm._paid_update(on=True, add=0.50)
+    import pytest
+    with pytest.raises(llm.BudgetStop):
+        asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="runtime.deliver", endpoint=ep,
+                             models=["m-a:free"], timeout_s=5))
+    assert sent == []
+
+
+def test_without_a_paid_budget_the_free_only_rule_stays(monkeypatch, tmp_path):
+    llm, ep, sent = _fake_openrouter(monkeypatch, tmp_path, [
+        (429, {"error": {"message": "Rate limit exceeded: free-models-per-day. "}})], cap="0")
+    import pytest
+    with pytest.raises(llm.LLMError):
+        asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="runtime.deliver", endpoint=ep,
+                             models=["m-a:free"], timeout_s=3))
+    assert all(s["model"].endswith(":free") for s in sent) and not llm.paid_mode()

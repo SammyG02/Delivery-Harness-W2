@@ -251,6 +251,62 @@ def reference_cost(model: str, usage: dict[str, Any]) -> float:
     return round(usage.get("prompt_tokens", 0) * p[0] + usage.get("completion_tokens", 0) * p[1], 8)
 
 
+# Paid fallback (16 Dec, the user's own $1.50 of OpenRouter credit): when OpenRouter says the day's free requests
+# are used up, every process of this harness switches to the same models' paid versions, and stops when the money
+# spent reaches HARNESS_PAID_FALLBACK_USD. 0 (the default) keeps the free-only rule. Shared through HARNESS_DATA.
+PAID_FALLBACK_USD = float(config.env("HARNESS_PAID_FALLBACK_USD", "0"))
+FREE_DAY_LIMIT = re.compile(r"free-models-per-day|free model.{0,20}(daily|per day)", re.I)
+
+
+def _paid_file() -> Path:
+    return config.DATA / "rate" / "paid.sqlite3"
+
+
+def paid_mode() -> bool:
+    if PAID_FALLBACK_USD <= 0:
+        return False
+    try:
+        con = sqlite3.connect(_paid_file(), timeout=30, isolation_level=None)
+        try:
+            con.execute("CREATE TABLE IF NOT EXISTS paid (day TEXT PRIMARY KEY, on_since TEXT, spent REAL)")
+            row = con.execute("SELECT on_since FROM paid WHERE day=?", (time.strftime("%Y-%m-%d", time.gmtime()),)
+                              ).fetchone()
+            return bool(row and row[0])
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return False
+
+
+def _paid_update(on: bool = False, add: float = 0.0) -> float:
+    """Turn paid mode on and/or add spend; returns today's paid spend."""
+    _paid_file().parent.mkdir(parents=True, exist_ok=True)
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    con = sqlite3.connect(_paid_file(), timeout=30, isolation_level=None)
+    try:
+        con.execute("CREATE TABLE IF NOT EXISTS paid (day TEXT PRIMARY KEY, on_since TEXT, spent REAL)")
+        con.execute("BEGIN IMMEDIATE")
+        con.execute("INSERT OR IGNORE INTO paid VALUES (?, NULL, 0)", (day,))
+        if on:
+            con.execute("UPDATE paid SET on_since=COALESCE(on_since, ?) WHERE day=?", (records.now_iso(), day))
+        if add:
+            con.execute("UPDATE paid SET spent=spent+? WHERE day=?", (add, day))
+        spent = con.execute("SELECT spent FROM paid WHERE day=?", (day,)).fetchone()[0]
+        con.execute("COMMIT")
+        return float(spent or 0.0)
+    finally:
+        con.close()
+
+
+def paid_models(models: list[str]) -> list[str]:
+    out: list[str] = []
+    for m in models:
+        p = m.removesuffix(":free")
+        if p not in out:
+            out.append(p)
+    return out
+
+
 def _retry_after(resp: httpx.Response) -> float:
     ra = resp.headers.get("retry-after")
     if ra:
@@ -281,7 +337,12 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
     if not ep.api_key:
         raise LLMError(f"no API key for endpoint {ep.name}")
     models = models or chain()
-    if ep.free_only:
+    paid = ep.name == "openrouter" and paid_mode()
+    if paid:
+        if _paid_update() >= PAID_FALLBACK_USD:
+            raise BudgetStop(f"paid fallback budget used (${PAID_FALLBACK_USD:.2f})")
+        models = paid_models(models)
+    if ep.free_only and not paid:
         bad = [m for m in models if not m.endswith(":free")]
         if bad:
             raise LLMError(f"free-only guard refused paid models: {bad}")
@@ -298,6 +359,8 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
             body_base["tool_choice"] = tool_choice
     if json_mode:
         body_base["response_format"] = {"type": "json_object"}
+    if paid:
+        body_base["usage"] = {"include": True}   # OpenRouter then reports the cost of each call
     if reasoning_tokens:   # a stage's own cap (the builder's steps are small tool calls: 3000)
         body_base["reasoning"] = {"max_tokens": reasoning_tokens}
     elif REASONING_SHARE > 0 and max_tokens >= 1000:
@@ -357,6 +420,8 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                                 _cooldown[model] = time.monotonic() + 5
                             else:
                                 outcome = "ok"
+                                if paid:   # count the money: OpenRouter's reported cost, else the list price
+                                    _paid_update(add=float(usage.get("cost") or 0.0) or reference_cost(model, usage))
                                 res = Result(msg, model, provider, usage, float(usage.get("cost") or 0.0),
                                              reference_cost(model, usage), time.monotonic() - t0, attempts, call_id,
                                              finish)
@@ -364,6 +429,17 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                     elif resp.status_code == 402:
                         outcome = "budget"
                         raise BudgetStop(f"402 from {ep.name}: {resp.text[:200]}")
+                    elif resp.status_code == 429 and not paid and PAID_FALLBACK_USD > 0 and \
+                            ep.name == "openrouter" and FREE_DAY_LIMIT.search(resp.text):
+                        # the day's free requests are used up: switch every process to the paid versions
+                        outcome = "free_day_limit"
+                        _paid_update(on=True)
+                        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "paid_fallback_on",
+                                                               "cap_usd": PAID_FALLBACK_USD, "purpose": purpose})
+                        paid, models = True, paid_models(models)
+                        body_base["usage"] = {"include": True}
+                        last_err = f"{model}: free daily limit; switched to paid"
+                        break   # the logging below still runs; the loop then starts over with the paid models
                     elif resp.status_code == 429:
                         outcome = "rate_limited"
                         wait = _retry_after(resp)
