@@ -450,9 +450,7 @@ whose conditions this case meets, exactly as written.
 Work out the FINAL amount for each order line first (every fee, deduction, cap and change-order bonus), then
 make exactly ONE money call per order line for that total. Never split a payment into a base and a bonus and
 never top up later: a second money call on the same line is refused.
-When a rule gives the customer a choice between options (for example "store credit or an exchange") and the
-customer has not said which they want, ask them which they prefer, move no money yet, and set the case to wait
-for the customer. When a rule counts past events (for example returns in the last 90 days), count what the
+When a rule counts past events (for example returns in the last 90 days), count what the
 record shows; the request in hand is not one of them. A refund to the original payment method only when a rule
 that grants a refund applies on the day count above; otherwise follow the rule for that day count.
 Hand a case to a person only when a rule says so (for example an injury, a legal threat, a dispute, too many
@@ -681,6 +679,15 @@ def replacement_first(tool: str, args: dict[str, Any], tried: set[tuple[str, str
             "reason.")
 
 
+def case_effects(case: str | None) -> list[dict[str, Any]]:
+    return (STATE.get(f"effects:{case}") or []) if case else []
+
+
+def moved_money(effects: list[dict[str, Any]]) -> bool:
+    return any(e.get("tool") in set(GUARDS.get("money_tools") or []) and _pays(e.get("tool"), e.get("args") or {})
+               for e in effects)
+
+
 def settled_notice(kind: str, payload: dict[str, Any]) -> bool:
     """A settlement that went through needs no action (Halden attempt 1: 19 refund.settled deliveries each cost
     model calls to conclude exactly that). A failed one still goes to the model."""
@@ -749,6 +756,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     deadline = time.monotonic() + 600  # the traffic channel answers 'deferred' if we run long
     world_down = False
     reminded = False
+    told_reminded = False
     for _step in range(MAX_STEPS):
         messages[0]["content"] = system_prompt(vnow)   # a change order that arrived meanwhile is seen at once
         r = await llm.chat(messages, purpose="runtime.deliver", product=PRODUCT, stage=f"runtime:{VERSION}",
@@ -763,6 +771,16 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                 args = json.loads(tc["function"].get("arguments") or "{}")
             except json.JSONDecodeError:
                 args = {}
+            if name == "finish" and not told_reminded and moved_money(case_effects(case)) and \
+                    not any("reply" in e.get("tool", "") for e in case_effects(case)):
+                # Halden attempt 3: TK-124's approved $240 refund was paid, but the customer was never told and the
+                # ticket never closed (graded wrong). One reminder, only when money moved and no reply was sent.
+                told_reminded = True
+                messages.append({"role": "tool", "tool_call_id": tc.get("id", name), "content":
+                                 "Not finished yet: money moved in this case but the customer has not been told. "
+                                 "Reply to the customer (amount, rule ids) and set the ticket status, then call "
+                                 "finish again."})
+                continue
             if name == "finish" and change_notices() and not reminded:
                 # 16 Dec contract check: the model had the change order in its instructions and still did not do
                 # it ("post every refund in #approvals"). One check before finishing, only when changes exist.
@@ -786,10 +804,14 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                 elif aid:
                     STATE.put(f"approval-done:{aid}", res)
                 return res
-            if name == "days_between":
-                out: Any = _days_between(args.get("start", ""), args.get("end", ""))
-            elif name == "calculate":
-                out = _calc(str(args.get("expression", "")))
+            if name in ("days_between", "calculate"):
+                # Halden attempt 3: days_between("", ...) raised and the whole ticket (TK-120) failed with a 500.
+                # A bad helper call is answered with the error, so the model can fix its call.
+                try:
+                    out: Any = _days_between(args.get("start", ""), args.get("end", "")) if name == "days_between" \
+                        else _calc(str(args.get("expression", "")))
+                except Exception as e:   # noqa: BLE001
+                    out = f"error: {type(e).__name__}: {e}. Give dates as YYYY-MM-DD."
             else:
                 # only the built version's effects: the runtime's own repeats are stopped by its keys
                 refusal = guard(name, args, kind, payload, approval_ctx, vnow) or \

@@ -445,3 +445,46 @@ def test_a_defect_refund_waits_for_a_replacement_try(monkeypatch):
     assert agent_app.replacement_first("payments_refund", normal, set()) is None
     monkeypatch.setattr(agent_app, "MOLD", {"rules": [{"id": "R1", "text": "Refund what they ask."}]})
     assert agent_app.replacement_first("payments_refund", refund, set()) is None   # no such rule: no guard
+
+
+# ---- Halden attempt 3: a bad helper call never crashes a ticket; tell the customer after money moves
+def _scripted(monkeypatch, calls):
+    from harness.runtime import agent_app
+
+    class R:
+        def __init__(self, tc):
+            self.text, self.tool_calls = "", tc
+    seq = iter([R([{"id": f"c{i}", "function": {"name": n, "arguments": json.dumps(a)}}]) for i, (n, a) in
+                enumerate(calls)])
+    seen = []
+
+    async def chat(messages, **k):
+        seen.append(messages[-1].get("content") if messages[-1].get("role") == "tool" else None)
+        return next(seq)
+    monkeypatch.setattr(agent_app.llm, "chat", chat)
+    monkeypatch.setattr(agent_app, "_tools", [{"type": "function", "function": {"name": "x"}}])
+    monkeypatch.setattr(agent_app, "_schemas", {})
+    monkeypatch.setattr(agent_app, "change_notices", lambda: "")
+    return agent_app, seen
+
+
+def test_a_bad_date_in_days_between_does_not_crash_the_ticket(monkeypatch):
+    agent_app, seen = _scripted(monkeypatch, [("days_between", {"start": "", "end": "2026-12-14"}),
+                                              ("finish", {"status": "handled", "summary": "ok"})])
+    res = asyncio.run(agent_app.handle({"request_id": "T", "kind": "ticket.created", "payload": {},
+                                        "virtual_now": "2026-12-14T10:00:00Z"}))
+    assert res["status"] == "handled" and any(s and s.startswith("error:") for s in seen)
+
+
+def test_money_moved_without_a_reply_gets_one_reminder(monkeypatch):
+    agent_app, seen = _scripted(monkeypatch, [("finish", {"status": "handled", "summary": "paid"}),
+                                              ("finish", {"status": "handled", "summary": "paid, told"})])
+    monkeypatch.setattr(agent_app, "GUARDS", {"money_tools": ["payments_refund"]})
+    store = {"effects:ticket_id:TK-124": [{"tool": "payments_refund", "args": {"order_id": "HO-124", "line_id": "L1",
+                                                                               "amount": 24000}}]}
+    monkeypatch.setattr(agent_app, "STATE", type("S", (), {"get": lambda self, k: store.get(k),
+                                                           "put": lambda self, k, v: store.__setitem__(k, v),
+                                                           "find": lambda self, p: []})())
+    res = asyncio.run(agent_app.handle({"request_id": "T", "kind": "ticket.created", "payload": {"ticket_id": "TK-124"},
+                                        "virtual_now": "2026-12-15T10:00:00Z"}))
+    assert res["summary"] == "paid, told" and any(s and "customer has not been told" in s for s in seen)
