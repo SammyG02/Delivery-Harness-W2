@@ -822,3 +822,33 @@ def test_github_work_never_blocks_live_deliveries(monkeypatch):
     assert asyncio.run(main()) == 7 and len(ticks) == 5 and ticks[-1] - ticks[0] < 0.45
     src = (config.ROOT / "harness" / "factory" / "orders.py").read_text()
     assert "await asyncio.to_thread(FORGE.create_issue" in src and "await asyncio.to_thread(  # git + GitHub" in src
+
+
+def test_relay_waits_out_too_many_polls_instead_of_reconnecting(monkeypatch):
+    from harness import relay
+    assert relay.POLLERS <= 2
+
+    class Stop(Exception):
+        pass
+
+    class W:
+        n = 0
+
+        async def call(self, tool, args, **_):
+            W.n += 1
+            if W.n <= 5:   # five refusals in a row must not end the poller
+                raise relay.WorldError(tool, '{"error": {"code": "relay_too_many_polls"}}')
+            raise Stop()   # then a real failure type we can see
+    r = relay.Relay("k", url="http://unused")
+    r.world = W()
+    waits = []
+
+    async def no_wait(s):
+        waits.append(s)
+    monkeypatch.setattr(relay.asyncio, "sleep", no_wait)
+    try:
+        asyncio.run(r.poller(0))
+    except Stop:
+        pass
+    # 5 refusals waited out (>= 5 s each), never counted as connection failures; then the other error
+    assert W.n >= 6 and waits[:5] == [5, 5, 5, 5, 5]

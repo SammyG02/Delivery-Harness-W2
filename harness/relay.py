@@ -27,7 +27,10 @@ from typing import Any
 from harness.core import config, records
 from harness.world import World, WorldError, _result_data
 
-POLLERS = 3                 # the relay allows at most 4 concurrent polls
+# The relay allows at most 4 long-polls per endpoint, and a dropped session's polls stay counted for up to WAIT_S.
+# With 3 pollers a reconnect went over 4 ("relay_too_many_polls", 16 Dec) and each refusal triggered another
+# reconnect. 2 pollers leave room for the old session's polls to expire.
+POLLERS = 2
 WAIT_S = 20
 SECRET_KEYS = re.compile(r"(token|secret|key|password|authorization)", re.I)
 _replied: dict[str, dict[str, Any]] = {}   # message_id -> what we replied (a repeat gets the same reply)
@@ -215,9 +218,13 @@ class Relay:
                 res = await self.world.call("endpoint_inbox_next", {"wait_s": WAIT_S})
                 failures = 0
             except Exception as e:
-                failures += 1
                 records.append("ledger/relay-errors.jsonl", {"at": records.now_iso(), "poller": n,
                                                              "error": f"{type(e).__name__}: {e}"[:300]})
+                if "relay_too_many_polls" in str(e):
+                    # not a broken connection: old polls are still counted; wait for them to expire, never reconnect
+                    await asyncio.sleep(5 + 3 * n)
+                    continue
+                failures += 1
                 if failures >= 3:
                     raise   # the connection is broken: start_in_thread reconnects
                 await asyncio.sleep(2)
