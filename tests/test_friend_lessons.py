@@ -183,3 +183,30 @@ def test_a_stale_person_is_asked_only_about_what_they_offered():
     qs = [{"persona_id": "tomas", "question": "Who verifies missing parts in incomplete returns?"},
           {"persona_id": "tomas", "question": "What is the exact rule on fees?"}]
     assert [q["question"] for q in discovery.accept(qs, conv, {"tomas"}, 5, 9)] == ["What is the exact rule on fees?"]
+
+
+# ---- Halden attempt 1 debrief
+def test_a_filler_answer_that_names_topics_is_followed_up():
+    from harness.factory.discovery import HINT, _topics
+    a = "At 09:00: Customers ask about gifts and late returns most at this time of year."
+    assert _topics(HINT.search(a).group(1)) == ["gifts", "late returns"]
+
+
+def test_a_second_payment_on_the_same_line_is_refused(monkeypatch):
+    from harness.runtime import agent_app
+    monkeypatch.setattr(agent_app, "GUARDS", {"money_tools": ["payments_refund", "payments_credit"]})
+    first = [{"tool": "payments_credit", "args": {"order_id": "HO-117", "line_id": "L1", "customer": "c",
+                                                  "amount": 3700, "reason": "base credit for the mug"}}]
+    bonus = {"order_id": "HO-117", "line_id": "L1", "customer": "c", "amount": 370, "reason": "holiday bonus"}
+    assert "REFUSED" in agent_app.second_payment("payments_credit", bonus, first)
+    ship = {"order_id": "HO-117", "line_id": "SHIP", "amount": 900, "reason": "shipping fee back"}
+    assert agent_app.second_payment("payments_refund", ship, first) is None          # shipping is its own line
+    other = {"order_id": "HO-117", "line_id": "L2", "amount": 900, "reason": "second item"}
+    assert agent_app.second_payment("payments_refund", other, first) is None
+    assert agent_app.second_payment("helpdesk_reply", {"ticket_id": "T"}, first) is None
+
+
+def test_each_person_is_asked_their_topics_after_the_suggested_questions(monkeypatch, tmp_path):
+    asked = _discover(monkeypatch, tmp_path, {}, [])
+    topics = [p for p, q in asked if q == discovery.TOPICS_Q]
+    assert sorted(topics) == ["rosa", "sam"] and asked.index(("rosa", discovery.TOPICS_Q)) == 3

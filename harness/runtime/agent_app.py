@@ -168,6 +168,24 @@ def repeated_money(tool: str, args: dict[str, Any], done: list[dict[str, Any]] |
     return None
 
 
+def second_payment(tool: str, args: dict[str, Any], mine: list[dict[str, Any]] | None) -> str | None:
+    """Refuse (in code) a second money move on the same order line in the same case. Halden attempt 1: TK-117
+    got a credit and then a separate 10% bonus credit, TK-121 a credit and later an $8 top-up; both counted as
+    duplicate side effects. The final amount is paid in one call per line (the shipping fee is its own line)."""
+    if tool not in set(GUARDS.get("money_tools") or []):
+        return None
+    for e in mine or []:
+        if e.get("tool") not in set(GUARDS.get("money_tools") or []):
+            continue
+        a, b = _ids(args), _ids(e.get("args") or {})
+        if all(k in a and k in b and a[k] == b[k] for k in ("order_id", "line_id")) or \
+                (e.get("tool") == tool and a and a == b):
+            return ("REFUSED by guard: money was already moved on this order line for this case "
+                    f"({e.get('tool')} {json.dumps(e.get('args'), default=str)[:200]}). One payment per line per "
+                    "case: no top-ups, no separate bonus. Do not move more money; reply and finish.")
+    return None
+
+
 # ---------- helper tools the model can use (exact arithmetic, no model maths)
 def _days_between(start: str, end: str) -> int:
     def d(s: str) -> date:
@@ -418,6 +436,12 @@ Before any call that moves money, write a short worksheet in your message: go th
 that can change the amount or the action (windows, caps, deductions, fees, bonuses, gifts, approvals), say for
 each whether it applies to this case and why, then compute the amount with calculate. Apply only the rules
 whose conditions this case meets, exactly as written.
+Work out the FINAL amount for each order line first (every fee, deduction, cap and change-order bonus), then
+make exactly ONE money call per order line for that total. Never split a payment into a base and a bonus and
+never top up later: a second money call on the same line is refused.
+Hand a case to a person only when a rule says so (for example an injury, a legal threat, a dispute, too many
+returns) or when a fact you need is missing and the rules say to ask. When a rule tells you how to decide (a
+deduction for a missing part, a window, a cap), decide it yourself on the customer's word; do not hand it off.
 
 {change_notices()}
 MOLD (YAML):
@@ -587,7 +611,8 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
             else:
                 # only the built version's effects: the runtime's own repeats are stopped by its keys
                 refusal = guard(name, args, kind, payload, approval_ctx, vnow) or \
-                    repeated_money(name, args, built_done)
+                    repeated_money(name, args, built_done) or \
+                    second_payment(name, args, (STATE.get(f"effects:{case}") or []) if case else [])
                 if refusal:
                     out = refusal
                 else:

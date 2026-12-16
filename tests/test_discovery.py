@@ -19,6 +19,16 @@ class World:
         return {"answer": f"answer to {args['question'][:20]}"}
 
 
+
+import pytest as _pytest
+
+
+@_pytest.fixture(autouse=True)
+def _loop_only(monkeypatch):
+    """These tests check the planning loop; the topics opener (asked before it) has its own test."""
+    from harness.factory import discovery as _d
+    monkeypatch.setattr(_d, "ASK_TOPICS", False)
+
 def script(monkeypatch, rounds, prompts=None):
     """Scripted model: one reply per planning call, then a mold."""
     it = iter(rounds)

@@ -117,6 +117,7 @@ def _topics(text: str) -> list[str]:
     out = []
     for t in re.split(r",|\bor\b|\band\b|/", text):
         t = re.sub(r"^(?:our|the|any|my|your)\s+", "", t.strip(" .;:'\"").lower())
+        t = re.sub(r"\s+(?:most|mostly|often|usually|lately|right now|these days|at this time|this time)\b.*$", "", t)
         if 2 < len(t) <= 30 and len(t.split()) <= 3 and "'" not in t and "\u2019" not in t:
             out.append(t)
     return out
@@ -132,7 +133,7 @@ def _stale_people(conv: "Conversation") -> dict[str, list[str]]:
         if a:
             answers.setdefault(e["persona_id"], {}).setdefault(a, 0)
             answers[e["persona_id"]][a] += 1
-        for m in OFFER.finditer(e.get("answer") or ""):
+        for m in list(OFFER.finditer(e.get("answer") or "")) + list(HINT.finditer(e.get("answer") or "")):
             offered.setdefault(e["persona_id"], []).extend(_topics(m.group(1)))
     out: dict[str, list[str]] = {}
     for pid, counts in answers.items():
@@ -187,6 +188,9 @@ async def _plan_round(prompt: str, product_id: str) -> dict[str, Any]:
 # "ask me about fees or repeat refunds": a person offering a topic. A friend's real Halden run (16 Dec) never
 # followed these up and missed 4 of 17 hidden requirements; following them up is now done in code.
 OFFER = re.compile(r"\bask (?:me|us|him|her|them)(?: (?:about|if|whether|how|when|what))? ([^.?!\n]{3,80})", re.I)
+# A filler answer that names topics is a hint too. Halden attempt 1: Ivy answered "Customers ask about gifts and
+# late returns most at this time of year" four times; the gift and late-return credit rules were hers, never asked.
+HINT = re.compile(r"\b(?:customers|people|they|most) (?:often |usually )?ask (?:about|for) ([^.?!\n]{3,80})", re.I)
 
 
 def suggested_first(people: list[dict[str, Any]], conv: "Conversation", ids: set[str], limit: int
@@ -202,12 +206,17 @@ def offered_followups(conv: "Conversation", ids: set[str], limit: int, per_perso
     """One follow-up for each topic a person offered ("ask me about X"); never the same one twice."""
     qs = []
     for e in conv.log:
-        for m in OFFER.finditer(e.get("answer") or ""):
+        for m in list(OFFER.finditer(e.get("answer") or "")) + list(HINT.finditer(e.get("answer") or "")):
             # one short question per offered topic: people answer by keyword, and a combined question got
             # only one of four rules on Halden attempt 1 ("approvals, limits, fees or repeat refunds")
             for topic in _topics(m.group(1)):
                 qs.append({"persona_id": e["persona_id"], "question": f"What is the exact rule on {topic}?"})
     return accept(qs, conv, ids, limit, per_person_cap)
+
+
+ASK_TOPICS = True   # the planning-loop tests switch it off to check the loop alone
+TOPICS_Q = ("Which topics should we ask you about? Which of your rules, limits or exceptions are not in the "
+            "written policy?")
 
 
 FOLLOW_UP = ("For the software we are building: which exceptions, edge cases, exact numbers, time limits, "
@@ -259,6 +268,13 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
     fresh = not conv.log   # a resumed interview never plans its first round again
     if fresh:   # each person's own suggested questions first (in code, not left to the model)
         for q in suggested_first(people, conv, ids, MAX_QUESTIONS):
+            if time.monotonic() > t_end:
+                break
+            await conv.ask(q["persona_id"], q["question"], 0)
+        # then ask each person what to ask them about: people answer by keyword ("Ask me about approvals,
+        # limits, fees or repeat refunds"), and the follow-ups below turn that list into one question per topic
+        for q in accept([{"persona_id": i, "question": TOPICS_Q} for i in sorted(ids) if ASK_TOPICS], conv, ids,
+                        MAX_QUESTIONS, per_person_cap):
             if time.monotonic() > t_end:
                 break
             await conv.ask(q["persona_id"], q["question"], 0)
