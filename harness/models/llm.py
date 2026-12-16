@@ -262,9 +262,16 @@ def _paid_file() -> Path:
     return config.DATA / "rate" / "paid.sqlite3"
 
 
+# HARNESS_PAID_FROM_START=1: paid versions from the first call (no free per-minute limit, no switch moment);
+# still within HARNESS_PAID_FALLBACK_USD. The user chose this for Halden attempt 2 (16 Dec).
+PAID_FROM_START = config.env("HARNESS_PAID_FROM_START", "0") == "1"
+
+
 def paid_mode() -> bool:
     if PAID_FALLBACK_USD <= 0:
         return False
+    if PAID_FROM_START:
+        return True
     try:
         con = sqlite3.connect(_paid_file(), timeout=30, isolation_level=None)
         try:

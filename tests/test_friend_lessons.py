@@ -312,3 +312,13 @@ def test_without_a_paid_budget_the_free_only_rule_stays(monkeypatch, tmp_path):
         asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="runtime.deliver", endpoint=ep,
                              models=["m-a:free"], timeout_s=3))
     assert all(s["model"].endswith(":free") for s in sent) and not llm.paid_mode()
+
+
+def test_paid_from_start_uses_paid_models_from_the_first_call(monkeypatch, tmp_path):
+    ok = {"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}],
+          "usage": {"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.01}}
+    llm, ep, sent = _fake_openrouter(monkeypatch, tmp_path, [(200, ok)])
+    monkeypatch.setattr(llm, "PAID_FROM_START", True)
+    asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="runtime.deliver", endpoint=ep,
+                         models=["m-a:free", "m-b:free"], timeout_s=10))
+    assert sent[0]["model"] == "m-a" and abs(llm._paid_update() - 0.01) < 1e-9
