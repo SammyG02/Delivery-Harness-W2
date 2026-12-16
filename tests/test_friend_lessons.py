@@ -502,3 +502,31 @@ def test_an_approval_rule_pinned_on_a_person_who_never_said_it_does_not_count():
             "rules": [{"id": "R10", "text": "Any refund above $250 waits for approval.", "source": "tomas"}]}
     assert settle_approvals(real, tools, "R10 Approval. Any single refund or credit above $250 waits for "
                                          "approval.")["guards"]["approval_limit"] == 250
+
+
+def test_fee_rules_are_listed_for_every_case(monkeypatch):
+    from harness.runtime import agent_app
+    monkeypatch.setattr(agent_app, "MOLD", {"rules": [
+        {"id": "R5", "text": "Otherwise the shipping fee is not refunded and an $8 label fee is deducted once."},
+        {"id": "R7", "text": "An item returned without parts gets a 15% deduction."},
+        {"id": "R1", "text": "Unused items within 30 days get a full refund."}]})
+    fees = agent_app.rule_fees()
+    assert len(fees) == 2 and "$8 label fee" in fees[0] and "15%" in fees[1]
+
+
+def test_a_delivery_rejected_because_the_world_was_down_is_tried_again(monkeypatch):
+    from harness.runtime import agent_app
+    results = iter([{"status": "rejected", "summary": "help desk down", "retryable": True},
+                    {"status": "handled", "summary": "done"}])
+
+    async def handle(body):
+        return next(results)
+
+    async def no_sleep(s):
+        return None
+    monkeypatch.setattr(agent_app, "handle", handle)
+    monkeypatch.setattr(agent_app.asyncio, "sleep", no_sleep)
+    monkeypatch.setattr(agent_app, "STATE", type("S", (), {"get": lambda self, k: None, "put": lambda self, k, v: None})())
+    monkeypatch.setattr(agent_app.records, "append", lambda *a, **k: None)
+    res = asyncio.run(agent_app.handle_delivery({"request_id": "TK-122", "kind": "ticket.created", "payload": {}}))
+    assert res["status"] == "handled"

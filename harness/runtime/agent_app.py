@@ -679,6 +679,19 @@ def replacement_first(tool: str, args: dict[str, Any], tried: set[tuple[str, str
             "reason.")
 
 
+def rule_fees() -> list[str]:
+    """Every fee or deduction the rules name, as a checklist for each case (Halden: the $8 label fee was left out
+    of TK-139, TK-111 and TK-101). Information only; the model still decides whether each applies."""
+    out: list[str] = []
+    for r in MOLD.get("rules") or []:
+        if not isinstance(r, dict):
+            continue
+        text = str(r.get("text", ""))
+        if re.search(r"\b(fee|deduct|deduction|charge)\b", text, re.I) and re.search(r"[$%]\s?\d|\d\s?%", text):
+            out.append(f"fee/deduction rule {r.get('id')}: {text[:300]} (say whether it applies and include it)")
+    return out[:6]
+
+
 def case_effects(case: str | None) -> list[dict[str, Any]]:
     return (STATE.get(f"effects:{case}") or []) if case else []
 
@@ -733,7 +746,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     if done_effects:
         extra += f"\nSide effects already made for this case (do not repeat): {json.dumps(done_effects)[:3000]}"
     looked_up = await prefetch(payload)
-    facts = case_facts(looked_up, vnow)
+    facts = case_facts(looked_up, vnow) + rule_fees()
     ticket_customer = next((f.rsplit(" ", 1)[-1] for f in facts if f.startswith("the customer on the ticket is ")),
                            None)
     scope_tickets, scope_orders = case_scope(payload, approval_ctx)
@@ -865,6 +878,11 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
     for attempt in range(tries):
         try:
             res = await handle(body)
+            if res.get("retryable") and attempt < 2:
+                # Halden attempt 3: TK-122 was rejected after a help-desk outage outlasted the retries. The
+                # delivery is already answered; wait for the outage to pass and try the case again (fixed keys).
+                await asyncio.sleep(60)
+                continue
             break
         except llm.BudgetStop as e:   # out of requests: no retry
             res = {"status": "rejected", "summary": f"model unavailable ({type(e).__name__}); not handled"}
