@@ -15,7 +15,8 @@ stages:
     models: [nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free]
   plan:
     harness: delivery-harness planner
-    models: [nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free]
+    # 16 Dec rehearsal 6: ultra took 181-264 s per planner call (one failed after 185 s), super-vl 50 s
+    models: [nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3-ultra-550b-a55b:free]
   implement:
     harness: delivery-harness builder (own coding-agent loop)
     models: [nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free]

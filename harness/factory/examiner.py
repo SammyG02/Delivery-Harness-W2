@@ -100,7 +100,9 @@ ENVELOPE_KEYS = {"event_id", "request_id", "virtual_now", "kind"}   # delivery e
 DELIVERY_STATUSES = {"handled", "deferred", "rejected"}
 MONEY_WORDS = ("$", "€", "£", "usd", "eur", "gbp", "refund", "credit", "fee", "approv", "limit", "paid", "price",
                "amount", "charge", "payment", "deposit", "discount", "bonus", "cost", "invoice", "balance", "cash")
-CONCURRENCY = 3   # rules examined at once; the shared rate window keeps us within the free tier
+# rules examined at once; the shared rate window keeps us within the free tier. 16 Dec rehearsal 6: at 3 the
+# examiner took 27 min (median call 102 s), too slow for a 2-hour Halden window; 6 halves it.
+CONCURRENCY = int(config.env("HARNESS_EXAMINER_CONCURRENCY", "6"))
 
 
 def format_problems(check: dict[str, Any]) -> list[str]:

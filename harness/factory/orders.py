@@ -73,7 +73,9 @@ def _set(order_id: str, state: str, stage: str, note: str = "", **extra: Any) ->
 
 
 # The world's tokens expire at world.expires_at; the shift and the change order must still fit before that.
-EXPIRY_MARGIN_S = float(config.env("HARNESS_EXPIRY_MARGIN_S", "3600"))
+# Halden's shift is about 20 real minutes (contract guide) and rehearsal 5's took 9: 40 minutes is kept for it
+# (was 60, which left too little time to build in a 2-hour window).
+EXPIRY_MARGIN_S = float(config.env("HARNESS_EXPIRY_MARGIN_S", "2400"))
 
 
 def time_left_s(product_id: str, now: float | None = None) -> float | None:

@@ -27,6 +27,7 @@ import asyncio
 import json
 import time
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -203,7 +204,8 @@ async def run(a: argparse.Namespace) -> int:
 
     world = {"mcp_url": f"{a.world}/mcp", "factory_token": "fac-token", "app_token": "app-token",
              "webhook_secret": WEBHOOK_SECRET, "inbound_url": f"{a.world}/hooks/inbound",
-             "inbound_secret": WEBHOOK_SECRET, "expires_at": "2026-12-31T00:00:00Z"}
+             "inbound_secret": WEBHOOK_SECRET, "expires_at": (datetime.now(timezone.utc) + timedelta(
+                 minutes=a.expires_in_min)).isoformat()}   # like Sim Hours: the run's TTL (default 120 min)
     if a.resume_order:
         # attach to an order already submitted (e.g. after the driver process stopped): skip the order phase
         order_id = a.resume_order
@@ -378,6 +380,8 @@ def main() -> None:
     p.add_argument("--mode", choices=sorted(TICKETS), default="full")
     p.add_argument("--build-timeout", type=float, default=3600)
     p.add_argument("--deadline", type=float, default=120.0, help="per-delivery deadline of the scenario (s)")
+    p.add_argument("--expires-in-min", type=float, default=120.0,
+                   help="world token lifetime from the order, as the run's ttl_minutes (Sim Hours default 120)")
     p.add_argument("--resume-order", default="", help="attach to an already submitted order id (skip ordering)")
     p.add_argument("--approvals", choices=["webhook", "deliver"], default="webhook",
                    help="how approval decisions arrive: signed webhooks (contract guide) or deliver calls")
