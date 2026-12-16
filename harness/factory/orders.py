@@ -309,6 +309,59 @@ def post_change_notice(product_id: str, order: dict[str, Any]) -> None:
         tmp.replace(f)
 
 
+async def compile_change_rules(product_id: str, order: dict[str, Any]) -> None:
+    """Turn a change order that adds an action ("post every refund in #approvals too") into code rules the apps
+    run after each matching call (harness/apphost/change_rules.py). One fast model call, checked against the
+    world's real tools; a change with no added action gives no rule. Runs the moment the order arrives."""
+    from harness import deploy
+    from harness.apphost import change_rules
+    from harness.models import llm
+    t0 = time.time()
+    try:
+        data = (store.get_product(product_id) or {}).get("data") or {}
+        world = World(data.get("world_url") or "", data.get("factory_token") or "", label=f"rules:{product_id}")
+        tools = await world.list_tools()
+        schemas = {t["name"]: t["inputSchema"] or {} for t in tools}
+        listing = [{"name": t["name"], "description": (t.get("description") or "")[:160],
+                    "args": sorted(k for k in ((t["inputSchema"] or {}).get("properties") or {}) if k != "idempotency_key")}
+                   for t in tools if "idempotency_key" in ((t["inputSchema"] or {}).get("properties") or {})]
+        prompt = f"""A client sent this change order for its software: "{order.get('request_text', '')}"
+
+Does it ask that, from now on, whenever the app performs one action it must ALSO perform another action (for
+example "post every refund in #approvals too")? If yes, write each as:
+{{"when_tool": "<the action that triggers it>", "then_tool": "<the extra action>", "then_args": {{...}}}}
+then_args are the extra action's arguments: fixed values, and you may use {{placeholders}} naming arguments of
+the triggering call (for example {{amount}}, {{order_id}}, {{ticket_id}}). Channel names without "#".
+Use only these actions: {json.dumps(listing)[:6000]}
+If the change adds no extra action (it only changes values, windows or limits), reply {{"rules": []}}.
+Reply with JSON only: {{"rules": [...]}}"""
+        r = await llm.chat([{"role": "user", "content": prompt}], purpose="planner.change_rules",
+                           product=product_id, stage="plan", max_tokens=1500, timeout_s=60,
+                           models=routing.route("reader")["models"])
+        rules = (llm.parse_json(r.text) or {}).get("rules") or []
+        state = deploy.state_dir(product_id)
+        kept = [x for x in change_rules.load(state) if x.get("order_id") != order["order_id"]]
+        for i, rule in enumerate(rules if isinstance(rules, list) else []):
+            if not isinstance(rule, dict):
+                continue
+            problem = change_rules.validate(rule, schemas)
+            if problem:
+                records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_rule_rejected",
+                                                       "order_id": order["order_id"], "rule": rule, "why": problem})
+                continue
+            kept.append({**rule, "id": f"{order['order_id']}-{i}", "order_id": order["order_id"],
+                         "effective_from": order.get("virtual_now") or "",
+                         "since_real": order.get("received_at") or "", "created_at": records.now_iso()})
+        change_rules.save(state, kept)
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_rules_compiled",
+                                               "order_id": order["order_id"], "product": product_id,
+                                               "rules": [x for x in kept if x.get("order_id") == order["order_id"]],
+                                               "seconds": round(time.time() - t0, 1)})
+    except Exception as e:   # never block the change itself: the notice and the normal path still apply
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_rules_failed",
+                                               "order_id": order.get("order_id"), "error": f"{type(e).__name__}: {e}"[:300]})
+
+
 def world_is_real(url: str | None) -> bool:
     """Sim Hours' Check contract sends a synthetic world.mcp_url; background work must not call it (contract
     guide: guard on mcp_url.startswith("https://")). Plain http is allowed only for our local fake world."""

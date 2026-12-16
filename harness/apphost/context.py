@@ -82,7 +82,24 @@ class Ctx:
         self.state.put(f"effect:{full_key}", {"tool": tool, "args": args, "result": res,
                                               "request_id": self.request_id, "version": self.version})
         self.effects.append({"tool": tool, "key": key})
+        await self._change_followups(tool, args, res)
         return res
+
+    async def _change_followups(self, tool: str, args: dict[str, Any], res: Any) -> None:
+        """Extra actions a change order added ("post every refund in #approvals too"), run in code after this
+        call (harness/apphost/change_rules.py); once per call, keyed from it."""
+        import os
+        from pathlib import Path
+        from harness.apphost import change_rules
+        rules = change_rules.load(Path(os.environ.get("APP_STATE_DIR", ".")))
+        from harness.core import records
+        for rule, then_tool, then_args in change_rules.followups(rules, tool, args, res, self.virtual_now,
+                                                                 records.now_iso()):
+            key = f"change:{rule.get('id')}:{args.get('idempotency_key', '')}"
+            try:
+                await self.call(then_tool, then_args, key=key)
+            except (WorldError, ValueError, GuardError):
+                continue
 
     async def already_done(self, key: str) -> bool:
         return self.state.get(f"effect:{self.product_id}:{key}") is not None

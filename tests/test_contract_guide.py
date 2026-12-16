@@ -923,3 +923,47 @@ def test_runtime_checks_change_orders_before_finishing(monkeypatch, tmp_path):
     res = asyncio.run(app.handle({"request_id": "r1", "kind": "ticket.created", "payload": {"ticket_id": "T-1"}}))
     assert res["status"] == "handled" and len(seen) == 2          # one reminder, then the finish is accepted
     assert "post every refund in #approvals" in seen[1]
+
+
+def test_change_rules_are_checked_and_run_in_code(monkeypatch, tmp_path):
+    """16 Dec: 'post every refund in #approvals too' was not done by the model; now it is code."""
+    from harness.apphost import change_rules
+    schemas = {"payments_refund": {"properties": {"amount": {}, "order_id": {}, "idempotency_key": {}}},
+               "teamchat_post": {"properties": {"channel": {}, "text": {}, "idempotency_key": {}},
+                                 "required": ["channel", "text", "idempotency_key"]}}
+    rule = {"when_tool": "payments_refund", "then_tool": "teamchat_post",
+            "then_args": {"channel": "#approvals", "text": "Refund of {amount} on {order_id}"}}
+    assert change_rules.validate(rule, schemas) is None and rule["then_args"]["channel"] == "approvals"
+    assert change_rules.validate({**rule, "then_tool": "nope"}, schemas)
+    rule = {**rule, "id": "chg-1-0", "order_id": "chg-1", "effective_from": "2026-01-05T09:02:30Z"}
+    change_rules.save(tmp_path, [rule])
+    app = _runtime(monkeypatch, tmp_path, "rules: []\n")
+    calls = []
+
+    class W:
+        async def call(self, tool, args, **k):
+            calls.append((tool, args))
+            return {"ok": True}
+    monkeypatch.setattr(app, "WORLD", W())
+    monkeypatch.setattr(app, "_schemas", schemas)
+    trig = {"amount": 500, "order_id": "CKO-2", "idempotency_key": "k-refund-2"}
+    asyncio.run(app.apply_change_rules("payments_refund", trig, {"refund_id": "rf_2"}, "2026-01-05T09:04:00Z"))
+    asyncio.run(app.apply_change_rules("payments_refund", trig, {}, "2026-01-05T09:04:00Z"))       # once only
+    asyncio.run(app.apply_change_rules("payments_refund", {**trig, "idempotency_key": "k-old"}, {},
+                                       "2026-01-05T09:01:00Z"))                                    # before it
+    assert len(calls) == 1 and calls[0][0] == "teamchat_post"
+    assert calls[0][1]["channel"] == "approvals" and calls[0][1]["text"] == "Refund of 500 on CKO-2"
+    # catch-up: an action logged before the rule existed gets its follow-up on the next pass
+    app._log_action("payments_refund", {"amount": 1000, "order_id": "CKO-1", "idempotency_key": "k-refund-1"},
+                    {}, "2026-01-05T09:03:00Z")
+    asyncio.run(app.catch_up())
+    assert len(calls) == 2 and calls[1][1]["text"] == "Refund of 1000 on CKO-1"
+
+
+def test_a_case_opened_before_the_change_but_acted_on_after_it_follows_it():
+    from harness.apphost import change_rules
+    rule = {"id": "r", "when_tool": "pay", "then_tool": "post", "then_args": {},
+            "effective_from": "2026-01-05T09:02:30Z", "since_real": "2026-12-16T08:00:10Z"}
+    # CK-1: delivered at 09:02 (before the change), refunded after the change arrived (real time 08:00:27)
+    assert change_rules.followups([rule], "pay", {}, {}, "2026-01-05T09:02:00Z", "2026-12-16T08:00:27Z")
+    assert not change_rules.followups([rule], "pay", {}, {}, "2026-01-05T09:02:00Z", "2026-12-16T07:59:00Z")

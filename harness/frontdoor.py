@@ -99,6 +99,8 @@ async def submit_order(order_id: str, run_id: str = "", kind: str = "new_product
             orders.register_product(order, pid)
         else:
             orders.post_change_notice(pid, order)   # running versions see it at once, before plan and switch
+            if orders.world_is_real(_order_world_url(order, pid)):
+                engine.submit(orders.compile_change_rules(pid, order))   # "also do Y after X" becomes code
         url = _order_world_url(order, pid)
         if not orders.world_is_real(url):   # Check contract: a synthetic world, so no background world calls
             store.update_order(key, state="queued", stage="queued",

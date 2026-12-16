@@ -32,7 +32,7 @@ from starlette.routing import Route
 from harness.models import llm, routing
 from harness.core import records
 from harness.world import World, WorldError
-from harness.apphost import approval_poll
+from harness.apphost import approval_poll, change_rules
 from harness.apphost.money import scale as money_scale
 
 PORT = int(os.environ.get("APP_PORT", "9000"))
@@ -315,6 +315,54 @@ def _units_note() -> str:
             f"in currency, then pass it to every tool in minor units (multiply by {SCALE}, whole number).")
 
 
+async def apply_change_rules(tool: str, call_args: dict[str, Any], result: Any, when: str,
+                             done_at: str = "") -> list[str]:
+    """Run, in code, every extra action a change order added after this call ("post every refund in #approvals
+    too"). Once per triggering call: the follow-up's key comes from the call it follows."""
+    notes: list[str] = []
+    trig = str(call_args.get("idempotency_key") or "")
+    for rule, then_tool, then_args in change_rules.followups(change_rules.load(STATE_DIR), tool, call_args,
+                                                             result, when, done_at or records.now_iso()):
+        done = f"followup:{rule.get('id')}:{trig}"
+        if not trig or STATE.get(done):
+            continue
+        args = dict(then_args)
+        if "idempotency_key" in (_schemas.get(then_tool, {}).get("properties") or {}):
+            args["idempotency_key"] = idem_key(then_tool, {"after": trig, "rule": rule.get("id")})
+        try:
+            await WORLD.call(then_tool, args)
+            STATE.put(done, {"tool": then_tool, "args": args, "at": records.now_iso()})
+            notes.append(f"also done, as change order {rule.get('order_id')} requires: {then_tool}")
+        except WorldError as e:
+            notes.append(f"change order {rule.get('order_id')} follow-up {then_tool} failed: {e.message[:120]}")
+    return notes
+
+
+def _log_action(tool: str, call_args: dict[str, Any], result: Any, when: str) -> None:
+    """Every action, so a rule that arrives a few seconds after it can still catch up (see catch_up)."""
+    log = STATE.get("actions") or []
+    log.append({"tool": tool, "args": call_args, "result": result if isinstance(result, dict) else None,
+                "when": when, "at": records.now_iso()})
+    STATE.put("actions", log[-500:])
+
+
+async def catch_up() -> None:
+    """Actions made after a change's time but before its rule was ready get their follow-up now."""
+    if not change_rules.load(STATE_DIR):
+        return
+    for a in list(STATE.get("actions") or []):
+        await apply_change_rules(a["tool"], a["args"], a.get("result"), a.get("when") or "", a.get("at") or "")
+
+
+async def _catch_up_forever() -> None:
+    while True:
+        await asyncio.sleep(10)
+        try:
+            await catch_up()
+        except Exception:   # the backup must never take the app down
+            continue
+
+
 def change_notices() -> str:
     """Change orders received but not yet in this version's mold (written by the harness the moment they arrive)."""
     f = STATE_DIR / "change-notices.json"
@@ -525,6 +573,11 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                     try:
                         out = await WORLD.call(name, call_args)
                         _capture_approval(name, args, out, delivery)
+                        if "idempotency_key" in call_args:
+                            _log_action(name, call_args, out, delivery.get("virtual_now", ""))
+                            notes = await apply_change_rules(name, call_args, out, delivery.get("virtual_now", ""))
+                            if notes:
+                                out = {"result": out, "note": "; ".join(notes)}
                         if case and "idempotency_key" in call_args:
                             STATE.put(f"effects:{case}", (STATE.get(f"effects:{case}") or []) +
                                       [{"tool": name, "args": args}])
@@ -575,6 +628,7 @@ def _pending_approvals() -> list[tuple[str, dict[str, Any]]]:
 
 @contextlib.asynccontextmanager
 async def lifespan(_app: Starlette):  # type: ignore[no-untyped-def]
+    rules_task = asyncio.get_running_loop().create_task(_catch_up_forever())
     task = asyncio.get_running_loop().create_task(approval_poll.run_forever(
         WORLD, _pending_approvals, lambda aid: STATE.put_if_absent(f"approval-poll:{aid}", time.time()),
         handle_delivery, lambda: str(STATE.get("last_virtual_now") or "")))
@@ -582,6 +636,7 @@ async def lifespan(_app: Starlette):  # type: ignore[no-untyped-def]
         yield
     finally:
         task.cancel()
+        rules_task.cancel()
 
 
 app = Starlette(routes=[Route("/health", health), Route("/deliver", deliver, methods=["POST"])], lifespan=lifespan)
