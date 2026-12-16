@@ -473,7 +473,12 @@ def test_github_forge_creates_repo_issues_and_pushes_without_token_in_args(monke
     assert url == "https://github.com/org1/prod" and ("POST", "/orgs/org1/repos") in [c[:2] for c in calls]
     assert f.create_issue("prod", "t", "b") == 7
     sha = f.commit("prod", "Initial release (#7)")
-    assert len(sha) == 40 and git_calls
+    assert len(sha) == 40                      # returned at once; the push runs in the background
+    for _ in range(100):
+        if git_calls:
+            break
+        time.sleep(0.05)
+    assert git_calls
     cmd, env = git_calls[-1]
     assert "ghs_secret" not in " ".join(cmd) and "AUTHORIZATION: basic" in env["GIT_CONFIG_VALUE_0"]
 

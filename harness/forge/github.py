@@ -22,6 +22,7 @@ import base64
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,8 @@ from harness.core import config, records
 from harness.forge.local import BOT_EMAIL, BOT_NAME, LocalForge, _git
 
 API = "https://api.github.com"
+_repo_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
 
 
 class ForgeError(Exception):
@@ -142,6 +145,9 @@ class GitHubForge(LocalForge):
             return super().create_issue(repo, title, body)
 
     def close_issue(self, repo: str, number: int, comment: str = "") -> None:
+        self._background(self._close_issue, repo, number, comment)   # not on the release's critical path
+
+    def _close_issue(self, repo: str, number: int, comment: str = "") -> None:
         try:
             if comment:
                 self.api("POST", f"/repos/{self.org}/{repo}/issues/{number}/comments", {"body": comment})
@@ -152,9 +158,22 @@ class GitHubForge(LocalForge):
                                                          "issue": number, "error": str(e)[:500]})
 
     def commit(self, repo: str, message: str) -> str:
+        """Commit locally and push in the background: the version is exported from the local repo at once, so a
+        release (and a change going live) never waits on GitHub. Real contract check, 16 Dec: ~60 s of GitHub
+        work before the switch kept the old version serving after a change, and two refunds broke the new rule."""
         sha = super().commit(repo, message)
-        self.push(repo)
+        self._background(self.push, repo)
         return sha
+
+    def _background(self, fn: Any, *args: Any) -> None:
+        def run() -> None:
+            with self._repo_lock(args[0]):   # one GitHub operation per repo at a time, in order
+                fn(*args)
+        threading.Thread(target=run, name=f"forge-{args[0]}", daemon=True).start()
+
+    def _repo_lock(self, repo: str) -> threading.Lock:
+        with _locks_guard:
+            return _repo_locks.setdefault(repo, threading.Lock())
 
     def has_commit(self, repo: str, sha: str) -> bool:
         return self.api("GET", f"/repos/{self.org}/{repo}/commits/{sha}", ok=(200, 404, 422)).status_code == 200
