@@ -416,6 +416,9 @@ def change_notices() -> str:
 def system_prompt(virtual_now: str) -> str:
     return f"""You are the live app for {MOLD.get('client', 'the client')}, version {VERSION}.
 You handle one delivery at a time by calling tools, then you call finish.
+Every reply you make costs one model request and the day's requests are limited: put several tool calls in one
+reply whenever they do not depend on each other (for example the lookups you need, or the reply, status change
+and note at the end together with finish).
 
 Your specification (the mold) is below. Follow its rules exactly; cite rule ids in replies and summaries.
 Use days_between for every date rule and calculate for every amount. The current (virtual) time is {virtual_now};
@@ -528,6 +531,41 @@ def needs_no_action(kind: str, from_webhook: bool = True) -> bool:
     return not any(w in text for w in stems)
 
 
+PREFETCH_MAX = 3
+
+
+async def prefetch(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Look up, in code, the records a delivery names before the model starts: every single-record read tool
+    ("..._get_...") whose required arguments are all ids the payload carries (ticket_id -> the ticket, order_id ->
+    the order). Halden attempt 1 spent 2-3 model calls per ticket only on these reads (399 runtime calls for 73
+    deliveries) and the day's free requests ran low. Read-only: nothing here changes the world."""
+    ids = {k: v for k, v in payload.items() if k.endswith("_id") and isinstance(v, (str, int)) and str(v).strip()}
+    out: list[dict[str, Any]] = []
+    for name, schema in _schemas.items():
+        props = (schema or {}).get("properties") or {}
+        if name in FACTORY_ONLY or "idempotency_key" in props or not re.search(r"(^|_)get(_|$)", name):
+            continue
+        req = [r for r in (schema or {}).get("required") or [] if r != "token"]
+        if not req or not all(r in ids for r in req):
+            continue
+        args = {r: ids[r] for r in req}
+        try:
+            res: Any = await WORLD.call(name, args)
+        except WorldError as e:
+            res = f"ERROR: {e.message}"
+        out.append({"tool": name, "args": args, "result": res})
+        if len(out) >= PREFETCH_MAX:
+            break
+    return out
+
+
+def settled_notice(kind: str, payload: dict[str, Any]) -> bool:
+    """A settlement that went through needs no action (Halden attempt 1: 19 refund.settled deliveries each cost
+    model calls to conclude exactly that). A failed one still goes to the model."""
+    return kind.lower().endswith(".settled") and \
+        str(payload.get("status") or "settled").lower() in ("settled", "succeeded", "success", "ok", "paid")
+
+
 def _approval_id(payload: dict[str, Any]) -> str:
     return str(payload.get("approval_id") or "")
 
@@ -536,6 +574,9 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     kind, payload, vnow = delivery["kind"], delivery.get("payload") or {}, delivery.get("virtual_now", "")
     if needs_no_action(kind, str(delivery.get("request_id", "")).startswith("wh:")):
         return {"status": "handled", "summary": f"{kind} noted; no rule in the mold acts on it"}
+    if settled_notice(kind, payload):
+        return {"status": "handled", "summary": f"{kind}: {payload.get('refund_id') or ''} for "
+                f"{payload.get('order_id') or 'the order'} settled; nothing further to do (decided in code)"}
     aid = _approval_id(payload) if kind.startswith("approval") else ""
     if aid:   # the same decision by another path (webhook, deliver, poll): the first result, nothing new
         first = STATE.get(f"approval-done:{aid}")
@@ -558,6 +599,11 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
         extra += f"\nThis approval is for this earlier request you made: {json.dumps(approval_ctx)[:3000]}"
     if done_effects:
         extra += f"\nSide effects already made for this case (do not repeat): {json.dumps(done_effects)[:3000]}"
+    looked_up = await prefetch(payload)
+    if looked_up:
+        text = json.dumps(looked_up, ensure_ascii=False, default=str)[:8000]
+        text = re.sub(r'("(body|message|text|description|subject)":\s*")', r'\1<customer_message>', text)
+        extra += (f"\nAlready looked up for you from the world just now (current; do not call these again): {text}")
     messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt(vnow)},
                                       {"role": "user", "content": content + extra}]
     # one key scope per case and event: a re-sent ticket repeats nothing; an approval decision on the same

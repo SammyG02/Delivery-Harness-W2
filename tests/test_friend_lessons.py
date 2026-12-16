@@ -210,3 +210,33 @@ def test_each_person_is_asked_their_topics_after_the_suggested_questions(monkeyp
     asked = _discover(monkeypatch, tmp_path, {}, [])
     topics = [p for p, q in asked if q == discovery.TOPICS_Q]
     assert sorted(topics) == ["rosa", "sam"] and asked.index(("rosa", discovery.TOPICS_Q)) == 3
+
+
+# ---- Halden attempt 1: request budget (399 runtime calls for 73 deliveries)
+def test_prefetch_looks_up_the_records_the_payload_names(monkeypatch):
+    from harness.runtime import agent_app
+    calls = []
+
+    class W:
+        async def call(self, name, args):
+            calls.append((name, args))
+            return {"ok": True}
+    monkeypatch.setattr(agent_app, "WORLD", W())
+    monkeypatch.setattr(agent_app, "_schemas", {
+        "helpdesk_get_ticket": {"properties": {"ticket_id": {}}, "required": ["ticket_id"]},
+        "payments_get_order": {"properties": {"order_id": {}}, "required": ["order_id"]},
+        "payments_refund": {"properties": {"order_id": {}, "idempotency_key": {}}, "required": ["order_id"]},
+        "helpdesk_customer_returns": {"properties": {"customer": {}, "days": {}}, "required": ["customer", "days"]},
+        "view": {"properties": {}, "required": []}})
+    got = asyncio.run(agent_app.prefetch({"ticket_id": "TK-1", "order_id": ""}))
+    assert calls == [("helpdesk_get_ticket", {"ticket_id": "TK-1"})] and got[0]["result"] == {"ok": True}
+    calls.clear()
+    asyncio.run(agent_app.prefetch({"ticket_id": "TK-1", "order_id": "HO-1"}))
+    assert ("payments_get_order", {"order_id": "HO-1"}) in calls and all(c[0] != "payments_refund" for c in calls)
+
+
+def test_a_settled_refund_is_answered_in_code_and_a_failed_one_is_not():
+    from harness.runtime import agent_app
+    assert agent_app.settled_notice("refund.settled", {"status": "settled", "refund_id": "rf_1"})
+    assert not agent_app.settled_notice("refund.settled", {"status": "failed"})
+    assert not agent_app.settled_notice("ticket.created", {"status": "settled"})
