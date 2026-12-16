@@ -95,6 +95,8 @@ class World:
                     res = await c.call_tool(tool, args)
                 data = _result_data(res)
                 data, env_error = unwrap_envelope(data)
+                if env_error is None:
+                    data, env_error = unwrap_response(data)
                 if env_error is not None and not res.is_error:
                     raise WorldError(tool, env_error[:500], is_transient(env_error))
                 if res.is_error:
@@ -143,6 +145,28 @@ def unwrap_envelope(data: Any) -> tuple[Any, str | None]:
             return None, str(e or "error")
         return data.get("data"), None
     return data, None
+
+
+RESPONSE_KEYS = {"status", "replayed", "response", "tool"}
+
+
+def unwrap_response(data: Any) -> tuple[Any, str | None]:
+    """Inside the envelope the real world wraps each record again: {status, replayed, response, tool} (seen on
+    every contract-check call, 16 Dec). An error arrives as a normal answer: status "error", response
+    {error: "order_unknown"}. A friend's notes: an app that does not check this treats the error as a record and
+    may act on it. Returns (the record, None) or (None, error text). Anything else is returned as it is."""
+    if not (isinstance(data, dict) and "response" in data and "status" in data and set(data) <= RESPONSE_KEYS):
+        return data, None
+    if str(data.get("status")).lower() in ("error", "failed", "fail"):
+        r = data.get("response")
+        if isinstance(r, dict):
+            msg = r.get("error") or r.get("message") or r.get("code") or json.dumps(r, default=str)
+            if isinstance(msg, dict):
+                msg = msg.get("message") or msg.get("code") or json.dumps(msg, default=str)
+        else:
+            msg = r
+        return None, str(msg or "error")
+    return data.get("response"), None
 
 
 def normalize_args(args: dict[str, Any] | None) -> dict[str, Any]:

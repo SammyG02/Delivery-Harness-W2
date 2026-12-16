@@ -129,6 +129,32 @@ async def _plan_round(prompt: str, product_id: str) -> dict[str, Any]:
     return out if isinstance(out, dict) else {}
 
 
+# "ask me about fees or repeat refunds": a person offering a topic. A friend's real Halden run (16 Dec) never
+# followed these up and missed 4 of 17 hidden requirements; following them up is now done in code.
+OFFER = re.compile(r"\bask (?:me|us|him|her|them)(?: (?:about|if|whether|how|when|what))? ([^.?!\n]{3,80})", re.I)
+
+
+def suggested_first(people: list[dict[str, Any]], conv: "Conversation", ids: set[str], limit: int
+                    ) -> list[dict[str, str]]:
+    """Every person's own suggested_questions, asked before the model plans anything (in code)."""
+    qs = [{"persona_id": _pid(p), "question": q.strip()} for p in people if isinstance(p, dict)
+          for q in (p.get("suggested_questions") or []) if isinstance(q, str) and q.strip()]
+    return accept(qs, conv, ids, limit, per_person_cap=limit)
+
+
+def offered_followups(conv: "Conversation", ids: set[str], limit: int, per_person_cap: int
+                      ) -> list[dict[str, str]]:
+    """One follow-up for each topic a person offered ("ask me about X"); never the same one twice."""
+    qs = []
+    for e in conv.log:
+        for m in OFFER.finditer(e.get("answer") or ""):
+            topic = m.group(1).strip(" ,;:'\"")
+            if topic:
+                qs.append({"persona_id": e["persona_id"], "question": f"You said to ask you about {topic}. "
+                           f"What exactly are the rules, amounts, limits and exceptions for {topic}?"})
+    return accept(qs, conv, ids, limit, per_person_cap)
+
+
 FOLLOW_UP = ("For the software we are building: which exceptions, edge cases, exact numbers, time limits, "
              "approvals or hand-offs in your area have we not asked about yet?")
 
@@ -160,6 +186,8 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
     people = _people(view)
     ids = {_pid(p) for p in people}
     per_person_cap = max(4, math.ceil(MAX_QUESTIONS * PER_PERSON_SHARE))
+    # a person's own suggested questions do not use up the room for follow-ups to that person
+    per_person_cap += max([len(p.get("suggested_questions") or []) for p in people if isinstance(p, dict)] or [0])
     tool_list = "\n".join(f"- {t['name']}: {t['description'][:160]}" for t in tools)
     base = (f"Client: {client_name}\nRequest:\n{request_text}\n\nPeople you can ask (JSON):\n"
             f"{json.dumps(people, ensure_ascii=False)[:4000]}\n\nThe world's tools:\n{tool_list}\n\n"
@@ -173,11 +201,22 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
     agenda: list[Any] = (records.read(agenda_file) or [{}])[-1].get("agenda", []) if conv.log else []
     t_end = time.monotonic() + min(TIME_CAP_S, time_cap_s if time_cap_s is not None else TIME_CAP_S)
     failed_once = False
+    fresh = not conv.log   # a resumed interview never plans its first round again
+    if fresh:   # each person's own suggested questions first (in code, not left to the model)
+        for q in suggested_first(people, conv, ids, MAX_QUESTIONS):
+            if time.monotonic() > t_end:
+                break
+            await conv.ask(q["persona_id"], q["question"], 0)
     for rnd in range(1, MAX_ROUNDS + 1):
         left = MAX_QUESTIONS - len(conv.log)
         if left <= 0 or time.monotonic() > t_end:
             break
-        first = not conv.log
+        for q in offered_followups(conv, ids, left, per_person_cap):   # topics people offered, before planning
+            await conv.ask(q["persona_id"], q["question"], rnd)
+        left = MAX_QUESTIONS - len(conv.log)
+        if left <= 0 or time.monotonic() > t_end:
+            break
+        first = fresh and rnd == 1
         ask_n = min(BATCH + (2 if first else 0), left)
         prompt = base + f"""
 We must build software for this request and get every rule exactly right, including rules the request does not

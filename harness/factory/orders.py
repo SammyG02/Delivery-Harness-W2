@@ -35,6 +35,10 @@ BUILD_ROUNDS = int(config.env("HARNESS_BUILD_ROUNDS", "3"))
 # runtime with the new mold (harness code, ungated, flagged in the ledger and release notes); any other value
 # keeps the old behaviour: the new product's order fails, or the change is dropped and the old version stays.
 ON_GATE_FAIL = config.env("HARNESS_ON_GATE_FAIL", "runtime")
+# A built app's change order (checks + build + gate) gets at most this long from its arrival. A friend's real
+# Halden run (16 Dec): the change took 27 min and the run ended 14 s into its deploy. When the time is up, the
+# live code ships with the change's new policy values (apps read ctx.policy at run time), disclosed as ungated.
+CHANGE_CAP_S = float(config.env("HARNESS_CHANGE_CAP_S", "840"))
 
 
 # ---------------------------------------------------------------- helpers
@@ -164,6 +168,7 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
     # never build on a worse round: the next round starts from the best app so far and its findings (an idea
     # from a classmate's notes; a bad round must not undo a good one)
     best: tuple[int, Path, str] | None = None
+    best_ship: tuple[int, Path, dict[str, Any]] | None = None   # best blocked build that only missed actions
     for rnd in range(1, rounds + 1):
         if out_of_time(product_id):
             info = {**info, "error": f"stopped before build round {rnd}: the world's tokens expire in "
@@ -203,6 +208,8 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
                 return staging, info
             feedback, prev_app = smoke.feedback(sm), wd / "app"
             continue
+        if getattr(g, "ship_best_ok", False) and (best_ship is None or g.passed > best_ship[0]):
+            best_ship = (g.passed, staging, dict(info))
         if best is None or g.passed > best[0]:
             best = (g.passed, wd / "app", g.feedback)
         elif g.passed < best[0]:
@@ -211,6 +218,24 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
                                                    "best": best[0]})
         info["best_gate"] = best[0]
         feedback, prev_app = best[2], best[1]
+    if best_ship is not None:
+        # no round passed the gate, but the best one only missed actions and moved no money wrongly: it serves
+        # far better than the generic runtime (a friend's run: 40 of 41 blocked, outcome 0 without a hand release).
+        # The practice smoke run still has to pass: a crash on the client's practice systems blocks it.
+        passed, staging, sinfo = best_ship
+        data = (store.get_product(product_id) or {}).get("data") or {}
+        try:
+            sm = await smoke.run(product_id, staging, data["world_url"], data["factory_token"], brief,
+                                 samples or {}, mold, order.get("virtual_now", ""))
+        except Exception as e:   # noqa: BLE001 - no smoke result: do not ship on a guess
+            sm = {"ok": False, "error": f"{type(e).__name__}: {e}"[:200]}
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "ship_best_build",
+                                               "order_id": order["order_id"], "gate": sinfo.get("gate"),
+                                               "smoke_ok": sm.get("ok"), "smoke_error": sm.get("error")})
+        if sm.get("ok"):
+            return staging, {**info, **sinfo, "shipped_best": True,
+                             "gate": f"{sinfo.get('gate')} (best build shipped: every failure a missed action, "
+                                     f"no wrong money)"}
     return None, info
 
 
@@ -496,6 +521,11 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     tools = await factory.list_tools()
     brief, samples, shapes = _load_surface(product_id)
     effective = order.get("virtual_now") or ""
+    change_end = time.monotonic() + CHANGE_CAP_S
+
+    def change_left() -> float:
+        return max(1.0, change_end - time.monotonic())
+    timed_out = False
 
     # analyse + plan: a structured diff, never a rewrite of the whole mold
     t0 = time.time()
@@ -538,20 +568,31 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     t0 = time.time()
     _set(_key(order), "building", "examine")
     existing, superseded = examiner.supersede(examiner.load(p["repo"]), effective, order["order_id"])
-    checks, checks_sha = (existing, "") if live_app is None else await examiner.write_checks(
-        product_id, p["repo"], mold, f"Change order (effective {effective}): {order.get('request_text')}", tools,
-        shapes, focus_rules=change.get("rules_changed") or None, existing=existing, brief=brief)
+    checks, checks_sha = existing, ""
+    if live_app is not None:
+        try:
+            checks, checks_sha = await asyncio.wait_for(examiner.write_checks(
+                product_id, p["repo"], mold, f"Change order (effective {effective}): {order.get('request_text')}",
+                tools, shapes, focus_rules=change.get("rules_changed") or None, existing=existing, brief=brief),
+                timeout=change_left())
+        except asyncio.TimeoutError:
+            timed_out = True
     _ledger_stage(product_id, order, "examine", t0, "ok", commit=checks_sha,
                   note=f"{len(checks)} checks; {superseded} older checks dated after the change set aside")
 
     issues = [{"number": number, "title": issue.get("title", "change"), "body": issue.get("body", "")}]
     if live_app is None:   # generic runtime: it reads the mold, so the new mold is the whole change
         staging, info = None, {"build_id": "mold-only (generic runtime)", "gate": "not gated (generic runtime)"}
+    elif timed_out:
+        staging, info = None, {}
     elif change["kind"] == "logic":
         try:
-            staging, info = await _build_and_gate(order, product_id, mold, tools, issues, live_app, checks_sha,
-                                                  p["repo"], repeat_money=1, rounds=2, samples=shapes, brief=brief,
-                                                  sample_sources=_sources(samples, shapes))
+            staging, info = await asyncio.wait_for(
+                _build_and_gate(order, product_id, mold, tools, issues, live_app, checks_sha, p["repo"],
+                                repeat_money=1, rounds=2, samples=shapes, brief=brief,
+                                sample_sources=_sources(samples, shapes)), timeout=change_left())
+        except asyncio.TimeoutError:
+            staging, info, timed_out = None, {}, True
         except Exception as e:   # a model outage during the build must not lose the change either
             staging, info = None, {"error": f"{type(e).__name__}: {e}"[:300]}
             records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_build_failed",
@@ -567,17 +608,32 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
         tools_file.write_text(json.dumps(tools, default=str))
         t1 = time.time()
         try:
-            g = await asyncio.to_thread(gate.run, product_id, f"params-{order['order_id']}", staging,
-                                        examiner.checks_path(p["repo"]), tools_file, checks_sha, 1)
+            g = await asyncio.wait_for(asyncio.to_thread(gate.run, product_id, f"params-{order['order_id']}",
+                                                         staging, examiner.checks_path(p["repo"]), tools_file,
+                                                         checks_sha, 1), timeout=change_left())
             _ledger_stage(product_id, order, "gate", t1, "released" if g.released else "blocked",
                           note=f"params change: {g.passed}/{g.total} checks")
             info = {"gate": f"{g.passed}/{g.total}", "build_id": "params-only"}
             staging = staging if g.released else None
+        except asyncio.TimeoutError:
+            staging, info, timed_out = None, {}, True
         except Exception as e:   # a crashed gate must not lose the change: the fallback below applies
             staging, info = None, {"error": f"{type(e).__name__}: {e}"[:300], "build_id": "params-only"}
             records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_gate_failed",
                                                    "order_id": order["order_id"],
                                                    "error": traceback.format_exc()[-3000:]})
+    if timed_out and live_app is not None:
+        # out of time: the live code with the change's new policy values, ungated (disclosed). Extra logic the
+        # change asked for is not in it; the values (windows, limits, percentages) are.
+        staging = config.DATA / "products" / product_id / "staging" / f"capped-{order['order_id']}"
+        shutil.rmtree(staging, ignore_errors=True)
+        shutil.copytree(live_app, staging / "app")
+        (staging / "mold").mkdir(parents=True)
+        (staging / "mold" / "mold.yaml").write_text(yaml.safe_dump(mold, sort_keys=False, allow_unicode=True))
+        info = {"build_id": "params-only (change time cap)",
+                "gate": f"not gated: change time cap ({CHANGE_CAP_S:.0f} s) reached; live code with the new values"}
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_time_cap",
+                                               "order_id": order["order_id"], "product": product_id})
     if staging is None and live_app is not None:
         why = f"change blocked by the gate ({info.get('gate') or info.get('error')})"
         if ON_GATE_FAIL != "runtime":

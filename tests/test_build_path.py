@@ -506,3 +506,26 @@ def test_a_crashed_gate_on_a_values_change_still_ships_the_change(monkeypatch, t
     for bad in ("null", "[]", "{"):
         (tmp_path / "live" / "app.json").write_text(bad)
         assert orders._runs_built_app(tmp_path / "live")              # malformed app.json: judged by files
+
+
+def test_a_slow_change_ships_the_live_code_with_new_values_at_the_time_cap(monkeypatch, tmp_path):
+    """A friend's real Halden run: the change took 27 min and missed the run. At the cap, the live built code goes
+    out with the change's new policy values (built app kept, not the generic runtime)."""
+    orders, store, pid, order, reported = _built_app_live(monkeypatch, tmp_path, "ct")
+
+    async def plan_change(product_id, mold, text, effective):
+        return {"kind": "logic", "params": {"approval_limit": 150}, "new_params": {}, "rules_changed": ["R10"],
+                "issue": {"title": "Lower the limit", "body": "limit 150"}, "effective_from": effective}
+
+    async def slow_build(*a, **k):
+        await asyncio.sleep(30)
+        return None, {}
+    monkeypatch.setattr(orders.planner, "plan_change", plan_change)
+    monkeypatch.setattr(orders, "_build_and_gate", slow_build)
+    monkeypatch.setattr(orders, "CHANGE_CAP_S", 0.5)
+    asyncio.run(orders._change(order, pid))
+    v = store.get_version(pid, "1.1.0")
+    assert json.loads((Path(v["app_dir"]) / "app.json").read_text())["kind"] == orders.APPHOST["kind"]
+    assert "150" in (Path(v["app_dir"]) / "mold" / "mold.yaml").read_text()
+    assert reported[0][0] == "report_change_live"
+    assert [e for e in records.read("ledger/events.jsonl") if e["event"] == "change_time_cap"]

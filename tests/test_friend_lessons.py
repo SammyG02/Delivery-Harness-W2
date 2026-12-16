@@ -1,0 +1,158 @@
+"""Lessons from a friend's real Halden run (16 Dec): discovery, order shapes, shipping the best build, change speed."""
+import asyncio
+
+from harness.factory import discovery
+
+
+class FakeWorld:
+    def __init__(self, replies):
+        self.replies, self.asked = replies, []
+
+    async def call(self, tool, args):
+        assert tool == "ask_person"
+        self.asked.append((args["persona_id"], args["question"]))
+        return {"persona_id": args["persona_id"], "reply": self.replies.get(args["question"], "No more to add.")}
+
+
+PEOPLE = [{"id": "rosa", "display_name": "Rosa", "suggested_questions": ["Which tickets should come to your team?",
+                                                                           "What errors should we expect?"]},
+          {"id": "sam", "display_name": "Sam", "suggested_questions": ["What needs approval?"]}]
+
+
+def _discover(monkeypatch, tmp_path, replies, planned):
+    monkeypatch.setattr(discovery.records, "ROOT", tmp_path, raising=False)
+    calls = {"n": 0}
+
+    async def plan(prompt, product_id):
+        calls["n"] += 1
+        return planned.pop(0) if planned else {"questions": [], "done": True}
+
+    async def mold(*a, **k):
+        return {"rules": []}
+    monkeypatch.setattr(discovery, "_plan_round_retrying", plan)
+    monkeypatch.setattr(discovery, "write_mold", mold)
+    monkeypatch.setattr(discovery.Conversation, "__init__", lambda self, w, p, o: (
+        setattr(self, "world", w), setattr(self, "product_id", p), setattr(self, "order_id", o),
+        setattr(self, "path", str(tmp_path / "c.jsonl")), setattr(self, "log", [])) and None)
+    monkeypatch.setattr(discovery.records, "append", lambda *a, **k: None)
+    monkeypatch.setattr(discovery.records, "read", lambda *a, **k: [])
+    w = FakeWorld(replies)
+    asyncio.run(discovery.discover(w, "p", "o", "Build it", "Shop", {"personas": PEOPLE}, [], ""))
+    return w.asked
+
+
+def test_suggested_questions_are_asked_first(monkeypatch, tmp_path):
+    asked = _discover(monkeypatch, tmp_path, {}, [{"questions": [{"persona_id": "sam", "question": "Fees?"}]}])
+    assert asked[:3] == [("rosa", "Which tickets should come to your team?"), ("rosa", "What errors should we expect?"),
+                         ("sam", "What needs approval?")]
+    assert ("sam", "Fees?") in asked
+
+
+def test_an_offered_topic_is_followed_up_once(monkeypatch, tmp_path):
+    replies = {"What needs approval?": "Over $250. Ask me about fees or repeat refunds."}
+    asked = _discover(monkeypatch, tmp_path, replies, [{"questions": [{"persona_id": "rosa", "question": "Hours?"}]},
+                                                        {"questions": [{"persona_id": "rosa", "question": "Tone?"}]}])
+    follow = [q for p, q in asked if q.startswith("You said to ask you about")]
+    assert len(follow) == 1 and "fees or repeat refunds" in follow[0]
+    assert asked.index(("sam", follow[0])) < asked.index(("rosa", "Hours?"))
+
+
+def test_no_question_is_asked_twice(monkeypatch, tmp_path):
+    asked = _discover(monkeypatch, tmp_path, {}, [{"questions": [{"persona_id": "sam", "question": "What needs approval?"}]}])
+    assert len(asked) == len(set(asked))
+
+
+# ---- order shapes: the live world sends {"order": {"lines": {"L1": {...}}}}
+def test_order_lines_reads_live_and_list_shapes():
+    from harness.apphost import order_line, order_lines, order_record
+    live = {"order": {"order_id": "HT-1", "lines": {"L1": {"paid": 18000}, "L2": {"paid": 500, "line_id": "L2"}}}}
+    lst = {"order_id": "HT-1", "lines": [{"line_id": "1", "paid": 18000}, {"paid": 500}]}
+    assert [x["line_id"] for x in order_lines(live)] == ["L1", "L2"]
+    assert [x["line_id"] for x in order_lines(lst)] == ["1", "2"]
+    assert order_record({"data": live})["order_id"] == "HT-1"
+    assert order_line(live, "L1")["paid"] == 18000 and order_line(lst, "L1")["paid"] == 18000
+    assert order_line(live, "L9") is None and order_lines({"error": "order_unknown"}) == []
+
+
+# ---- the world's inner wrapper: {status, replayed, response, tool}
+def test_response_wrapper_is_opened_and_errors_raise():
+    from harness.world import unwrap_response
+    ok = {"status": "ok", "replayed": False, "tool": "payments_get", "response": {"paid": 1000}}
+    assert unwrap_response(ok) == ({"paid": 1000}, None)
+    err = {"status": "error", "replayed": False, "tool": "orders_get", "response": {"error": "order_unknown"}}
+    assert unwrap_response(err) == (None, "order_unknown")
+    plain = {"status": "open", "ticket_id": "T-1"}   # a record that has a status field is left alone
+    assert unwrap_response(plain) == (plain, None)
+
+
+# ---- shipping the best build: only when every failure is a missed action with no wrong money
+SCHEMAS = {"helpdesk_reply": {"properties": {"ticket_id": {}, "text": {}, "idempotency_key": {}}},
+           "payments_refund_line": {"properties": {"order_id": {}, "line_id": {}, "amount": {},
+                                                    "idempotency_key": {}}}}
+CHECK = {"id": "C1", "rules": ["R1"], "money": True,
+         "steps": [{"delivery": {"kind": "ticket.created", "payload": {"ticket_id": "T-1"}},
+                    "expect": {"effects": [{"tool": "helpdesk_reply", "args": {"ticket_id": "T-1"}}]}}]}
+
+
+def _run(handle):
+    from harness.factory.checkrun import run_check
+    return asyncio.run(run_check(handle, CHECK, SCHEMAS, {"guards": {"money_tools": ["payments_refund_line"]}}))
+
+
+def test_a_missed_action_is_not_wrong_money():
+    async def handle(ctx):
+        return ctx.result("deferred", "asked the customer")
+    r = _run(handle)
+    assert not r["ok"] and r["wrong_money"] is False
+
+
+def test_an_unexpected_refund_is_wrong_money():
+    async def handle(ctx):
+        await ctx.call("payments_refund_line", {"order_id": "HT-1", "line_id": "L1", "amount": 1000}, key="r:T-1")
+        return ctx.result("handled", "refunded")
+    r = _run(handle)
+    assert not r["ok"] and r["wrong_money"] is True
+
+
+def _rounds(tmp_path, monkeypatch, gates, smoke_ok=True):
+    from types import SimpleNamespace
+    from harness.factory import gate
+    from harness.factory import orders as o
+    it = iter(gates)
+
+    def prepare(pid, mold, tools, samples, issues, feedback, prev_app, *a):
+        n = len(list(tmp_path.glob("w*")))
+        wd = tmp_path / f"w{n}"
+        (wd / "app").mkdir(parents=True)
+        return f"b{n}", wd
+
+    async def build(*a, **k):
+        return SimpleNamespace(finished=True, steps=1, tests_passed=True, files={})
+
+    async def smoke_run(*a, **k):
+        return {"ok": smoke_ok, "results": []}
+    monkeypatch.setattr(o.config, "DATA", tmp_path / "data")
+    monkeypatch.setattr(o.builder, "prepare", prepare)
+    monkeypatch.setattr(o.builder, "build", build)
+    monkeypatch.setattr(o.smoke, "run", smoke_run)
+    monkeypatch.setattr(o.store, "get_product", lambda pid: {"data": {"world_url": "u", "factory_token": "t"}})
+    monkeypatch.setattr(gate, "run", lambda *a, **k: (lambda g: SimpleNamespace(
+        released=False, passed=g[0], total=41, money_failed=["C1"], feedback="f", ship_best_ok=g[1]))(next(it)))
+    return asyncio.run(o._build_and_gate({"order_id": "o1"}, "p1", {}, [], [], None, "sha", "repo",
+                                         repeat_money=1, rounds=len(gates)))
+
+
+def test_the_best_safe_build_ships_when_none_passes(tmp_path, monkeypatch):
+    staging, info = _rounds(tmp_path, monkeypatch, [(30, False), (40, True)])
+    assert staging is not None and staging.name == "b1" and info["shipped_best"]
+
+
+def test_an_unsafe_best_build_never_ships(tmp_path, monkeypatch):
+    staging, _ = _rounds(tmp_path, monkeypatch, [(40, False)])
+    assert staging is None
+
+
+def test_a_safe_build_that_crashes_on_practice_does_not_ship(tmp_path, monkeypatch):
+    staging, _ = _rounds(tmp_path, monkeypatch, [(40, True)], smoke_ok=False)
+    assert staging is None
+

@@ -36,6 +36,12 @@ async def handle(ctx: Ctx) -> dict:
     # days_between(start, end) -> int (start day = day 0);  money(x) -> Decimal rounded to cents
     # ctx.money_scale  world units per currency unit: 100 when the world's tools count cents (mold "money")
     # ctx.from_world(18000) -> Decimal("180.00");  ctx.to_world(Decimal("172.00")) -> 17200
+    # order_lines(res) -> [{"line_id": "L1", ...}, ...]   ALWAYS read order lines with this (and order_record(res),
+    #                  order_line(res, "L1")): the live world sends {"order": {"lines": {"L1": {...}}}} (lines
+    #                  keyed by id, inside "order"), the practice copy may send a list; both work only this way.
+    #                  from harness.apphost import order_line, order_lines, order_record
+    # A failed world call raises an exception (the world's "status: error" answers included): never read an
+    # error as a record; hand the case to a person or finish as rejected.
     return ctx.result("handled" | "deferred" | "rejected", "summary naming the rule ids")
 ```
 

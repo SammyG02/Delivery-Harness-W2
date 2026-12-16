@@ -16,6 +16,7 @@ from typing import Any
 from harness.core import config, isolation, records
 
 OTHER_PASS_RATE = 0.90
+SHIP_BEST_MIN = float(config.env("HARNESS_SHIP_BEST_MIN", "0.8"))   # share of checks a shipped-best build passed
 
 
 @dataclass
@@ -26,6 +27,10 @@ class GateResult:
     money_failed: list[str]
     feedback: str
     results: list[dict[str, Any]]
+    # A friend's real Halden run (16 Dec): the best build passed 40 of 41 and was blocked for one missed action.
+    # True when every failure only missed an action and moved no money wrongly, all checks ran, the app imported
+    # and at least SHIP_BEST_MIN of the checks passed: such a build may ship if no round passes the gate.
+    ship_best_ok: bool = False
 
 
 def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_file: Path,
@@ -89,7 +94,12 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
         "repeat_money": repeat_money, "import_error": data.get("import_error"), "isolation": mode,
         "complete": complete, "not_run": not_run, "reader_calls": data.get("reader_calls"),
         "failed": [{"id": r["id"], "rules": r["rules"], "problems": r["problems"][:3]} for r in results if not r["ok"]]})
-    return GateResult(released, sum(r["ok"] for r in results), len(results), money_failed, feedback, results)
+    failed = [r for r in results if not r["ok"]]
+    ship_best_ok = (bool(results) and complete and not data.get("import_error")
+                    and not any(r.get("wrong_money") or r.get("not_run") for r in failed)
+                    and sum(r["ok"] for r in results) >= SHIP_BEST_MIN * len(results))
+    return GateResult(released, sum(r["ok"] for r in results), len(results), money_failed, feedback, results,
+                      ship_best_ok)
 
 
 FEEDBACK_PER_RULE = 3      # distinct findings shown per rule group

@@ -18,6 +18,7 @@ import asyncio
 import hashlib
 import importlib
 import json
+import re
 import os
 import sys
 import time
@@ -148,6 +149,11 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
         state = State(Path(tmp) / "s.sqlite3")
         problems: list[str] = []   # full detail, for the ledger
         public: list[str] = []     # for the builder: what was observed, never the expected values
+        wrong_money = False        # money moved that the check did not expect (wrong amount, forbidden, or none due)
+        money_tools = set(((mold or {}).get("guards") or {}).get("money_tools") or [])
+
+        def is_money(tool: Any) -> bool:
+            return str(tool) in money_tools or bool(re.search(r"refund|credit|payout|compensat|charge", str(tool)))
         for i, step in enumerate(check.get("steps") or []):
             before, before_calls = len(world.effects), len(world.calls)
             d = {"request_id": f"rq-{check['id']}-{i}", **(step.get("delivery") or {})}
@@ -157,6 +163,8 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
             try:
                 res = await asyncio.wait_for(handle(ctx), timeout=90)
             except Exception as e:
+                if any(is_money(e2.get("tool")) for e2 in world.effects[before:]):
+                    wrong_money = True   # it crashed after moving money: unsafe, not a mere miss
                 problems.append(f"step {i}: app raised {type(e).__name__}: {str(e)[:200]}")
                 public.append(f"a {d.get('kind')} delivery made the app raise {type(e).__name__}: {str(e)[:200]}")
                 continue
@@ -178,12 +186,19 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
                     public.append(f"a {d.get('kind')} delivery did not lead to the required {want.get('tool')} "
                                   f"call with the right arguments; the app's {what}: {did}")
                     problems.append(f"step {i}: expected {want.get('tool')} {want.get('args') or ''}; got {did}")
+            wanted = exp.get("effects") or []
+            for e in new:   # a money change no expected effect of this step accounts for
+                if is_money(e.get("tool")) and not any(_matches(e, w) for w in wanted):
+                    wrong_money = True
             for bad in exp.get("forbid") or []:
                 if any(_matches(e, bad) for e in new):
+                    if is_money(bad.get("tool")):
+                        wrong_money = True
                     problems.append(f"step {i}: must not call {bad.get('tool')} {bad.get('args') or ''}")
                     public.append(f"a {d.get('kind')} delivery led to a {bad.get('tool')} call the rule forbids")
         return {"id": check["id"], "rules": check.get("rules", []), "money": bool(check.get("money")),
-                "ok": not problems, "problems": problems, "public": public}
+                "ok": not problems, "problems": problems, "public": public,
+                "wrong_money": bool(problems) and wrong_money}
 
 
 async def main_async(a: argparse.Namespace) -> None:
@@ -223,6 +238,7 @@ async def main_async(a: argparse.Namespace) -> None:
                 r = runs[0] if all(x["ok"] for x in runs) else next(x for x in runs if not x["ok"])
                 r["runs"], r["passed_runs"] = len(runs), sum(1 for x in runs if x["ok"])
                 r["ok"] = r["passed_runs"] == r["runs"]
+                r["wrong_money"] = any(x.get("wrong_money") for x in runs)   # unsafe in any repeat counts
                 results[c["id"]] = r
             write()
     await asyncio.gather(*(one(c) for c in todo))

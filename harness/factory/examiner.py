@@ -276,7 +276,10 @@ async def write_base_fixtures(product_id: str, product_repo: str, mold: dict[str
 case would get when the check does not care about this tool (for example: no earlier returns, no open dispute,
 an empty list). Use exactly the shape of the sample response or output schema when one is given. Where none is
 given, include every field a real response of this tool would contain, with realistic values: this example
-becomes the data format that both the app and its tests follow. Tools:
+becomes the data format that both the app and its tests follow. For a tool that returns an order and has no
+sample, use the live world's format (seen on the real Halden run, 16 Dec): {{"order": {{"order_id": "...", ...,
+"lines": {{"L1": {{...}}, "L2": {{...}}}}}}}}: the order inside "order", its lines a mapping keyed by line id, not a list.
+Tools:
 {json.dumps([{"name": t["name"], "input": t.get("inputSchema"), "output_schema": t.get("outputSchema"),
               "sample": samples.get(t["name"])} for t in readers], default=str)[:12000]}
 
