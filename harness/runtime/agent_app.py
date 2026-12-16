@@ -168,14 +168,22 @@ def repeated_money(tool: str, args: dict[str, Any], done: list[dict[str, Any]] |
     return None
 
 
+def _pays(tool: Any, args: dict[str, Any]) -> bool:
+    """A call that pays money: it carries an amount (refund, credit), not a label, exchange or replacement."""
+    amount_arg = GUARDS.get("amount_arg") or "amount"
+    return any(isinstance(args.get(k), (int, float)) and args.get(k) for k in (amount_arg, "amount"))
+
+
 def second_payment(tool: str, args: dict[str, Any], mine: list[dict[str, Any]] | None) -> str | None:
     """Refuse (in code) a second money move on the same order line in the same case. Halden attempt 1: TK-117
     got a credit and then a separate 10% bonus credit, TK-121 a credit and later an $8 top-up; both counted as
     duplicate side effects. The final amount is paid in one call per line (the shipping fee is its own line)."""
-    if tool not in set(GUARDS.get("money_tools") or []):
+    if tool not in set(GUARDS.get("money_tools") or []) or not _pays(tool, args):
         return None
     for e in mine or []:
-        if e.get("tool") not in set(GUARDS.get("money_tools") or []):
+        # only calls that pay an amount count: a return label, an exchange or a replacement on the same line is
+        # not a second payment (Halden attempt 2's mold listed payments_label as a money tool)
+        if e.get("tool") not in set(GUARDS.get("money_tools") or []) or not _pays(e.get("tool"), e.get("args") or {}):
             continue
         a, b = _ids(args), _ids(e.get("args") or {})
         if all(k in a and k in b and a[k] == b[k] for k in ("order_id", "line_id")) or \

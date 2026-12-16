@@ -346,3 +346,16 @@ def test_a_mold_without_guards_still_gets_money_tools_and_approval_first():
     stated = settle_approvals({"rules": [{"id": "R10", "text": "Any refund above $250 waits for approval.",
                                           "source": "policy"}]}, tools)
     assert stated["guards"]["approval_limit"] == 250.0
+
+
+def test_a_label_or_exchange_on_the_line_is_not_a_second_payment(monkeypatch):
+    from harness.runtime import agent_app
+    monkeypatch.setattr(agent_app, "GUARDS", {"money_tools": ["payments_refund", "payments_credit", "payments_label",
+                                                              "payments_exchange"]})
+    label = [{"tool": "payments_label", "args": {"order_id": "HO-101", "line_id": "L1", "free": False}}]
+    refund = {"order_id": "HO-101", "line_id": "L1", "amount": 17200, "reason": "R1 less R5 label fee"}
+    assert agent_app.second_payment("payments_refund", refund, label) is None
+    assert agent_app.second_payment("payments_label", {"order_id": "HO-101", "line_id": "L1", "free": False},
+                                    [{"tool": "payments_refund", "args": refund}]) is None
+    assert "REFUSED" in agent_app.second_payment("payments_refund", {**refund, "amount": 800},
+                                                 label + [{"tool": "payments_refund", "args": refund}])
