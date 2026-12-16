@@ -769,3 +769,8 @@ def test_a_worse_round_never_becomes_the_starting_point(tmp_path, monkeypatch):
     # round 2 starts from round 1 (5); round 3 also from round 1, not from the worse round 2 (2)
     assert started_from[1] == (tmp_path / "w0" / "app", "findings at 5")
     assert started_from[2] == (tmp_path / "w0" / "app", "findings at 5")
+
+
+def test_skip_build_switch_is_off_by_default_and_explicit():
+    src = (config.ROOT / "harness" / "factory" / "orders.py").read_text()
+    assert 'config.env("HARNESS_SKIP_BUILD") == "1"' in src   # only an explicit "1" skips the build

@@ -330,6 +330,10 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     staging: Path | None = None
     info: dict[str, Any] = {}
     try:
+        if config.env("HARNESS_SKIP_BUILD") == "1":
+            # test runs (Sim Hours' factory-contract-check): the whole contract path runs, but no plan, checks or
+            # build, so a 5-minute check does not spend an hour and hundreds of the day's model requests
+            raise RuntimeError("build skipped on purpose for this run (HARNESS_SKIP_BUILD=1)")
         if out_of_time(product_id):   # too little time to build: go live on the generic runtime at once
             raise RuntimeError(f"the world's tokens expire in {time_left_s(product_id) or 0:.0f} s: no time to build")
         # plan: policy values as data + issues
