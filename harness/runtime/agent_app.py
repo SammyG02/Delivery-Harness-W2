@@ -315,6 +315,22 @@ def _units_note() -> str:
             f"in currency, then pass it to every tool in minor units (multiply by {SCALE}, whole number).")
 
 
+def change_notices() -> str:
+    """Change orders received but not yet in this version's mold (written by the harness the moment they arrive)."""
+    f = STATE_DIR / "change-notices.json"
+    try:
+        notices = json.loads(f.read_text()) if f.exists() else []
+    except (OSError, json.JSONDecodeError):
+        return ""
+    known = {c.get("order_id") for c in MOLD.get("changes") or [] if isinstance(c, dict)}
+    new = [n for n in notices if n.get("order_id") not in known]
+    if not new:
+        return ""
+    lines = "\n".join(f"- from {n.get('virtual_now')}: {n.get('text')}" for n in new)
+    return (f"\nCHANGE ORDERS FROM THE CLIENT, IN FORCE FROM THEIR TIME (newer than the mold below; they win "
+            f"over it, and they apply to every action you take from now on, also in a case opened earlier):\n{lines}\n")
+
+
 def system_prompt(virtual_now: str) -> str:
     return f"""You are the live app for {MOLD.get('client', 'the client')}, version {VERSION}.
 You handle one delivery at a time by calling tools, then you call finish.
@@ -339,6 +355,7 @@ that can change the amount or the action (windows, caps, deductions, fees, bonus
 each whether it applies to this case and why, then compute the amount with calculate. Apply only the rules
 whose conditions this case meets, exactly as written.
 
+{change_notices()}
 MOLD (YAML):
 {yaml.safe_dump(MOLD, sort_keys=False, allow_unicode=True)[:24000]}"""
 
@@ -460,6 +477,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     deadline = time.monotonic() + 600  # the traffic channel answers 'deferred' if we run long
     world_down = False
     for _step in range(MAX_STEPS):
+        messages[0]["content"] = system_prompt(vnow)   # a change order that arrived meanwhile is seen at once
         r = await llm.chat(messages, purpose="runtime.deliver", product=PRODUCT, stage=f"runtime:{VERSION}",
                            tools=_tools + HELPERS, tool_choice="required", max_tokens=3000,
                            models=routing.route("runtime")["models"],

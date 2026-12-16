@@ -880,3 +880,19 @@ def test_world_envelope_is_opened():
     assert data is None and err == "run_ended: the run has ended"
     assert unwrap_envelope({"ticket_id": "T-1", "ok": True}) == ({"ticket_id": "T-1", "ok": True}, None)  # not one
     assert unwrap_envelope({"people": []}) == ({"people": []}, None)
+
+
+def test_a_change_order_reaches_the_running_runtime_at_once(monkeypatch, tmp_path):
+    """16 Dec: the old version refunded under the old rule for ~37 s after a change order arrived."""
+    import json as _json
+    from harness import deploy
+    monkeypatch.setattr(deploy, "state_dir", lambda pid: tmp_path)
+    orders.post_change_notice("p1", {"order_id": "chg-1", "virtual_now": "2026-01-05T09:02:30Z",
+                                     "request_text": "From now on, post every refund in #approvals too."})
+    orders.post_change_notice("p1", {"order_id": "chg-1", "request_text": "same order again"})   # once only
+    assert len(_json.loads((tmp_path / "change-notices.json").read_text())) == 1
+    app = _runtime(monkeypatch, tmp_path, "rules: []\n")           # the runtime shares that state dir
+    prompt = app.system_prompt("2026-01-05T09:03:00Z")
+    assert "post every refund in #approvals" in prompt and "CHANGE ORDERS FROM THE CLIENT" in prompt
+    app2 = _runtime(monkeypatch, tmp_path, "rules: []\nchanges: [{order_id: chg-1}]\n")   # already in the mold
+    assert "CHANGE ORDERS FROM THE CLIENT" not in app2.system_prompt("2026-01-05T09:03:00Z")

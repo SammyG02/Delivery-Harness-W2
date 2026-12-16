@@ -292,6 +292,23 @@ def unwrap_view(view: Any) -> Any:
     return data if isinstance(data, dict) else view
 
 
+def post_change_notice(product_id: str, order: dict[str, Any]) -> None:
+    """The moment a change order arrives, every running version of the product can read it (the state dir all
+    versions share). Real contract check, 16 Dec: the switch to the changed version took ~37 s, so the old
+    version refunded twice under the old rule, and a delivery already in progress finished on it too. The
+    generic runtime reads these notices before every step; the normal plan, release and switch follow."""
+    from harness import deploy
+    f = deploy.state_dir(product_id) / "change-notices.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    notices = json.loads(f.read_text()) if f.exists() else []
+    if not any(n.get("order_id") == order["order_id"] for n in notices):
+        notices.append({"order_id": order["order_id"], "virtual_now": order.get("virtual_now"),
+                        "text": order.get("request_text", ""), "received_at": records.now_iso()})
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(notices, indent=1))
+        tmp.replace(f)
+
+
 def world_is_real(url: str | None) -> bool:
     """Sim Hours' Check contract sends a synthetic world.mcp_url; background work must not call it (contract
     guide: guard on mcp_url.startswith("https://")). Plain http is allowed only for our local fake world."""
