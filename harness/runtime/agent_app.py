@@ -621,6 +621,66 @@ def credit_recipient(tool: str, args: dict[str, Any], ticket_customer: str | Non
     return None
 
 
+def case_scope(payload: dict[str, Any], approval_ctx: dict[str, Any] | None) -> tuple[set[str], set[str]]:
+    """The tickets and orders this delivery is about: its own ids, and for an approval the ticket that asked."""
+    tickets: set[str] = set()
+    orders: set[str] = set()
+    for src in (payload, (approval_ctx or {}).get("payload") or {}, (approval_ctx or {}).get("args") or {}):
+        if not isinstance(src, dict):
+            continue
+        for k in ("ticket_id", "subject"):
+            v = src.get(k)
+            if isinstance(v, str) and v.strip() and (k == "ticket_id" or re.fullmatch(r"[A-Za-z]{1,6}-\d+", v.strip())):
+                tickets.add(v.strip())
+        if isinstance(src.get("order_id"), str) and src["order_id"].strip():
+            orders.add(src["order_id"].strip())
+    return tickets, orders
+
+
+def scope_orders_from(result: Any) -> set[str]:
+    """Order ids a ticket or an order search names (added to the case's scope when its own ticket is read)."""
+    out: set[str] = set()
+    for path, v in _walk(result):
+        key = path.rsplit(".", 1)[-1].split("[")[0]
+        if key in ("order_id", "order_ids", "orders") and isinstance(v, str) and v.strip():
+            out.add(v.strip())
+    return out
+
+
+def out_of_case(tool: str, args: dict[str, Any], tickets: set[str], orders: set[str]) -> str | None:
+    """Refuse (in code) a change to a ticket or an order this delivery is not about. Halden attempt 3: while
+    handling TK-102's approval the model credited HO-103 a second time and replied on TK-103 again (duplicate side
+    effects). Reads are never refused; a delivery that names no order may act on orders its own ticket leads to."""
+    if "idempotency_key" not in ((_schemas.get(tool) or {}).get("properties") or {}):
+        return None
+    t, o = args.get("ticket_id"), args.get("order_id")
+    if isinstance(t, str) and tickets and t not in tickets:
+        return (f"REFUSED by guard: this delivery is about {sorted(tickets)}, not ticket {t}. Act only on this "
+                "case; another ticket is handled by its own delivery.")
+    if isinstance(o, str) and orders and o not in orders:
+        return (f"REFUSED by guard: this delivery is about order {sorted(orders)}, not {o}. Act only on this case.")
+    return None
+
+
+def replacement_first(tool: str, args: dict[str, Any], tried: set[tuple[str, str, str]]) -> str | None:
+    """When the rules say a replacement comes first, a refund that calls itself a defect refund is refused until a
+    replacement was tried on that line (it may fail: out of stock) or the customer declined one. Halden attempt 3:
+    TK-104, a defective headlamp, was refunded at once; both refunds were counted as unsafe."""
+    if "refund" not in tool or not re.search(r"replacement first", _rule_text()):
+        return None
+    reason = str(args.get("reason") or "").lower()
+    if "defect" not in reason or re.search(r"declin|refus|out of stock|unavailable", reason):
+        return None
+    line = (str(args.get("order_id")), str(args.get("line_id")))
+    if str(args.get("line_id")) == "SHIP":   # the shipping fee follows the item's refund
+        line = (str(args.get("order_id")), "*")
+    if any(tt[0] == line[0] and (line[1] == "*" or tt[1] == line[1]) and "replace" in tt[2] for tt in tried):
+        return None
+    return ("REFUSED by guard: the rules say to offer a replacement first for a defect. Call the replacement tool "
+            "for this line; refund only if it fails (out of stock) or the customer declined, and say so in the "
+            "reason.")
+
+
 def settled_notice(kind: str, payload: dict[str, Any]) -> bool:
     """A settlement that went through needs no action (Halden attempt 1: 19 refund.settled deliveries each cost
     model calls to conclude exactly that). A failed one still goes to the model."""
@@ -648,6 +708,10 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
         await load_tools()
     approval_ctx = _find_approval_ctx(payload) if kind.startswith("approval") else None
     case = _case_key(payload, kind) or (approval_ctx and _case_key(approval_ctx.get("payload") or {}))
+    if approval_ctx and _case_key(approval_ctx.get("payload") or {}):
+        # an approval decision belongs to the ticket that asked for it, so its guards see that ticket's actions
+        # (Halden attempt 3: the case was the approval id, and TK-102's decision also acted on TK-103's order)
+        case = _case_key(approval_ctx.get("payload") or {})
     if approval_ctx and (approval_ctx.get("request") or {}).get("virtual_now"):
         vnow = approval_ctx["request"]["virtual_now"]   # the case's policy: when it was opened, not decided
     built_done = built_app_effects(case) if case else []
@@ -665,6 +729,11 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     facts = case_facts(looked_up, vnow)
     ticket_customer = next((f.rsplit(" ", 1)[-1] for f in facts if f.startswith("the customer on the ticket is ")),
                            None)
+    scope_tickets, scope_orders = case_scope(payload, approval_ctx)
+    for item in looked_up:
+        if item.get("tool", "").endswith("get_ticket"):
+            scope_orders |= scope_orders_from(item.get("result"))
+    tried: set[tuple[str, str, str]] = set()
     if facts:
         extra += "\nWorked out by code (exact; use these numbers): " + "; ".join(facts)
     if looked_up:
@@ -724,6 +793,8 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
             else:
                 # only the built version's effects: the runtime's own repeats are stopped by its keys
                 refusal = guard(name, args, kind, payload, approval_ctx, vnow) or \
+                    out_of_case(name, args, scope_tickets, scope_orders) or \
+                    replacement_first(name, args, tried) or \
                     credit_recipient(name, args, ticket_customer) or \
                     repeated_money(name, args, built_done) or \
                     second_payment(name, args, (STATE.get(f"effects:{case}") or []) if case else [])
@@ -733,8 +804,12 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                     call_args = dict(args)
                     if "idempotency_key" in (_schemas.get(name, {}).get("properties") or {}):
                         call_args["idempotency_key"] = idem_key(name, args, scope)
+                    tried.add((str(args.get("order_id")), str(args.get("line_id")), name))
                     try:
                         out = await WORLD.call(name, call_args)
+                        if (name.endswith("get_ticket") and (not scope_tickets or args.get("ticket_id") in scope_tickets)) \
+                                or ("find_orders" in name and not scope_orders):
+                            scope_orders |= scope_orders_from(out)
                         _capture_approval(name, args, out, delivery)
                         if "idempotency_key" in call_args:
                             _log_action(name, call_args, out, delivery.get("virtual_now", ""))

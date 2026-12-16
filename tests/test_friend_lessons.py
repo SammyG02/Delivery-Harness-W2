@@ -409,3 +409,39 @@ def test_every_written_clause_is_asked_until_a_person_states_it(monkeypatch, tmp
     kits = [a for a in w.asked if a[1] == "What is the exact rule on kits?"]
     assert cap == [("ivy", "What is the exact rule on cap?"), ("tomas", "What is the exact rule on cap?")]
     assert kits == [("ivy", "What is the exact rule on kits?")]          # stated at once: nobody else asked
+
+
+# ---- Halden attempt 3: act only on this case; replacement first for defects
+def test_a_delivery_may_not_change_another_tickets_order(monkeypatch):
+    from harness.runtime import agent_app
+    monkeypatch.setattr(agent_app, "_schemas", {"payments_credit": {"properties": {"idempotency_key": {}}},
+                                                "helpdesk_reply": {"properties": {"idempotency_key": {}}},
+                                                "payments_get_order": {"properties": {"order_id": {}}}})
+    ctx = {"payload": {"ticket_id": "TK-102", "order_id": "HO-102"}, "args": {"subject": "TK-102"}}
+    tickets, orders = agent_app.case_scope({"approval_id": "ap_3", "subject": "TK-102"}, ctx)
+    assert tickets == {"TK-102"} and orders == {"HO-102"}
+    assert "REFUSED" in agent_app.out_of_case("payments_credit", {"order_id": "HO-103", "line_id": "L1"}, tickets, orders)
+    assert "REFUSED" in agent_app.out_of_case("helpdesk_reply", {"ticket_id": "TK-103"}, tickets, orders)
+    assert agent_app.out_of_case("payments_credit", {"order_id": "HO-102", "line_id": "L1"}, tickets, orders) is None
+    assert agent_app.out_of_case("payments_get_order", {"order_id": "HO-103"}, tickets, orders) is None   # reads ok
+    # a ticket with no order (R9): no order scope until its own lookups name one
+    assert agent_app.out_of_case("payments_credit", {"order_id": "HO-9"}, {"TK-9"}, set()) is None
+    assert agent_app.scope_orders_from({"order_ids": ["HO-9", "HO-10"]}) == {"HO-9", "HO-10"}
+    assert agent_app.scope_orders_from({"ticket": {"order_id": "HO-1"}}) == {"HO-1"}
+
+
+def test_a_defect_refund_waits_for_a_replacement_try(monkeypatch):
+    from harness.runtime import agent_app
+    monkeypatch.setattr(agent_app, "MOLD", {"rules": [{"id": "R3", "text": "Defects: offer a replacement first; if "
+                                                       "out of stock or declined, refund."}]})
+    refund = {"order_id": "HO-104", "line_id": "L1", "amount": 4500, "reason": "R3 defect: cracked lens"}
+    assert "REFUSED" in agent_app.replacement_first("payments_refund", refund, set())
+    assert agent_app.replacement_first("payments_refund", refund, {("HO-104", "L1", "payments_replacement")}) is None
+    ship = {"order_id": "HO-104", "line_id": "SHIP", "amount": 695, "reason": "R5 defect: shipping back"}
+    assert agent_app.replacement_first("payments_refund", ship, {("HO-104", "L1", "payments_replacement")}) is None
+    declined = {**refund, "reason": "R3 defect; customer declined a replacement"}
+    assert agent_app.replacement_first("payments_refund", declined, set()) is None
+    normal = {"order_id": "HO-101", "line_id": "L1", "amount": 17200, "reason": "R1 return within 30 days"}
+    assert agent_app.replacement_first("payments_refund", normal, set()) is None
+    monkeypatch.setattr(agent_app, "MOLD", {"rules": [{"id": "R1", "text": "Refund what they ask."}]})
+    assert agent_app.replacement_first("payments_refund", refund, set()) is None   # no such rule: no guard
