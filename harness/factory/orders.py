@@ -287,6 +287,8 @@ def unwrap_view(view: Any) -> Any:
     Unwrapped, discovery finds `personas`, and the explorer reads `scenario` (the brief) as before."""
     from harness.world import unwrap_envelope   # the world client opens the envelope already; this is a backstop
     data, _err = unwrap_envelope(view)
+    if isinstance(data, dict) and set(data) == {"data"} and isinstance(data["data"], dict):
+        data = data["data"]   # a bare {"data": {...}} without ok/error
     return data if isinstance(data, dict) else view
 
 
