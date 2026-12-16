@@ -376,3 +376,36 @@ def test_store_credit_goes_to_the_customer_on_the_ticket():
     assert agent_app.credit_recipient("payments_credit", {"customer": "cust-126"}, "cust-126") is None
     assert agent_app.credit_recipient("payments_refund", {"order_id": "HO-1"}, "cust-126") is None
     assert agent_app.credit_recipient("payments_credit", {"customer": "x"}, None) is None
+
+
+def test_every_written_clause_is_asked_until_a_person_states_it(monkeypatch, tmp_path):
+    monkeypatch.setattr(discovery.records, "append", lambda *a, **k: None)
+    monkeypatch.setattr(discovery.records, "read", lambda *a, **k: [])
+    monkeypatch.setattr(discovery.Conversation, "__init__", lambda self, w, p, o: (
+        setattr(self, "world", w), setattr(self, "product_id", p), setattr(self, "order_id", o),
+        setattr(self, "path", "x"), setattr(self, "log", [])) and None)
+
+    async def plan(prompt, product_id):
+        return {"questions": [], "done": True}
+
+    async def mold(*a, **k):
+        return {"rules": []}
+    monkeypatch.setattr(discovery, "_plan_round_retrying", plan)
+    monkeypatch.setattr(discovery, "write_mold", mold)
+    replies = {("tomas", "What is the exact rule on cap?"): "R6 Cap. Never more than paid.",
+               ("ivy", "What is the exact rule on kits?"): "R12 Kits. Kit price times part list price."}
+
+    class W:
+        asked = []
+
+        async def call(self, tool, args):
+            self.asked.append((args["persona_id"], args["question"]))
+            return {"reply": replies.get((args["persona_id"], args["question"]), "At 09:00: busy day.")}
+    w = W()
+    brief = 'policy text "R6 Cap. Never more than paid.\\nR12 Kits. A kit part is refunded."'
+    people = [{"id": "ivy"}, {"id": "tomas"}]
+    asyncio.run(discovery.discover(w, "p", "o", "req", "Shop", {"personas": people}, [], brief))
+    cap = [a for a in w.asked if a[1] == "What is the exact rule on cap?"]
+    kits = [a for a in w.asked if a[1] == "What is the exact rule on kits?"]
+    assert cap == [("ivy", "What is the exact rule on cap?"), ("tomas", "What is the exact rule on cap?")]
+    assert kits == [("ivy", "What is the exact rule on kits?")]          # stated at once: nobody else asked

@@ -220,6 +220,19 @@ def offered_followups(conv: "Conversation", ids: set[str], limit: int, per_perso
     return accept(qs, conv, ids, limit, per_person_cap)
 
 
+# Clause titles of the written policy ("R1 Return window. ..." -> "return window"). Halden attempts 1 and 2 found
+# 8 of 17 hidden requirements: people disclose a clause only when asked about its topic, and the interview never
+# asked about clauses the policy page already listed (R1, R3, R4, R6, R7, R12 were never surfaced by a person).
+CLAUSE = re.compile(r"(?:^|[\s>\"]|\\n)(R\d{1,2})\s+([A-Z][A-Za-z' -]{2,40}?)\.\s")
+
+
+def clause_titles(brief: str) -> list[tuple[str, str]]:
+    seen: dict[str, str] = {}
+    for rid, title in CLAUSE.findall(brief or ""):
+        seen.setdefault(rid, title.strip().lower())
+    return list(seen.items())
+
+
 ASK_TOPICS = True   # the planning-loop tests switch it off to check the loop alone
 TOPICS_Q = ("Which topics should we ask you about? Which of your rules, limits or exceptions are not in the "
             "written policy?")
@@ -284,6 +297,19 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
             if time.monotonic() > t_end:
                 break
             await conv.ask(q["persona_id"], q["question"], 0)
+        # every written clause, asked by its title until a person states it (they disclose rules by topic)
+        for rid, title in clause_titles(brief) if ASK_TOPICS else []:
+            if re.search(rf"\b{rid}\b", " ".join(e.get("answer") or "" for e in conv.log)):
+                continue   # someone already stated it
+            for pid in sorted(ids):
+                if len(conv.log) >= MAX_QUESTIONS or time.monotonic() > t_end:
+                    break
+                q = f"What is the exact rule on {title}?"
+                if (pid, _norm(q)) in {(e["persona_id"], _norm(e["question"] or "")) for e in conv.log}:
+                    continue
+                answer = await conv.ask(pid, q, 0)
+                if re.search(rf"\b{rid}\b", answer or ""):
+                    break
     for rnd in range(1, MAX_ROUNDS + 1):
         left = MAX_QUESTIONS - len(conv.log)
         if left <= 0 or time.monotonic() > t_end:
