@@ -63,6 +63,11 @@ def _ledger_stage(product_id: str, order: dict[str, Any], stage: str, t0: float,
         "seconds": round(time.time() - t0, 2), "outcome": outcome, "commit": commit, "note": note})
 
 
+def _key(order: dict[str, Any]) -> str:
+    """The harness's own key for an order: "<run_id>/<order_id>" (Sim Hours reuses order ids across runs)."""
+    return order.get("order_key") or order["order_id"]
+
+
 def _set(order_id: str, state: str, stage: str, note: str = "", **extra: Any) -> None:
     store.update_order(order_id, state=state, stage=stage, note=note, **extra)
 
@@ -165,7 +170,7 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
                                                    "order_id": order["order_id"], "round": rnd})
             break
         t0 = time.time()
-        _set(order["order_id"], "building", "implement", f"build round {rnd}")
+        _set(_key(order), "building", "implement", f"build round {rnd}")
         build_id, wd = builder.prepare(product_id, mold, tools, samples or {}, issues, feedback, prev_app, brief,
                                        sample_sources)
         res = await builder.build(product_id, "implement", wd, build_id)
@@ -177,7 +182,7 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
         (staging / "mold").mkdir(parents=True)
         (staging / "mold" / "mold.yaml").write_text(yaml.safe_dump(mold, sort_keys=False, allow_unicode=True))
         t1 = time.time()
-        _set(order["order_id"], "testing", "evaluate", f"gate round {rnd}")
+        _set(_key(order), "testing", "evaluate", f"gate round {rnd}")
         g = await asyncio.to_thread(gate.run, product_id, build_id, staging, examiner.checks_path(repo),
                                     wd / "world_tools.json", checks_sha, repeat_money)
         _ledger_stage(product_id, order, "gate", t1, "released" if g.released else "blocked",
@@ -248,7 +253,7 @@ def _release(order: dict[str, Any], product_id: str, mold: dict[str, Any], app_s
 async def _start(order: dict[str, Any], product_id: str, version: str, app_dir: Path) -> None:
     data = (store.get_product(product_id) or {})["data"]
     t0 = time.time()
-    _set(order["order_id"], "deploying", "deploy")
+    _set(_key(order), "deploying", "deploy")
     deploy.start(product_id, version, app_dir, data["world_url"], data["app_token"])
     healthy = await deploy.wait_healthy(product_id, version)
     _ledger_stage(product_id, order, "deploy", t0, "healthy" if healthy else "unhealthy", note=version)
@@ -312,7 +317,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
 
     # analyse
     t0 = time.time()
-    _set(order["order_id"], "discovering", "analyse")
+    _set(_key(order), "discovering", "analyse")
     view = unwrap_view(await factory.call("view"))
     tools = await factory.list_tools()
     # what the world offers, kept as evidence and for the builder/examiner (shapes, schemas, the scenario brief)
@@ -347,7 +352,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
             raise RuntimeError(f"the world's tokens expire in {time_left_s(product_id) or 0:.0f} s: no time to build")
         # plan: policy values as data + issues
         t0 = time.time()
-        _set(order["order_id"], "building", "plan")
+        _set(_key(order), "building", "plan")
         mold, plan_issues = await planner.plan(product_id, mold)
         await asyncio.to_thread(FORGE.ensure_repo, repo)
         issues = [{"number": await asyncio.to_thread(FORGE.create_issue, repo, i["title"],
@@ -357,7 +362,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
 
         # examine (holdout checks) — before the build, so the checks cannot follow the code
         t0 = time.time()
-        _set(order["order_id"], "building", "examine")
+        _set(_key(order), "building", "examine")
         base = await examiner.write_base_fixtures(product_id, repo, mold, tools, samples)
         # one data format per read tool, shared by the builder and the shape check (real sample, else example)
         shapes = examiner.data_shapes(samples, base)
@@ -390,7 +395,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
                              f"{len(conv.log)} questions; mold v{mold.get('mold_version')}")
     await factory.call("mark_build_complete", {"order_id": order["order_id"], "release": release})
     _record_release(order, release)
-    _set(order["order_id"], "live", "live", "build complete; shift may start", release=release)
+    _set(_key(order), "live", "live", "build complete; shift may start", release=release)
 
 
 # ---------------------------------------------------------------- change order
@@ -409,7 +414,7 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
 
     # analyse + plan: a structured diff, never a rewrite of the whole mold
     t0 = time.time()
-    _set(order["order_id"], "discovering", "analyse")
+    _set(_key(order), "discovering", "analyse")
     records.append(f"conversations/{product_id}/{order['order_id']}.jsonl", {
         "at": records.now_iso(), "order_id": order["order_id"], "round": 0, "persona_id": "change_order",
         "question": None, "answer": order.get("request_text"), "virtual_now": effective})
@@ -446,7 +451,7 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
 
     # examine: add checks for the changed rules (cases opened after the change); the generic runtime is not gated
     t0 = time.time()
-    _set(order["order_id"], "building", "examine")
+    _set(_key(order), "building", "examine")
     existing, superseded = examiner.supersede(examiner.load(p["repo"]), effective, order["order_id"])
     checks, checks_sha = (existing, "") if live_app is None else await examiner.write_checks(
         product_id, p["repo"], mold, f"Change order (effective {effective}): {order.get('request_text')}", tools,
@@ -517,4 +522,4 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     await factory.call("report_change_live", live_report)
     _ledger_stage(product_id, order, "switch", t0, "ok", commit=sha, note=f"{old} -> {version}")
     _record_release(order, release)
-    _set(order["order_id"], "live", "live", f"change live as {version}", release=release)
+    _set(_key(order), "live", "live", f"change live as {version}", release=release)

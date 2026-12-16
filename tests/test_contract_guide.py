@@ -852,3 +852,19 @@ def test_relay_waits_out_too_many_polls_instead_of_reconnecting(monkeypatch):
         pass
     # 5 refusals waited out (>= 5 s each), never counted as connection failures; then the other error
     assert W.n >= 6 and waits[:5] == [5, 5, 5, 5, 5]
+
+
+def test_the_same_order_id_in_a_new_run_is_a_new_order(monkeypatch):
+    """16 Dec: a second factory-contract-check run sent order_id 'check-order-1' again, and got nothing built."""
+    from harness import frontdoor
+    started = []
+    monkeypatch.setattr(frontdoor.engine, "submit", lambda coro: (started.append(coro), coro.close()))
+    oid = "order-" + uuid.uuid4().hex[:6]
+    w = {"mcp_url": "https://x/api/mcp/runs/1", "factory_token": "t"}
+    a = asyncio.run(frontdoor.submit_order(oid, "run-A", "new_product", None, "Shop", "build", w))
+    again = asyncio.run(frontdoor.submit_order(oid, "run-A", "new_product", None, "Shop", "build", w))
+    b = asyncio.run(frontdoor.submit_order(oid, "run-B", "new_product", None, "Shop", "build", w))
+    assert a == again and len(started) == 2                 # same run: one order; new run: a new order
+    assert a.product_id != b.product_id
+    store.update_order(f"run-B/{oid}", state="live", stage="live")
+    assert frontdoor.order_status(oid).state == "live"     # order_status answers for the newest run

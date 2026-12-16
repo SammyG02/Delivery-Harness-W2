@@ -81,7 +81,9 @@ async def submit_order(order_id: str, run_id: str = "", kind: str = "new_product
                        client_name: str = "", request_text: str = "", world: dict[str, Any] | None = None,
                        virtual_now: str = "", model_gateway: dict[str, Any] | None = None) -> Accepted:
     """Accept an order (new_product or change). Works in the background. The same order_id twice is one order."""
-    order = {"order_id": order_id, "run_id": run_id, "kind": kind, "product_id": product_id,
+    # one order per run and order id: Sim Hours reuses order ids across runs (16 Dec, "check-order-1" twice)
+    key = f"{run_id}/{order_id}" if run_id else order_id
+    order = {"order_id": order_id, "order_key": key, "run_id": run_id, "kind": kind, "product_id": product_id,
              "client_name": client_name, "request_text": request_text, "world": world or {},
              "virtual_now": virtual_now, "model_gateway": model_gateway, "received_at": records.now_iso()}
     pid = orders.product_id_for(order)
@@ -97,13 +99,13 @@ async def submit_order(order_id: str, run_id: str = "", kind: str = "new_product
             orders.register_product(order, pid)
         url = _order_world_url(order, pid)
         if not orders.world_is_real(url):   # Check contract: a synthetic world, so no background world calls
-            store.update_order(order_id, state="queued", stage="queued",
+            store.update_order(key, state="queued", stage="queued",
                                note="synthetic world (contract check): nothing is built")
         else:
-            engine.submit(orders.process(order_id))
+            engine.submit(orders.process(key))
         return _accepted(pid, url)
     # The same order_id again gets exactly the first answer (Check contract's idempotent rule compares them).
-    existing = store.get_order(order_id)
+    existing = store.get_order(key)
     if existing:
         pid = existing["product_id"]
         order = existing.get("payload") or order
@@ -124,7 +126,7 @@ def _accepted(pid: str, url: str | None) -> Accepted:
 @mcp.tool()
 def order_status(order_id: str) -> Status:
     """State of an order: queued, discovering, building, testing, deploying, live or failed."""
-    o = store.get_order(order_id)
+    o = store.find_order(order_id)
     if not o:
         return Status(state="failed", stage="unknown", note="unknown order_id")
     rel = o["release"]

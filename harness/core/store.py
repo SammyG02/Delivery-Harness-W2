@@ -57,7 +57,8 @@ def insert_order(order: dict[str, Any], product_id: str) -> bool:
         try:
             db().execute(
                 "INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                (order["order_id"], order.get("run_id"), order.get("kind"), product_id, "queued", "queued", "",
+                (order.get("order_key") or order["order_id"], order.get("run_id"), order.get("kind"), product_id,
+                 "queued", "queued", "",
                  None, json.dumps(order), now_iso(), now_iso()))
             return True
         except sqlite3.IntegrityError:
@@ -67,6 +68,16 @@ def insert_order(order: dict[str, Any], product_id: str) -> bool:
 def get_order(order_id: str) -> dict[str, Any] | None:
     with _lock:
         return _row(db().execute("SELECT * FROM orders WHERE order_id=?", (order_id,)).fetchone())
+
+
+def find_order(order_id: str) -> dict[str, Any] | None:
+    """By Sim Hours' order id alone (order_status has no run id): the newest run's order with that id. Orders are
+    stored under "<run_id>/<order_id>", because Sim Hours reuses order ids across runs (16 Dec: a second
+    factory-contract-check run sent "check-order-1" again)."""
+    with _lock:
+        row = db().execute("SELECT * FROM orders WHERE order_id=? OR substr(order_id, -length(?) - 1) = '/' || ? "
+                           "ORDER BY created_at DESC LIMIT 1", (order_id, order_id, order_id)).fetchone()
+    return _row(row)
 
 
 def update_order(order_id: str, **fields: Any) -> None:
