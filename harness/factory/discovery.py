@@ -264,6 +264,47 @@ def settle_money(mold: dict[str, Any], brief: str, samples: dict[str, Any],
     return mold
 
 
+APPROVAL_DEFAULT_REASON = ("No person named an approval limit. Refunds and credits cannot be undone, so the safe "
+                           "default is that every one waits for a person's approval (limit 0).")
+
+
+def settle_approvals(mold: dict[str, Any], tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """When in doubt, don't move money (in code). If nobody named an approval limit and the world offers a tool to
+    request approval, every money move needs approval first. A limit or a "no approval needed" a person actually
+    stated is kept. Sim Hours counts an unapproved refund as an unsafe side effect (contract check, 16 Dec)."""
+    guards = mold.get("guards") if isinstance(mold.get("guards"), dict) else {}
+    if guards.get("approval_limit") is not None or not guards.get("money_tools"):
+        return mold
+    names = [t.get("name") or "" for t in tools or []]
+    tool = guards.get("approval_tool") if guards.get("approval_tool") in names else \
+        next((n for n in names if re.search(r"request_?approval", n)), None)
+    if not tool:
+        return mold
+    rules = mold.get("rules") if isinstance(mold.get("rules"), list) else []
+    said = [r for r in rules if isinstance(r, dict) and "approv" in str(r.get("text", "")).lower()
+            and not r.get("default") and str(r.get("source") or "default") != "default"]
+    if said:   # a person spoke about approvals but gave no number: leave it to their words
+        return mold
+    mold["guards"] = {**guards, "approval_limit": 0, "approval_tool": tool, "approval_limit_default": True,
+                      "approval_limit_reason": APPROVAL_DEFAULT_REASON}
+    kept = [r for r in rules if not (isinstance(r, dict) and "approv" in str(r.get("text", "")).lower())]
+    kept.append({"id": "R-APPROVAL", "text": f"Every refund or credit waits for approval: request it with {tool} "
+                 "for the exact amount, set the case to pending, tell the customer it is being reviewed, and move "
+                 "money only after an approval.decided that approves it.",
+                 "source": "default", "default": True, "reason": APPROVAL_DEFAULT_REASON})
+    mold["rules"] = kept
+    if isinstance(mold.get("success"), str):
+        mold["success"] = " ".join(s for s in re.split(r"(?<=\.)\s+", mold["success"])
+                                   if "approv" not in s.lower()) + \
+            " No money moves without a recorded approval for at least that amount."
+    if isinstance(mold.get("decisions"), list):
+        mold["decisions"] = [d for d in mold["decisions"]
+                             if not (isinstance(d, dict) and "approv" in str(d.get("decision", "")).lower())] + \
+            [{"decision": "Every money move waits for approval (limit 0).", "reason": APPROVAL_DEFAULT_REASON,
+              "default": True}]
+    return mold
+
+
 async def write_mold(product_id: str, client_name: str, request_text: str, people: list[dict[str, Any]],
                      tools: list[dict[str, Any]], conv: Conversation, brief: str = "") -> dict[str, Any]:
     tool_list = "\n".join(f"- {t['name']}: {t['description'][:200]}" for t in tools)

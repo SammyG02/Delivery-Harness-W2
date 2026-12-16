@@ -335,10 +335,20 @@ the triggering call (for example {{amount}}, {{order_id}}, {{ticket_id}}). Chann
 Use only these actions: {json.dumps(listing)[:6000]}
 If the change adds no extra action (it only changes values, windows or limits), reply {{"rules": []}}.
 Reply with JSON only: {{"rules": [...]}}"""
-        r = await llm.chat([{"role": "user", "content": prompt}], purpose="planner.change_rules",
-                           product=product_id, stage="plan", max_tokens=1500, timeout_s=60,
-                           models=routing.route("reader")["models"])
-        rules = (llm.parse_json(r.text) or {}).get("rules") or []
+        rules: Any = None
+        last: Exception | None = None
+        # 16 Dec: the fast reader once wrote broken JSON; try it twice, then the stronger analyse models
+        for models in (routing.route("reader")["models"], routing.route("reader")["models"],
+                       routing.route("analyse")["models"]):
+            try:
+                r = await llm.chat([{"role": "user", "content": prompt}], purpose="planner.change_rules",
+                                   product=product_id, stage="plan", max_tokens=1500, timeout_s=60, models=models)
+                rules = (llm.parse_json(r.text) or {}).get("rules") or []
+                break
+            except Exception as e:   # noqa: BLE001 - broken JSON or a slow model: next attempt
+                last = e
+        if rules is None:
+            raise last or RuntimeError("no change rules")
         state = deploy.state_dir(product_id)
         kept = [x for x in change_rules.load(state) if x.get("order_id") != order["order_id"]]
         for i, rule in enumerate(rules if isinstance(rules, list) else []):
@@ -405,6 +415,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     samples = await explorer.sample(factory, product_id, tools, brief, view, conv.transcript())
     _save_surface(product_id, brief, samples)
     mold = discovery.settle_money(mold, brief, samples, tools)   # does the world count money in cents? (in code)
+    mold = discovery.settle_approvals(mold, tools)   # no limit named: every money move waits for approval
     # the world's own value wins; the mold's (written by a model) is only a fallback
     deadline = (view.get("delivery_deadline_s") if isinstance(view, dict) else None) or mold.get("delivery_deadline_s")
     if deadline:

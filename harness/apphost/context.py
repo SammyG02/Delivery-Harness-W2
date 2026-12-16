@@ -158,7 +158,9 @@ class Ctx:
         takes, in its own units). The context (what to do once approved) is stored so any version can finish
         the case when approval.decided arrives."""
         res = await self.call(tool, args, key=f"approval:{key}")
-        ids = [str(v) for k, v in (res.items() if isinstance(res, dict) else []) if "id" in k and v]
+        parts = [res, res.get("response") if isinstance(res, dict) else None]   # real world: {response: {...}}
+        ids = [str(v) for p in parts if isinstance(p, dict) for k, v in p.items()
+               if "id" in k and isinstance(v, (str, int)) and v]
         for aid in ids:
             self.state.put(f"approval:{aid}", {"amount": float(money(amount)), "context": context, "key": key,
                                                "case_time": self.case_time, "request_id": self.request_id,

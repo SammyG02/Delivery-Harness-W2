@@ -115,6 +115,8 @@ Reply with JSON only: {{"issues": [{{"title": "...", "body": "...", "rules": ["R
         (k for k in params if "approval" in k and "limit" in k), None)
     if limit_name:
         guards["approval_limit_param"] = limit_name
+        if params.get(limit_name) is None and guards.get("approval_limit") is not None:
+            params[limit_name] = guards["approval_limit"]   # a null param must not switch the guard off
     mold["guards"] = guards
     mold["untestable_rules"] = [u for u in values.get("untestable") or [] if isinstance(u, dict) and u.get("id")]
     return mold, issues

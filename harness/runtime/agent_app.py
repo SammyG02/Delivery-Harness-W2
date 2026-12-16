@@ -307,6 +307,22 @@ def guard(tool: str, args: dict[str, Any], kind: str, payload: dict[str, Any],
             f"{GUARDS.get('approval_tool') or 'the approval tool'} first and finish as deferred.")
 
 
+def _approval_note(when: str) -> str:
+    """With limit 0 (nobody named one), say up front that every money move waits for approval: an unapproved
+    refund is an unsafe side effect even when the amount is right."""
+    limit = approval_limit(when)
+    tool = GUARDS.get("approval_tool")
+    if not tool or limit is None or float(limit) > 0:
+        return ""
+    return (f"APPROVAL FIRST: every refund or credit needs a person's approval before it is paid. For a customer "
+            f"case: look up the facts, work out the amount, call {tool} (channel \"approvals\" unless the mold names "
+            f"another; subject = the ticket id; amount = the exact amount in the tool's units), set the ticket to "
+            f"pending, reply to the customer that the refund is being reviewed, then finish as deferred. Do NOT call "
+            f"a money tool in that delivery. Only when an approval delivery says it was approved, pay exactly the "
+            f"approved amount, tell the customer it is done, solve the ticket. If it was rejected, tell the customer "
+            f"and move no money.\n")
+
+
 def _units_note() -> str:
     if SCALE == 1:
         return "MONEY: amounts in the tools and in the policy values are in the same currency units."
@@ -397,7 +413,7 @@ Do not repeat side effects you already made for this case (the context lists the
 POLICY VALUES IN FORCE FOR THIS CASE (worked out by code from the mold's policy versions for {virtual_now};
 they override any older number in the rule texts): {json.dumps(policy_at(virtual_now), ensure_ascii=False)}
 {_units_note()}
-
+{_approval_note(virtual_now)}
 Before any call that moves money, write a short worksheet in your message: go through EVERY rule in the mold
 that can change the amount or the action (windows, caps, deductions, fees, bonuses, gifts, approvals), say for
 each whether it applies to this case and why, then compute the amount with calculate. Apply only the rules
@@ -423,10 +439,12 @@ def _capture_approval(tool: str, args: dict[str, Any], result: Any, delivery: di
     if tool != GUARDS.get("approval_tool") and "approval" not in tool:
         return
     ids: list[str] = []
-    if isinstance(result, dict):
-        for k, v in result.items():
-            if "id" in k and isinstance(v, (str, int)):
-                ids.append(str(v))
+    # the real world wraps the record: {status, replayed, response: {approval_id, ...}, tool}
+    for part in (result, result.get("response") if isinstance(result, dict) else None):
+        if isinstance(part, dict):
+            for k, v in part.items():
+                if "id" in k and isinstance(v, (str, int)):
+                    ids.append(str(v))
     for i in ids:
         STATE.put(f"approval:{i}", {"amount": _amount(args), "args": args,
                                     "request": {k: delivery.get(k) for k in ("request_id", "kind", "virtual_now")},

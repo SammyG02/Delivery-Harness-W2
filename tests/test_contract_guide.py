@@ -967,3 +967,56 @@ def test_a_case_opened_before_the_change_but_acted_on_after_it_follows_it():
     # CK-1: delivered at 09:02 (before the change), refunded after the change arrived (real time 08:00:27)
     assert change_rules.followups([rule], "pay", {}, {}, "2026-01-05T09:02:00Z", "2026-12-16T08:00:27Z")
     assert not change_rules.followups([rule], "pay", {}, {}, "2026-01-05T09:02:00Z", "2026-12-16T07:59:00Z")
+
+
+# ---- no approval limit named: every money move waits for approval (contract check safety, 16 Dec)
+def _approval_mold(rules=None, limit=None):
+    return {"guards": {"approval_limit": limit, "money_tools": ["payments_refund"], "approval_tool": None},
+            "rules": rules if rules is not None else [
+                {"id": "R1", "text": "Refund up to what they paid.", "source": "sam"},
+                {"id": "R3", "text": "No approval is required for any refund amount.", "source": "default",
+                 "default": True}],
+            "success": "Refunds go out. No approvals block the flow. Customers are told.",
+            "decisions": [{"decision": "No approval workflow for any amount.", "default": True}]}
+
+
+TOOLS_WITH_APPROVAL = [{"name": "payments_refund"}, {"name": "teamchat_request_approval"}]
+
+
+def test_no_limit_named_means_approval_first():
+    from harness.factory.discovery import settle_approvals
+    m = settle_approvals(_approval_mold(), TOOLS_WITH_APPROVAL)
+    assert m["guards"]["approval_limit"] == 0 and m["guards"]["approval_tool"] == "teamchat_request_approval"
+    texts = [r["text"] for r in m["rules"]]
+    assert not any("No approval is required" in t for t in texts)
+    assert any(r["id"] == "R-APPROVAL" and r["default"] for r in m["rules"])
+    assert "No approvals block" not in m["success"]
+    assert not any("No approval workflow" in d["decision"] for d in m["decisions"])
+
+
+def test_a_stated_limit_or_a_persons_word_is_kept():
+    from harness.factory.discovery import settle_approvals
+    assert settle_approvals(_approval_mold(limit=150), TOOLS_WITH_APPROVAL)["guards"]["approval_limit"] == 150
+    said = _approval_mold(rules=[{"id": "R1", "text": "No approval needed, ever.", "source": "sam"}])
+    assert settle_approvals(said, TOOLS_WITH_APPROVAL)["guards"]["approval_limit"] is None
+    assert settle_approvals(_approval_mold(), [{"name": "payments_refund"}])["guards"]["approval_limit"] is None
+
+
+def test_runtime_guard_refuses_unapproved_refund_at_limit_zero(monkeypatch):
+    from harness.runtime import agent_app
+    monkeypatch.setattr(agent_app, "GUARDS", {"approval_limit": 0, "money_tools": ["payments_refund"],
+                                               "approval_tool": "teamchat_request_approval"})
+    monkeypatch.setattr(agent_app, "MOLD", {})
+    assert agent_app.guard("payments_refund", {"amount": 1000}, "ticket.created", {}, None) is not None
+    assert "APPROVAL FIRST" in agent_app._approval_note("")
+
+
+def test_runtime_captures_wrapped_approval_id(monkeypatch, tmp_path):
+    from harness.runtime import agent_app
+    saved = {}
+    monkeypatch.setattr(agent_app, "STATE", type("S", (), {"put": lambda self, k, v: saved.__setitem__(k, v)})())
+    agent_app._capture_approval("teamchat_request_approval", {"amount": 1000},
+                                {"status": "ok", "replayed": False, "tool": "teamchat_request_approval",
+                                 "response": {"ok": True, "approval_id": "ap_1", "status": "pending"}},
+                                {"request_id": "CK-1", "kind": "ticket.created", "virtual_now": "x"})
+    assert "approval:ap_1" in saved
