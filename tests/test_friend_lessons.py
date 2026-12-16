@@ -52,8 +52,8 @@ def test_an_offered_topic_is_followed_up_once(monkeypatch, tmp_path):
     replies = {"What needs approval?": "Over $250. Ask me about fees or repeat refunds."}
     asked = _discover(monkeypatch, tmp_path, replies, [{"questions": [{"persona_id": "rosa", "question": "Hours?"}]},
                                                         {"questions": [{"persona_id": "rosa", "question": "Tone?"}]}])
-    follow = [q for p, q in asked if q.startswith("You said to ask you about")]
-    assert len(follow) == 1 and "fees or repeat refunds" in follow[0]
+    follow = [q for p, q in asked if q.startswith("What is the exact rule on")]
+    assert follow == ["What is the exact rule on fees?", "What is the exact rule on repeat refunds?"]
     assert asked.index(("sam", follow[0])) < asked.index(("rosa", "Hours?"))
 
 
@@ -156,3 +156,30 @@ def test_a_safe_build_that_crashes_on_practice_does_not_ship(tmp_path, monkeypat
     staging, _ = _rounds(tmp_path, monkeypatch, [(40, True)], smoke_ok=False)
     assert staging is None
 
+
+
+# ---- Halden attempt 1: near-repeats, combined offers, stale people
+def test_offered_topics_become_one_short_question_each():
+    from harness.factory.discovery import OFFER, _topics
+    a = "Ask me about approvals, limits, fees or repeat refunds and I'll give you the exact rule."
+    assert _topics(OFFER.search(a).group(1)) == ["approvals", "limits", "fees", "repeat refunds"]
+
+
+def test_a_reworded_question_to_the_same_person_is_dropped():
+    from types import SimpleNamespace
+    conv = SimpleNamespace(log=[{"persona_id": "rosa", "question": "Does 'more than 3 returns in 90 days' mean 4 "
+                                 "or more returns, and are the 90 days calendar days?", "answer": "x"}])
+    again = {"persona_id": "rosa", "question": "Does 'more than 3 returns in 90 days' mean 4 or more returns, and "
+             "is the 90-day window counted from delivery?"}
+    other = {"persona_id": "ivy", "question": again["question"]}   # another person may be asked (cross-check)
+    assert discovery.accept([again, other], conv, {"rosa", "ivy"}, 5, 9) == [other]
+
+
+def test_a_stale_person_is_asked_only_about_what_they_offered():
+    from types import SimpleNamespace
+    canned = "Ask me about approvals, limits, fees or repeat refunds and I'll give you the exact rule."
+    conv = SimpleNamespace(log=[{"persona_id": "tomas", "question": "q one here please", "answer": canned},
+                                {"persona_id": "tomas", "question": "q two over there", "answer": canned}])
+    qs = [{"persona_id": "tomas", "question": "Who verifies missing parts in incomplete returns?"},
+          {"persona_id": "tomas", "question": "What is the exact rule on fees?"}]
+    assert [q["question"] for q in discovery.accept(qs, conv, {"tomas"}, 5, 9)] == ["What is the exact rule on fees?"]

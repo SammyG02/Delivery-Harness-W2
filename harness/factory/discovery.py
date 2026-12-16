@@ -97,12 +97,58 @@ def _norm(q: str) -> str:
     return re.sub(r"[^a-z0-9 ]+", "", q.lower()).strip()
 
 
+NEAR_REPEAT = 0.5   # share of a question's words already in an earlier question to the same person
+STOP = {"what", "which", "when", "does", "should", "would", "could", "there", "their", "about", "with", "that",
+        "this", "from", "your", "have", "will", "exactly", "exact", "rule", "rules", "they", "them", "then", "than", "into", "were", "been"}
+
+
+def _words(q: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9$%]+", q.lower()) if len(w) > 3 and w not in STOP}
+
+
+def _overlap(a: set[str], b: set[str]) -> float:
+    """Share of the new question's words (a) already in an earlier one (b). Short questions (under 4 words, such
+    as "What is the exact rule on fees?") are never near-repeats: only an exact repeat stops them."""
+    return len(a & b) / len(a) if len(a) >= 4 and b else 0.0
+
+
+def _topics(text: str) -> list[str]:
+    """'approvals, limits, fees or repeat refunds' -> ['approvals', 'limits', 'fees', 'repeat refunds']"""
+    out = []
+    for t in re.split(r",|\bor\b|\band\b|/", text):
+        t = re.sub(r"^(?:our|the|any|my|your)\s+", "", t.strip(" .;:'\"").lower())
+        if 2 < len(t) <= 30 and len(t.split()) <= 3 and "'" not in t and "\u2019" not in t:
+            out.append(t)
+    return out
+
+
+def _stale_people(conv: "Conversation") -> dict[str, list[str]]:
+    """People who gave the same answer to two different questions, with the topics they offered (their keywords).
+    Halden attempt 1: Sam answered "Ask me about our systems, errors, approvals or retries" five times."""
+    answers: dict[str, dict[str, int]] = {}
+    offered: dict[str, list[str]] = {}
+    for e in conv.log:
+        a = _norm(e.get("answer") or "")
+        if a:
+            answers.setdefault(e["persona_id"], {}).setdefault(a, 0)
+            answers[e["persona_id"]][a] += 1
+        for m in OFFER.finditer(e.get("answer") or ""):
+            offered.setdefault(e["persona_id"], []).extend(_topics(m.group(1)))
+    out: dict[str, list[str]] = {}
+    for pid, counts in answers.items():
+        if any(n >= 2 for n in counts.values()):
+            out[pid] = [t.rstrip("s") for t in offered.get(pid, [])]   # "fees" also matches "fee"
+    return out
+
+
 def accept(proposed: list[Any], conv: "Conversation", ids: set[str], limit: int, per_person_cap: int
            ) -> list[dict[str, str]]:
     """Keep only valid, new questions within the limits (enforced in code, not left to the model)."""
     # a repeat is the same question to the same person (asking two people the same thing is a valid cross-check)
     seen = {(e["persona_id"], _norm(e["question"] or "")) for e in conv.log}
     per = {pid: sum(1 for e in conv.log if e["persona_id"] == pid) for pid in ids}
+    words = {pid: [_words(e["question"] or "") for e in conv.log if e["persona_id"] == pid] for pid in ids}
+    stale = _stale_people(conv)
     out: list[dict[str, str]] = []
     for q in proposed:
         if not isinstance(q, dict):
@@ -110,6 +156,15 @@ def accept(proposed: list[Any], conv: "Conversation", ids: set[str], limit: int,
         pid, text = str(q.get("persona_id")), str(q.get("question") or "").strip()[:500]
         if pid not in ids or not text or (pid, _norm(text)) in seen or per.get(pid, 0) >= per_person_cap:
             continue
+        w = _words(text)
+        # Halden attempt 1 (16 Dec): half of 40 questions were rewordings to the same person; Sim Hours ignores
+        # near-repeats. A question that mostly repeats one already put to that person is dropped.
+        if any(_overlap(w, old) >= NEAR_REPEAT for old in words.get(pid, [])):
+            continue
+        # a person who gave the same answer to different questions only answers what they offered to discuss
+        if stale.get(pid) and not any(t in text.lower() for t in stale[pid]):
+            continue
+        words.setdefault(pid, []).append(w)
         seen.add((pid, _norm(text)))
         per[pid] = per.get(pid, 0) + 1
         out.append({"persona_id": pid, "question": text})
@@ -148,10 +203,10 @@ def offered_followups(conv: "Conversation", ids: set[str], limit: int, per_perso
     qs = []
     for e in conv.log:
         for m in OFFER.finditer(e.get("answer") or ""):
-            topic = m.group(1).strip(" ,;:'\"")
-            if topic:
-                qs.append({"persona_id": e["persona_id"], "question": f"You said to ask you about {topic}. "
-                           f"What exactly are the rules, amounts, limits and exceptions for {topic}?"})
+            # one short question per offered topic: people answer by keyword, and a combined question got
+            # only one of four rules on Halden attempt 1 ("approvals, limits, fees or repeat refunds")
+            for topic in _topics(m.group(1)):
+                qs.append({"persona_id": e["persona_id"], "question": f"What is the exact rule on {topic}?"})
     return accept(qs, conv, ids, limit, per_person_cap)
 
 
