@@ -804,6 +804,17 @@ def _approval_id(payload: dict[str, Any]) -> str:
     return str(payload.get("approval_id") or "")
 
 
+_CUSTOMER_TEXT = re.compile(r'("(?:body|message|text|description|subject)":\s*")((?:[^"\\]|\\.)*)("|\\?$)')
+
+
+def mark_customer_text(text: str) -> str:
+    """Customer text in JSON, between <customer_message> and </customer_message>, also when the JSON was cut off in the
+    middle of it. The same words written by the customer are changed, so nobody can close the mark early."""
+    return _CUSTOMER_TEXT.sub(lambda m: f"{m.group(1)}<customer_message>"
+                              f"{m.group(2).replace('customer_message', 'customer-message')}</customer_message>"
+                              f"{m.group(3).strip(chr(92))}", text)
+
+
 def _turn_order(tc: dict[str, Any]) -> int:
     """The order calls made in one turn run in: look-ups (0), money and approvals (1), what tells people about it (2),
     finish (3). So a customer is never told "refunded" before, or although, the refund was refused."""
@@ -842,7 +853,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     user = {"delivery": {"request_id": delivery["request_id"], "kind": kind, "virtual_now": vnow},
             "payload": payload}
     content = json.dumps(user, ensure_ascii=False)
-    content = re.sub(r'("(body|message|text|description|subject)":\s*")', r'\1<customer_message>', content)
+    content = mark_customer_text(content)
     extra = ""
     if approval_ctx:
         extra += f"\nThis approval is for this earlier request you made: {json.dumps(approval_ctx)[:3000]}"
@@ -864,7 +875,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
         extra += "\nWorked out by code (exact; use these numbers): " + "; ".join(facts)
     if looked_up:
         text = json.dumps(looked_up, ensure_ascii=False, default=str)[:8000]
-        text = re.sub(r'("(body|message|text|description|subject)":\s*")', r'\1<customer_message>', text)
+        text = mark_customer_text(text)
         extra += (f"\nAlready looked up for you from the world just now (current; do not call these again): {text}")
     messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt(vnow)},
                                       {"role": "user", "content": content + extra}]
