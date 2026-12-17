@@ -66,6 +66,7 @@ def start(product_id: str, version: str, app_dir: Path, world_url: str, app_toke
         "WORLD_MCP_URL": world_url, "WORLD_APP_TOKEN": app_token,
         "HARNESS_RECORDS": str(config.RECORDS), "HARNESS_DATA": str(config.DATA),
         "PYTHONPATH": str(config.ROOT), "PYTHONUNBUFFERED": "1",
+        "HARNESS_NO_DOTENV": "1",   # agent-written code: only the model key above, never the .env file's other keys
     })
     log_dir = config.DATA / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)

@@ -69,7 +69,8 @@ async def run(product_id: str, staging: Path, world_url: str, factory_token: str
                     "WORLD_APP_TOKEN": factory_token,          # practice copy only
                     "APP_BACKUP": "0",   # a crash must show here, never be rescued
                     "HARNESS_RECORDS": str(config.DATA / "smoke-records"), "HARNESS_DATA": str(config.DATA),
-                    "PYTHONPATH": f"{staging}:{config.ROOT}", "PYTHONUNBUFFERED": "1"})
+                    "PYTHONPATH": f"{staging}:{config.ROOT}", "PYTHONUNBUFFERED": "1",
+                    "HARNESS_NO_DOTENV": "1"})
         log = open(staging.parent / f"{staging.name}-smoke.log", "ab")
         proc = subprocess.Popen([sys.executable, "-m", "harness.apphost.server"], cwd=staging, env=env,
                                 stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
