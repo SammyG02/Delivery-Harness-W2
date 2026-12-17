@@ -209,7 +209,10 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
             info["smoke"] = sm.get("skipped") or f"{len(sm['results']) - sm.get('crashed', 0)}/{len(sm['results'])} ok"
             if sm["ok"]:
                 return staging, info
-            feedback, prev_app = smoke.feedback(sm), wd / "app"
+            if best is None or g.passed >= best[0]:   # still the best start: later rounds fix the crash on it
+                best = (g.passed, wd / "app", smoke.feedback(sm))
+            info["best_gate"] = best[0]
+            feedback, prev_app = best[2], best[1]
             continue
         if getattr(g, "ship_best_ok", False) and (best_ship is None or g.passed > best_ship[0]):
             best_ship = (g.passed, staging, dict(info))

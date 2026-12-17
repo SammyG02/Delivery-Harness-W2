@@ -285,3 +285,11 @@ def test_the_change_ships_the_kept_build_at_the_cap(monkeypatch, tmp_path, smoke
     code = (Path(store.get_version(pid, "1.1.0")["app_dir"]) / "app" / "handlers.py").read_text()
     assert ("with the bonus" in code) is smoke_ok and reported[0][0] == "report_change_live"
     assert ("40/41" in records.read("ledger/releases.jsonl")[-1]["notes"]) is smoke_ok
+
+
+def test_a_build_that_crashed_in_practice_stays_the_best_start(monkeypatch, tmp_path):
+    (staging, _), started = _rounds(monkeypatch, tmp_path, [(True, 41, True), (False, 30, False), (False, 29, False)],
+                                    smokes=[False])
+    assert staging is None
+    assert started[1][0] == started[2][0] == tmp_path / "w0" / "app"
+    assert "Practice run findings" in started[2][1]
