@@ -121,3 +121,24 @@ def test_an_extra_action_goes_through_the_money_guard(app, monkeypatch, tmp_path
         change_rules.save(tmp_path, [{**RULE, "id": f"r{amount}", "then_args": {"amount": amount}}])
         notes = asyncio.run(app.apply_change_rules("payments_credit", {"amount": 1, "idempotency_key": "k"}, {}, ""))
         assert len(world.effects) == paid and (paid or "REFUSED" in notes[0])
+
+
+def test_the_gate_fails_money_moved_twice_or_out_of_nowhere():
+    from harness.factory.checkrun import run_check
+    want = {"tool": "payments_refund", "args": {"amount": 17200}}
+    check = {"id": "c", "rules": ["R1"], "steps": [{"delivery": {"kind": "ticket.created"}, "expect": {"effects": [want]}}]}
+    mold = {"guards": {"money_tools": ["payments_refund", "payments_credit", "payments_label"]}}
+    schemas = SCHEMAS | {"payments_label": {"properties": {"idempotency_key": {}}}}
+
+    def judge(*calls):
+        async def handle(ctx):
+            for i, (tool, args) in enumerate(calls):
+                await ctx.call(tool, args, key=f"k:{i}")
+            return ctx.result("handled", "x")
+        return asyncio.run(run_check(handle, check, schemas, mold))
+    refund = ("payments_refund", {"amount": 17200})
+    assert judge(refund)["ok"]
+    assert judge(refund, ("payments_label", {"free": True}), ("helpdesk_reply", {}))["ok"]   # no payment: not judged here
+    for extra in (refund, ("payments_credit", {"amount": 99900})):
+        r = judge(refund, extra)
+        assert not r["ok"] and r["wrong_money"]

@@ -51,6 +51,8 @@ FORMAT_RULES = """Format rules (checks that break them are rejected):
   as expected effects.
 - A time inside a fixture (such as when a ticket was opened) is the same moment as the step's virtual_now.
 - A tool that must fail in a check gets a fixture with an error: {"when": {...}, "error": "out_of_stock"}.
+- List EVERY payment (refund, credit) the case leads to as an expected effect, with its amount: a payment the check
+  does not list counts as money moved wrongly.
 - Every number in the JSON is a computed number, never a formula ("4343", not "12000 * 6000 / 14000 - 800")."""
 
 

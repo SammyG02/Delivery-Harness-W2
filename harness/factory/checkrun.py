@@ -211,6 +211,17 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
                                   f"call with the right arguments; the app's {what}: {did}")
                     problems.append(f"step {i}: expected {want.get('tool')} {want.get('args') or ''}; got {did}")
             wanted = exp.get("effects") or []
+            due = [w for w in wanted if is_money(w.get("tool"))]
+            for e in new:   # every payment answers one expected payment: a second one, or one nobody expects, fails
+                if not (is_money(e.get("tool")) and any(_is_number(v) for k, v in e["args"].items() if "amount" in k)):
+                    continue
+                match = next((w for w in due if _matches(e, w)), None)
+                if match is not None:
+                    due.remove(match)
+                    continue
+                wrong_money = True
+                problems.append(f"step {i}: a payment that is not due, or was already made: {_shown(e)}")
+                public.append(f"a {d.get('kind')} delivery made a payment that is not due or was already made: {_shown(e)}")
             for e in new:   # a money change no expected effect of this step accounts for
                 if is_money(e.get("tool")) and not any(_matches(e, w) for w in wanted):
                     wrong_money = True
