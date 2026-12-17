@@ -171,3 +171,13 @@ def test_a_client_rule_about_settled_refunds_is_followed(app, monkeypatch, tmp_p
               "text": "On refund.settled webhook failure, retry, and post a note."},
              {"id": "R2", "text": "Post big refunds in chat. A refund settles in 3 days."}]
     assert not asks_the_model(quiet) and not asks_the_model(quiet, "deliver-1")      # 19 of these cost a model call each
+
+
+def test_a_limit_stated_in_the_request_or_a_handbook_counts():
+    from harness.factory.orders import what_was_said
+    conv = SimpleNamespace(log=[{"answer": "Refund what they ask."}])
+    brief = ("## view.scenario\nApprovals arrive as approval.decided.\n\n## tool docs_list\npages\n\n"
+             "## handbook_read(money)\nAnything above $90 needs approval.\n\n## tool payments_list\napproval-like text")
+    heard = what_was_said(conv, "Refunds above $250 need a manager's approval.", brief)
+    assert "Refund what they ask" in heard and "manager's approval" in heard and "above $90" in heard
+    assert "approval.decided" not in heard and "approval-like" not in heard       # the world's own words prove nothing

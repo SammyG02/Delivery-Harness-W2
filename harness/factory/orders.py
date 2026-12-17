@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 import time
 import traceback
@@ -399,6 +400,17 @@ Reply with JSON only: {{"rules": [...]}}"""
                                                "order_id": order.get("order_id"), "error": f"{type(e).__name__}: {e}"[:300]})
 
 
+_DOC_TITLE = re.compile(r"(?:tool\s+)?[a-z_]*?(?:polic|doc|handbook|faq|guide|manual|knowledge|article|page|rule)", re.I)
+
+
+def what_was_said(conv: Any, request_text: str, brief: str) -> str:
+    """What the client's people and documents really said: the interview's answers, the order's own words and the
+    pages of policy-like documents (policy_read, docs_*, handbook_*, faq_*). Not the world's description of itself
+    ("approvals arrive as approval.decided"), which proves no approval rule."""
+    docs = [part for part in brief.split("## ") if _DOC_TITLE.match(part.split("\n", 1)[0])]
+    return "\n".join([*(str(e.get("answer") or "") for e in conv.log), request_text or "", *docs])
+
+
 def world_is_real(url: str | None) -> bool:
     """Sim Hours' Check contract sends a synthetic world.mcp_url; background work must not call it (contract
     guide: guard on mcp_url.startswith("https://")). Plain http is allowed only for our local fake world."""
@@ -444,8 +456,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     mold = discovery.settle_money(mold, brief, samples, tools)   # does the world count money in cents? (in code)
     # no limit named: every money move waits for approval. What people really answered and the policy pages are
     # the evidence a stated limit is checked against (never the model's own attribution)
-    heard = "\n".join(str(e.get("answer") or "") for e in conv.log) + "\n" + \
-        "\n".join(part for part in brief.split("## ") if part.startswith(("tool policy", "policy")))
+    heard = what_was_said(conv, order.get("request_text", ""), brief)
     mold = discovery.settle_approvals(mold, tools, heard)
     # the world's own value wins; the mold's (written by a model) is only a fallback
     deadline = (view.get("delivery_deadline_s") if isinstance(view, dict) else None) or mold.get("delivery_deadline_s")
