@@ -212,3 +212,76 @@ def test_a_push_that_cannot_get_a_token_is_retried_and_recorded(monkeypatch, tmp
     monkeypatch.setattr(f, "push", broken)
     f.commit("repo", "m")
     assert "git is missing" in records.read("ledger/forge-errors.jsonl")[-1]["error"]
+
+
+def _rounds(monkeypatch, tmp_path, gates, smokes=(), keep=None, last_build_s=0.0, timeout=5.0):
+    """Runs the real build loop with scripted gate and practice results. gates: (released, passed, safe)."""
+    from harness.factory import gate
+    from harness.factory import orders as o
+    left, smoke_left, started = list(gates), list(smokes), []
+
+    def prepare(pid, mold, tools, samples, issues, feedback, prev_app, *a):
+        wd = tmp_path / f"w{len(started)}"
+        started.append((prev_app, feedback))
+        (wd / "app").mkdir(parents=True)
+        return f"b{len(started) - 1}", wd
+
+    async def build(*a, **k):
+        if len(started) == len(gates):
+            await asyncio.sleep(last_build_s)
+        return SimpleNamespace(finished=True, steps=1, tests_passed=True, files={})
+
+    async def smoke_run(*a, **k):
+        ok = smoke_left.pop(0) if smoke_left else True
+        return {"ok": ok, "results": [] if ok else [{"delivery": {"kind": "k"}, "result": {"status": "error", "summary": "app error"}}]}
+
+    def run(*a, **k):
+        released, passed, safe = left.pop(0)
+        return SimpleNamespace(released=released, passed=passed, total=41, money_failed=[], feedback=f"f{passed}", ship_best_ok=safe)
+    monkeypatch.setattr(o.builder, "prepare", prepare)
+    monkeypatch.setattr(o.builder, "build", build)
+    monkeypatch.setattr(o.smoke, "run", smoke_run)
+    monkeypatch.setattr(o.store, "get_product", lambda pid: {"data": {"world_url": "u", "factory_token": "t"}})
+    monkeypatch.setattr(gate, "run", run)
+    kw = {} if keep is None else {"keep": keep}
+
+    async def go():
+        return await asyncio.wait_for(o._build_and_gate({"order_id": "o1"}, "p1", {}, [], [], None, "sha", "repo",
+                                                        repeat_money=1, rounds=len(gates), **kw), timeout)
+    try:
+        return asyncio.run(go()), started
+    except asyncio.TimeoutError:
+        return None, started
+
+
+def test_a_good_build_survives_the_time_cap(monkeypatch, tmp_path):
+    keep = {}
+    out, _ = _rounds(monkeypatch, tmp_path, [(False, 40, True), (False, 1, False)], keep=keep, last_build_s=30, timeout=1)
+    assert out is None and keep["best_ship"][0] == 40 and keep["best_ship"][1].name == "b0"
+
+
+@pytest.mark.parametrize("smoke_ok,build_id", [(True, "b-good"), (False, "params-only (change time cap)")])
+def test_the_change_ships_the_kept_build_at_the_cap(monkeypatch, tmp_path, smoke_ok, build_id):
+    orders, store, pid, order, reported = _built_app_live(monkeypatch, tmp_path, f"kb{smoke_ok}")
+    good = tmp_path / "good"
+    (good / "app").mkdir(parents=True)
+    (good / "app" / "handlers.py").write_text("# with the bonus")
+
+    async def plan_change(*a, **k):
+        return {"kind": "logic", "params": {}, "new_params": {}, "rules_changed": [], "issue": {"title": "t", "body": "b"}}
+
+    async def slow(*a, keep, **k):
+        keep["best_ship"] = (40, good, {"build_id": "b-good", "gate": "40/41"})
+        await asyncio.sleep(30)
+
+    async def smoke_run(*a, **k):
+        return {"ok": smoke_ok, "results": []}
+    monkeypatch.setattr(orders.planner, "plan_change", plan_change)
+    monkeypatch.setattr(orders, "_build_and_gate", slow)
+    monkeypatch.setattr(orders.smoke, "run", smoke_run)
+    monkeypatch.setattr(orders, "CHANGE_CAP_S", 0.5)
+    store.update_product_data(pid, world_url="u", factory_token="t")
+    asyncio.run(orders._change(order, pid))
+    code = (Path(store.get_version(pid, "1.1.0")["app_dir"]) / "app" / "handlers.py").read_text()
+    assert ("with the bonus" in code) is smoke_ok and reported[0][0] == "report_change_live"
+    assert ("40/41" in records.read("ledger/releases.jsonl")[-1]["notes"]) is smoke_ok

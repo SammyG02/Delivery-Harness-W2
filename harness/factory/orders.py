@@ -40,6 +40,7 @@ ON_GATE_FAIL = config.env("HARNESS_ON_GATE_FAIL", "runtime")
 # Halden run (16 Dec): the change took 27 min and the run ended 14 s into its deploy. When the time is up, the
 # live code ships with the change's new policy values (apps read ctx.policy at run time), disclosed as ungated.
 CHANGE_CAP_S = float(config.env("HARNESS_CHANGE_CAP_S", "840"))
+SHIP_AT_CAP_S = 120   # at the cap, the practice run of the best kept build still gets this long
 
 
 # ---------------------------------------------------------------- helpers
@@ -161,9 +162,10 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
                           tools: list[dict[str, Any]], issues: list[dict[str, Any]], prev_app: Path | None,
                           checks_sha: str, repo: str, repeat_money: int, rounds: int,
                           samples: dict[str, Any] | None = None, brief: str = "",
-                          sample_sources: dict[str, str] | None = None
+                          sample_sources: dict[str, str] | None = None, keep: dict[str, Any] | None = None
                           ) -> tuple[Path | None, dict[str, Any]]:
-    """Run builder -> gate up to `rounds` times. Returns (staging dir with app/ + mold/, info) or (None, info)."""
+    """Run builder -> gate up to `rounds` times. Returns (staging dir with app/ + mold/, info) or (None, info).
+    `keep` gets the best shippable build as soon as there is one, so a caller that runs out of time still has it."""
     feedback: str | None = None
     info: dict[str, Any] = {}
     # never build on a worse round: the next round starts from the best app so far and its findings (an idea
@@ -211,6 +213,8 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
             continue
         if getattr(g, "ship_best_ok", False) and (best_ship is None or g.passed > best_ship[0]):
             best_ship = (g.passed, staging, dict(info))
+            if keep is not None:
+                keep["best_ship"] = best_ship
         if best is None or g.passed > best[0]:
             best = (g.passed, wd / "app", g.feedback)
         elif g.passed < best[0]:
@@ -220,9 +224,19 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
         info["best_gate"] = best[0]
         feedback, prev_app = best[2], best[1]
     if best_ship is not None:
-        # no round passed the gate, but the best one only missed actions and moved no money wrongly: it serves
-        # far better than the generic runtime (a friend's run: 40 of 41 blocked, outcome 0 without a hand release).
-        # The practice smoke run still has to pass: a crash on the client's practice systems blocks it.
+        shipped = await _ship_best(order, product_id, best_ship, info, brief, samples, mold)
+        if shipped:
+            return shipped
+    return None, info
+
+
+async def _ship_best(order: dict[str, Any], product_id: str, best_ship: tuple[int, Path, dict[str, Any]],
+                     info: dict[str, Any], brief: str, samples: dict[str, Any] | None, mold: dict[str, Any]
+                     ) -> tuple[Path, dict[str, Any]] | None:
+    """No round passed the gate, but the best one only missed actions and moved no money wrongly: it serves far better
+    than the generic runtime (a friend's run: 40 of 41 blocked, outcome 0 without a hand release). The practice smoke
+    run still has to pass: a crash on the client's practice systems blocks it."""
+    if True:
         passed, staging, sinfo = best_ship
         data = (store.get_product(product_id) or {}).get("data") or {}
         try:
@@ -237,7 +251,7 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
             return staging, {**info, **sinfo, "shipped_best": True,
                              "gate": f"{sinfo.get('gate')} (best build shipped: every failure a missed action, "
                                      f"no wrong money)"}
-    return None, info
+    return None
 
 
 def _runs_built_app(version_dir: Path) -> bool:
@@ -606,13 +620,22 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     elif timed_out:
         staging, info = None, {}
     elif change["kind"] == "logic":
+        keep: dict[str, Any] = {}
         try:
             staging, info = await asyncio.wait_for(
                 _build_and_gate(order, product_id, mold, tools, issues, live_app, checks_sha, p["repo"],
                                 repeat_money=1, rounds=2, samples=shapes, brief=brief,
-                                sample_sources=_sources(samples, shapes)), timeout=change_left())
+                                sample_sources=_sources(samples, shapes), keep=keep), timeout=change_left())
         except asyncio.TimeoutError:
             staging, info, timed_out = None, {}, True
+            if keep.get("best_ship"):   # out of time, but an almost-passing build with the new logic exists
+                try:
+                    shipped = await asyncio.wait_for(_ship_best(order, product_id, keep["best_ship"], {}, brief,
+                                                                shapes, mold), timeout=SHIP_AT_CAP_S)
+                except Exception:   # noqa: BLE001 - incl. its own timeout: the capped path below applies
+                    shipped = None
+                if shipped:
+                    (staging, info), timed_out = shipped, False
         except Exception as e:   # a model outage during the build must not lose the change either
             staging, info = None, {"error": f"{type(e).__name__}: {e}"[:300]}
             records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_build_failed",
