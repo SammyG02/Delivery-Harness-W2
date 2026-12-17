@@ -70,6 +70,18 @@ def differences(check: dict[str, Any], solution: dict[str, Any], change_tools: s
     return out
 
 
+def _expected(check: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the check expects, without any wording. 17 Dec: the judge took a reply fragment ("R2") for the whole
+    reply and dropped ten right checks for a missing signature."""
+    out = []
+    for step in check.get("steps") or []:
+        exp = step.get("expect") or {}
+        out.append({"delivery_status": exp.get("delivery_status"),
+                    **{k: [{"tool": e.get("tool"), "args": _facts(e.get("args"))} for e in exp.get(k) or []]
+                       for k in ("effects", "forbid")}})
+    return out
+
+
 def _situation(check: dict[str, Any]) -> dict[str, Any]:
     """The check without its expected result, title, rule ids or working: nothing that gives the answer away."""
     return {"id": check.get("id"), "fixtures": check.get("fixtures") or {},
@@ -125,10 +137,14 @@ One entry in "steps" per delivery. In "calls" list only tools that change someth
                     return {}
                 verdicts = await _ask(f"""Two people worked out what the client's app must do in the same situation and disagree.
 Work each case out again from the rules, carefully, and say whether the CHECK's expected result is right.
+A check is a PART of the result: "effects" are calls that must be among those made, "forbid" are calls that must not
+be made. It is WRONG only when a listed call would not happen as written (another tool, amount, id or status), when a
+forbidden call is in fact required, or when the situation lacks a fact it needs. It is NOT wrong because it leaves
+out other calls, or says nothing about the wording of a reply.
 {context}
 
 Cases:
-{json.dumps([{"id": c["id"], "situation": _situation(c), "check_expects": [s.get("expect") for s in c.get("steps") or []],
+{json.dumps([{"id": c["id"], "situation": _situation(c), "check_expects": _expected(c),
               "check_working": c.get("working"), "other_solution": s, "differences": d} for c, s, d in disputed],
             ensure_ascii=False, default=str)}
 

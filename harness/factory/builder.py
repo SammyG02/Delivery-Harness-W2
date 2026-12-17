@@ -33,6 +33,7 @@ from harness.models import llm, routing
 GUIDE = Path(__file__).with_name("BUILD_GUIDE.md")
 MAX_STEPS = 60
 READ_CHUNK = 24000
+MAX_IDLE = 5       # repeats of one trial on unchanged code before the round ends
 NUDGE_AFTER = 6   # steps without writing any file
 MAX_FILE_CHARS = 12000   # about 300 lines: forces small modules, keeps each step short
 LIBRARY = "harness/apphost/"   # read-only: the code the app runs on (no secrets, no checks)
@@ -174,6 +175,28 @@ def try_delivery(wd: Path, spec: dict[str, Any], timeout_s: int = 120) -> str:
         return f"the trial did not run:\n{output[-2500:] or '(no output)'}"
 
 
+def trial_spec(args: dict[str, Any]) -> dict[str, Any] | str:
+    """The trial's input from the tool call, or what is wrong with it. 17 Dec: the tool took open-ended objects,
+    the free model could only fill them with {}, and 112 of 120 build steps were the same empty trial. The parts
+    are JSON text now, and an empty or broken one is named instead of run."""
+    out: dict[str, Any] = {}
+    for name in ("payload", "fixtures", "reader_returns"):
+        raw = args.get(f"{name}_json")
+        if isinstance(raw, str):
+            try:
+                raw = json.loads(raw) if raw.strip() else None
+            except json.JSONDecodeError as e:
+                return f"NOT RUN: {name}_json is not valid JSON ({e}). Send it again as one JSON object in a string."
+        if raw is not None and not isinstance(raw, dict):
+            return f"NOT RUN: {name}_json must be a JSON object."
+        out[name] = raw
+    if not args.get("kind") or not out["payload"]:
+        return ('NOT RUN: give a kind and a payload, for example kind="ticket.created", '
+                'payload_json=\'{"ticket_id": "T-1", "order_id": "O-1"}\'.')
+    return {"delivery": {"kind": args["kind"], "virtual_now": args.get("virtual_now") or "", "payload": out["payload"]},
+            "fixtures": out["fixtures"] or {}, "reader_returns": out["reader_returns"] or None}
+
+
 TOOLS = [
     {"type": "function", "function": {"name": "list_files", "description": "List files in the workdir.",
                                       "parameters": {"type": "object", "properties": {}}}},
@@ -196,9 +219,14 @@ TOOLS = [
         "Read tools without a fixture answer with their sample response. No model here: ctx.read returns "
         "`reader_returns` (omit it to see the model-down path).",
         "parameters": {"type": "object", "properties": {
-            "delivery": {"type": "object", "description": '{"kind": ..., "virtual_now": ..., "payload": {...}}'},
-            "fixtures": {"type": "object", "description": '{tool: [{"when": {arg: value}, "returns": {...}}]}'},
-            "reader_returns": {"type": "object"}}, "required": ["delivery"]}}},
+            "kind": {"type": "string", "description": "the delivery kind, e.g. ticket.created"},
+            "virtual_now": {"type": "string", "description": "ISO time, e.g. 2026-12-14T14:00:00Z"},
+            "payload_json": {"type": "string", "description": 'the payload as JSON text, e.g. {"ticket_id": "T-1", "order_id": "O-1"}'},
+            "fixtures_json": {"type": "string", "description":
+                'answers of read tools as JSON text: {"<tool>": [{"when": {"<arg>": "<value>"}, "returns": {...}}]}'},
+            "reader_returns_json": {"type": "string", "description":
+                'what ctx.read returns, as JSON text with your reader fields; "" = the model is down'}},
+            "required": ["kind", "virtual_now", "payload_json", "fixtures_json", "reader_returns_json"]}}},
     {"type": "function", "function": {"name": "finish", "description": "Finish the build with a short summary.",
                                       "parameters": {"type": "object", "properties": {"summary": {"type": "string"}},
                                                      "required": ["summary"]}}},
@@ -249,6 +277,8 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
     msgs: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": start}]
     res = BuildResult(build_id, wd, False, "")
     seen: dict[str, int] = {}   # read call -> step it was answered; cleared when a file is written
+    tried: dict[str, int] = {}  # trial or test run -> step; the same one on unchanged code gives the same answer
+    idle = 0                    # such repeats in a row
     for name in shown_whole:    # already in the first message: a re-read gets the short answer
         seen[json.dumps(["read_file", {"path": name}], sort_keys=True, default=str)] = 0
     for step in range(MAX_STEPS):
@@ -284,9 +314,18 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
             if name in ("list_files", "read_file") and sig in seen:
                 out = (f"Unchanged since step {seen[sig]}: you already have this result above. Next: write "
                        f"code for the next issue, or try_delivery.")
+            elif name in ("try_delivery", "run_tests") and sig in tried:
+                idle += 1
+                out = (f"NOT RUN: the same call as in step {tried[sig]}, and no file changed since: the answer is the "
+                       f"same. Fix the code with write_file, try a DIFFERENT case, or call finish.")
             else:
                 # in a thread: run_tests can take minutes and must not block live deliveries on the engine loop
                 out = await asyncio.to_thread(_do, wd, name, args, res)
+                if name in ("try_delivery", "run_tests"):
+                    tried[sig], idle = step, 0
+                if name == "write_file" and out.startswith("wrote"):
+                    tried.clear()
+                    idle = 0
                 if name in ("list_files", "read_file"):
                     seen[sig] = step
                 elif (name == "write_file" and out.startswith("wrote")) or name in ("run_tests", "try_delivery"):
@@ -296,6 +335,9 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
             if name == "write_file" and out.startswith("wrote"):
                 res.last_write_step = step
         if res.finished:
+            break
+        if idle >= MAX_IDLE:   # stuck: the next round starts fresh with the gate's findings, which helps more
+            res.summary = f"stopped: the same call was repeated {idle} times without a change"
             break
         if step - res.last_write_step >= NUDGE_AFTER:
             msgs.append({"role": "user", "content": "You have read enough. Write the module for the next issue "
@@ -356,8 +398,8 @@ def _do(wd: Path, name: str, args: dict[str, Any], res: BuildResult) -> str:
             ok, out = run_tests(wd)
             return ("PASSED\n" if ok else "FAILED\n") + out
         if name == "try_delivery":
-            return try_delivery(wd, {"delivery": args.get("delivery") or {}, "fixtures": args.get("fixtures") or {},
-                                     "reader_returns": args.get("reader_returns")})
+            spec = trial_spec(args)
+            return spec if isinstance(spec, str) else try_delivery(wd, spec)
         if name == "finish":
             res.finished, res.summary = True, str(args.get("summary", ""))[:2000]
             return "ok"

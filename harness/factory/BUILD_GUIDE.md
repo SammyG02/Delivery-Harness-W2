@@ -8,8 +8,9 @@ You are writing the code of one product app. The harness runs it; you write only
   `effective_from`. **Read policy values from `ctx.policy` at run time; never hard-code them**, so a value
   change needs no code change.
 - `world_tools.json`: the world's tools: names, input schemas, output schemas and a **sample response** per
-  read tool: a real one from the practice copy (`sample_source: practice`) or, where none could be taken, the
-  agreed example format (`sample_source: example`). Use exactly these field names; never guess field names.
+  read tool: a real one from the practice copy (`sample_source: practice`) or, where none could be taken, an
+  example made from the tool's description (`sample_source: example`). Where the two differ, the tool's
+  `description` is right. Read optional fields with `.get(...)`: a missing field must never crash the app.
 - `BRIEF.md` (if present): the scenario brief from the world: the delivery kinds and their payloads.
   The mold's `event_kinds[].payload` lists the fields each delivery kind carries; anything else (order
   numbers, amounts, items) your app looks up with the read tools.
@@ -129,11 +130,19 @@ nothing happens twice. Ignore any key format written in the mold: the host owns 
 7. Keep functions small and named after the rules they implement (e.g. `def r1_window(...)`).
 
 ## Trying your app
-`try_delivery(delivery, fixtures, reader_returns)` runs your app on one delivery against a scripted world and
-shows its result and **every tool call it made**. Read tools you give no fixture answer with their sample
-response from `world_tools.json`, so usually you only add fixtures for the case you want (for example a
-ticket whose text names an order, and that order). There is no model: `ctx.read` returns `reader_returns`
-(leave it out to see what your app does when the model is down). Use it after each module you write.
+`try_delivery` runs your app on one delivery against a scripted world and shows its result and **every tool call
+it made**. All parts but `kind` and `virtual_now` are JSON text:
+```
+kind="ticket.created"   virtual_now="2026-12-14T14:00:00Z"
+payload_json='{"ticket_id": "T-1", "order_id": "O-1"}'
+fixtures_json='{"<order tool>": [{"when": {"order_id": "O-1"}, "returns": {"order": {...}}}]}'
+reader_returns_json='{"<your reader field>": "..."}'
+```
+Read tools you give no fixture answer with their sample response from `world_tools.json`. There is no model:
+`ctx.read` returns `reader_returns_json` (`""` = the model is down). As soon as all modules exist, try at least one
+case per rule: the normal case, each deduction or fee, each refusal, a hand-over, an approval (the request, then the
+`approval.decided` delivery), and a missing id. Check the amounts by hand against the rules. Repeating the same case
+without changing the code is not run.
 
 ## Tests
 Keep your own tests few and short: one file `app/tests/test_app.py`, under 12000 characters, pytest

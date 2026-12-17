@@ -111,7 +111,8 @@ MONEY_WORDS = ("$", "€", "£", "usd", "eur", "gbp", "refund", "credit", "fee",
                "amount", "charge", "payment", "deposit", "discount", "bonus", "cost", "invoice", "balance", "cash")
 # rules examined at once; the shared rate window keeps us within the free tier. 16 Dec rehearsal 6: at 3 the
 # examiner took 27 min (median call 102 s), too slow for a 2-hour Halden window; 6 halves it.
-CONCURRENCY = int(config.env("HARNESS_EXAMINER_CONCURRENCY", "6"))
+# 17 Dec: 26 min again at 6, calls of 160 s; 10 is still far below the free tier's 20 requests a minute.
+CONCURRENCY = int(config.env("HARNESS_EXAMINER_CONCURRENCY", "10"))
 
 
 def format_problems(check: dict[str, Any]) -> list[str]:
@@ -176,8 +177,9 @@ async def write_checks(product_id: str, product_repo: str, mold: dict[str, Any],
     untestable = {u.get("id"): u.get("reason", "") for u in mold.get("untestable_rules") or [] if isinstance(u, dict)}
     rules = [r for r in (mold.get("rules") or []) if (not focus_rules or r.get("id") in focus_rules)
              and not (r.get("id") in untestable and not _mentions_money(r))]
-    tool_text = json.dumps([{"name": t["name"], "input": t.get("inputSchema"), "sample": samples.get(t["name"])}
-                            for t in tools], default=str)[:14000]
+    tool_text = json.dumps([{"name": t["name"], "about": t.get("description"), "input": t.get("inputSchema"),
+                             "sample": samples.get(t["name"])}
+                            for t in tools], default=str)[:20000]
     have = {c["id"] for c in existing or []}
     checks: list[dict[str, Any]] = list(existing or [])
     notes: dict[str, list[str]] = {}   # rule id -> why its earlier checks were rejected
@@ -299,11 +301,13 @@ async def write_base_fixtures(product_id: str, product_repo: str, mold: dict[str
 case would get when the check does not care about this tool (for example: no earlier returns, no open dispute,
 an empty list). Use exactly the shape of the sample response or output schema when one is given. Where none is
 given, include every field a real response of this tool would contain, with realistic values: this example
-becomes the data format that both the app and its tests follow. For a tool that returns an order and has no
+becomes the data format that both the app and its tests follow. "about" is the world's own description: use every
+field it names, under exactly that name, in the unit it gives (amounts "in cents" are whole numbers), and invent no
+other fields. For a tool that returns an order and has no
 sample, use the live world's format (seen on the real Halden run, 16 Dec): {{"order": {{"order_id": "...", ...,
 "lines": {{"L1": {{...}}, "L2": {{...}}}}}}}}: the order inside "order", its lines a mapping keyed by line id, not a list.
 Tools:
-{json.dumps([{"name": t["name"], "input": t.get("inputSchema"), "output_schema": t.get("outputSchema"),
+{json.dumps([{"name": t["name"], "about": t.get("description"), "input": t.get("inputSchema"), "output_schema": t.get("outputSchema"),
               "sample": samples.get(t["name"])} for t in readers], default=str)[:12000]}
 
 Context (the client's mold, abridged): {json.dumps(mold.get("rules"), ensure_ascii=False, default=str)[:4000]}

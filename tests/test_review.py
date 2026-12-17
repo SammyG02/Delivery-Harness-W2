@@ -95,3 +95,11 @@ def test_solved_examples_are_valid_checks():
     assert len(checks) == 10
     for c in checks:
         assert not examiner.format_problems(c) and not examiner.tool_problems(c, tools)
+
+
+def test_the_judge_never_sees_reply_wording():
+    c = check("C1", 17200)
+    c["steps"][0]["expect"]["effects"].append({"tool": "reply", "args": {"ticket_id": "T1", "text": "R2"}})
+    shown = review._expected(c)
+    assert shown[0]["effects"] == [{"tool": "pay_refund", "args": {"amount": 17200}},
+                                   {"tool": "reply", "args": {"ticket_id": "T1"}}]
