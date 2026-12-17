@@ -206,7 +206,7 @@ _SAFE = re.compile(r"^[0-9\s\.\+\-\*/\(\)%,]+$")
 
 
 def _calc(expr: str) -> str:
-    if not _SAFE.match(expr):
+    if not _SAFE.match(expr) or re.search(r"\*\s*\*", expr):   # a power such as 9**9**9 would freeze the whole app
         return "error: only numbers and + - * / ( ) are allowed"
     try:
         return str(round(eval(expr, {"__builtins__": {}}, {}), 6))  # noqa: S307 (input checked above)

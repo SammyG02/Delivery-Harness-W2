@@ -190,3 +190,8 @@ def test_a_live_app_never_loads_the_env_file(monkeypatch, tmp_path):
     assert got["HARNESS_NO_DOTENV"] == "1" and "SIMHOURS_SECRET" not in got and got["OPENROUTER_API_KEY"] == "model key"
     from harness.factory import smoke
     assert '"HARNESS_NO_DOTENV": "1"' in open(smoke.__file__).read()
+
+
+def test_the_calculator_refuses_powers(app):
+    assert app._calc("9**9").startswith("error") and app._calc("9 * *9").startswith("error")
+    assert app._calc("120*60/140-8") == "43.428571" and app._calc("(420 - 8) * 1.1") == "453.2"
