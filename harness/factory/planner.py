@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from harness.apphost import change_rules
 from harness.core import records
 from harness.models import llm, routing
 
@@ -149,6 +150,21 @@ JSON only."""
     out["kind"] = "params" if out.get("kind") == "params" and not out.get("new_params") else "logic"
     out["effective_from"] = effective_from
     return out
+
+
+def settle_change(mold: dict[str, Any], change: dict[str, Any], change_text: str) -> dict[str, Any]:
+    """Put a new approval limit where the guards read it, whatever the model called it or whether it planned at all
+    (attempt 1 saved Halden's $150 as "refund_approval_limit"; the guard went on using $250)."""
+    name = (mold.get("guards") or {}).get("approval_limit_param") or "approval_limit"
+    values = {**(change.get("new_params") or {}), **(change.get("params") or {})}
+    limit = change_rules.stated_approval_limit(change_text)
+    if limit is None and name not in values:   # not in plain words: a limit the plan named differently
+        alike = [v for k, v in values.items() if "approv" in k and ("limit" in k or "threshold" in k)
+                 and isinstance(v, (int, float))]
+        limit = float(alike[0]) if len(alike) == 1 else None
+    if limit is None:
+        return change
+    return {**change, "params": {**(change.get("params") or {}), name: limit}}
 
 
 def add_policy_version(mold: dict[str, Any], params: dict[str, Any], effective_from: str, source: str

@@ -21,10 +21,17 @@ def table() -> dict[str, Any]:
 
 def route(stage: str) -> dict[str, Any]:
     """{"harness": ..., "models": [...]} for a stage (e.g. analyse, plan, implement, examine, reader, runtime)."""
-    stages = table().get("stages", {})
+    t = table()
+    stages = t.get("stages", {})
     r = stages.get(stage) or stages.get("default") or {}
-    env_override = config.env(f"HARNESS_MODELS_{stage.upper()}")
-    models = [m.strip() for m in env_override.split(",")] if env_override else list(r.get("models") or [])
+    models = list(r.get("models") or [])
+    on_claude = config.env("HARNESS_MODEL_PROFILE").strip().lower() == "claude"
+    if on_claude:   # the same stages, answered by Claude; free and paid share one list (paid drops ":free")
+        c = (t.get("profiles") or {}).get("claude") or {}
+        models = list(c.get(stage) or c.get("default") or [])
+    override = [m.strip() for m in config.env(f"HARNESS_MODELS_{stage.upper()}").split(",") if m.strip()]
+    if override and all(m.startswith("claude-") == on_claude for m in override):   # never another profile's names
+        models = override
     return {"harness": r.get("harness", "delivery-harness"), "models": models or None}
 
 

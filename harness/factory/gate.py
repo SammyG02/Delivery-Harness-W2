@@ -39,9 +39,8 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
     out = app_dir.parent / f"gate-{version}.json"
     outdir = app_dir.parent / f"gate-{version}"
     outdir.mkdir(parents=True, exist_ok=True)
-    model_env = {k: config.env(k) for k in ("OPENROUTER_API_KEY", "HARNESS_READER_MODELS", "HARNESS_FREE_ONLY",
-                                             "SIMHOURS_MODEL_OPENAI_BASE_URL", "SIMHOURS_MODEL_API_KEY")
-                 if config.env(k)}
+    from harness import deploy
+    model_env = {k: v for k, v in deploy.model_env().items() if v}   # the same models and caps as the live app
     rate_dir = config.DATA / "rate"
     rate_dir.mkdir(parents=True, exist_ok=True)
     iso = isolation.run(

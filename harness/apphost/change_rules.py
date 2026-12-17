@@ -37,6 +37,24 @@ def save(state_dir: Path, rules: list[dict[str, Any]]) -> None:
     tmp.replace(f)
 
 
+_LIMIT = re.compile(r"approv\w*[\s-]+(?:limit|threshold)\b[^.$€£]{0,60}[$€£]\s?(\d[\d,]*(?:\.\d+)?)|"
+                    r"[$€£]\s?(\d[\d,]*(?:\.\d+)?)\s+approv\w*[\s-]+(?:limit|threshold)\b", re.I)
+
+
+def stated_approval_limit(text: str) -> float | None:
+    """The new approval limit a change order states in plain words ("the approval limit drops to $150"), in
+    currency. Read in code: on 16 Dec Halden's $150 never reached the money guard in any of four runs (saved under
+    another name once, lost with an empty plan three times), so refunds of $150-250 needed no approval. When the
+    text names several amounts (from $250 to $150) the last one counts."""
+    found = None
+    for m in _LIMIT.finditer(text or ""):
+        rest = text[m.start():].split(".")[0] if not re.search(r"\d\.\d", m.group(0)) else m.group(0)
+        amounts = re.findall(r"[$€£]\s?(\d[\d,]*(?:\.\d+)?)", rest)
+        found = float((amounts[-1] if m.group(1) and re.search(r"\bto\b", rest) else m.group(1) or m.group(2))
+                      .replace(",", ""))
+    return found
+
+
 def _fill(template: Any, values: dict[str, Any]) -> Any:
     if isinstance(template, str):
         return re.sub(r"\{(\w+)\}", lambda m: str(values.get(m.group(1), m.group(0))), template)

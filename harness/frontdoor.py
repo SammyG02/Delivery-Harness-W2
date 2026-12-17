@@ -69,7 +69,7 @@ class Delivered(_NoNulls):
 @mcp.tool()
 def describe() -> Describe:
     """Describe this harness: contract version, name, version, repo, coding harnesses and models."""
-    stages = routing.table().get("stages", {})
+    stages = {name: routing.route(name) for name in routing.table().get("stages", {})}
     harnesses = sorted({s.get("harness", "") for s in stages.values() if s.get("harness")})
     models = sorted({m for s in stages.values() for m in s.get("models") or []})
     return Describe(contract_version="1", name=config.NAME, version=config.VERSION, repo_url=config.REPO_URL,

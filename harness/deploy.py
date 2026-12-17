@@ -31,7 +31,16 @@ MODEL_ENV = ("OPENROUTER_API_KEY", "HARNESS_MODELS", "HARNESS_FREE_ONLY", "HARNE
              "HARNESS_REQUEST_CAP", "HARNESS_LIVE_RESERVE", "HARNESS_READER_MODELS",   # apps obey the run's cap too
              "SIMHOURS_MODEL_OPENAI_BASE_URL", "SIMHOURS_MODEL_ANTHROPIC_BASE_URL", "SIMHOURS_MODEL_API_KEY",
              "SIMHOURS_BUDGET_USD", "HARNESS_PAID_FALLBACK_USD", "HARNESS_PAID_FROM_START",
-             "HARNESS_DELIVERY_TRIES")
+             "HARNESS_DELIVERY_TRIES", "HARNESS_MODEL_PROFILE", "HARNESS_PAID_CAP_USD", "HARNESS_ANTHROPIC_BASE_URL")
+
+
+def model_env() -> dict[str, str]:
+    """The model settings a child process gets. The Claude key only travels when the claude profile is on."""
+    names = MODEL_ENV + (("ANTHROPIC_API_KEY",) if os.environ.get("HARNESS_MODEL_PROFILE", "").strip().lower()
+                         == "claude" else ())
+    env = {k: os.environ[k] for k in names if k in os.environ}
+    # per-stage model choices (HARNESS_MODELS_RUNTIME, _READER, ...) reach the children too: names, no secrets
+    return {**env, **{k: v for k, v in os.environ.items() if k.startswith("HARNESS_MODELS_")}}
 
 
 def free_port() -> int:
@@ -50,9 +59,7 @@ def start(product_id: str, version: str, app_dir: Path, world_url: str, app_toke
     manifest = json.loads((app_dir / "app.json").read_text())
     cmd = [sys.executable if part == "{python}" else part for part in manifest["cmd"]]
     port = free_port()
-    env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", *MODEL_ENV) if k in os.environ}
-    # per-stage model choices (HARNESS_MODELS_RUNTIME, _READER, ...) reach the apps too: model names, no secrets
-    env.update({k: v for k, v in os.environ.items() if k.startswith("HARNESS_MODELS_")})
+    env = {**{k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}, **model_env()}
     env.update({
         "APP_PORT": str(port), "APP_VERSION": version, "APP_PRODUCT_ID": product_id,
         "APP_STATE_DIR": str(state_dir(product_id)), "APP_DIR": str(app_dir),

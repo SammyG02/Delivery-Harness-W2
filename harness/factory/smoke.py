@@ -63,7 +63,7 @@ async def run(product_id: str, staging: Path, world_url: str, factory_token: str
 
     port = deploy.free_port()
     with tempfile.TemporaryDirectory() as state:
-        env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", *deploy.MODEL_ENV) if k in os.environ}
+        env = {**{k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}, **deploy.model_env()}
         env.update({"APP_PORT": str(port), "APP_VERSION": "smoke", "APP_PRODUCT_ID": f"{product_id}-smoke",
                     "APP_STATE_DIR": state, "APP_DIR": str(staging), "WORLD_MCP_URL": world_url,
                     "WORLD_APP_TOKEN": factory_token,          # practice copy only

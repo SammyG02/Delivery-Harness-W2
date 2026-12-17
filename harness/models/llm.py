@@ -1,6 +1,8 @@
 """Model client for OpenAI-compatible chat APIs (OpenRouter, or the Sim Hours model service).
 
-- Free-only guard: with OpenRouter, only model ids ending in ':free' are allowed.
+- One switch, HARNESS_MODEL_PROFILE, picks who answers: free (default), paid (OpenRouter's paid versions) or
+  claude (Anthropic's API). The last two refuse to start without a money cap (HARNESS_PAID_CAP_USD).
+- Free-only guard: in the free profile only model ids ending in ':free' are allowed.
 - Fallback chain: on 429, 413, 5xx, timeouts or a bad body, the model is cooled down and the next one is tried.
 - Backoff: when every model is cooling down, wait (honouring Retry-After / X-RateLimit-Reset) within the deadline.
 - A shared request gate keeps us under the free tier's requests-per-minute limit.
@@ -21,6 +23,7 @@ from typing import Any
 import httpx
 
 from harness.core import config, records
+from harness.models import claude
 
 OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 
@@ -203,12 +206,23 @@ def kill(reason: str = "manual") -> None:
     records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "kill_switch", "reason": reason})
 
 
+def profile() -> str:
+    """free | paid | claude. An unknown name stops here instead of quietly spending or quietly running free."""
+    p = (config.env("HARNESS_MODEL_PROFILE") or "free").strip().lower()
+    if p not in ("free", "paid", "claude"):
+        raise LLMError(f"HARNESS_MODEL_PROFILE={p!r} is not free, paid or claude")
+    return p
+
+
 def default_endpoint() -> Endpoint:
     # Inside the Sim Hours sandbox the model service is given by env vars.
     if config.env("SIMHOURS_MODEL_OPENAI_BASE_URL") and config.env("SIMHOURS_MODEL_API_KEY"):
         return Endpoint("simhours", config.env("SIMHOURS_MODEL_OPENAI_BASE_URL").rstrip("/"),
                         config.env("SIMHOURS_MODEL_API_KEY"), free_only=False,
                         rpm=int(config.env("HARNESS_RPM", "60")))
+    if profile() == "claude":
+        return Endpoint("anthropic", config.env("HARNESS_ANTHROPIC_BASE_URL") or "https://api.anthropic.com",
+                        config.env("ANTHROPIC_API_KEY"), free_only=False, rpm=int(config.env("HARNESS_RPM", "40")))
     return Endpoint("openrouter", OPENROUTER_BASE, config.env("OPENROUTER_API_KEY"),
                     free_only=config.env("HARNESS_FREE_ONLY", "1") == "1",
                     rpm=int(config.env("HARNESS_RPM", "18")))
@@ -244,6 +258,8 @@ def reference_prices() -> dict[str, tuple[float, float]]:
 
 
 def reference_cost(model: str, usage: dict[str, Any]) -> float:
+    if claude.is_claude(model):
+        return float(usage.get("cost") or 0.0)   # already the list price
     paid = model.removesuffix(":free").lstrip("~")
     p = reference_prices().get(paid)
     if not p:
@@ -254,7 +270,7 @@ def reference_cost(model: str, usage: dict[str, Any]) -> float:
 # Paid fallback (16 Dec, the user's own $1.50 of OpenRouter credit): when OpenRouter says the day's free requests
 # are used up, every process of this harness switches to the same models' paid versions, and stops when the money
 # spent reaches HARNESS_PAID_FALLBACK_USD. 0 (the default) keeps the free-only rule. Shared through HARNESS_DATA.
-PAID_FALLBACK_USD = float(config.env("HARNESS_PAID_FALLBACK_USD", "0"))
+PAID_FALLBACK_USD = float(config.env("HARNESS_PAID_CAP_USD") or config.env("HARNESS_PAID_FALLBACK_USD", "0"))
 FREE_DAY_LIMIT = re.compile(r"free-models-per-day|free model.{0,20}(daily|per day)", re.I)
 
 
@@ -264,7 +280,12 @@ def _paid_file() -> Path:
 
 # HARNESS_PAID_FROM_START=1: paid versions from the first call (no free per-minute limit, no switch moment);
 # still within HARNESS_PAID_FALLBACK_USD. The user chose this for Halden attempt 2 (16 Dec).
-PAID_FROM_START = config.env("HARNESS_PAID_FROM_START", "0") == "1"
+PAID_FROM_START = config.env("HARNESS_PAID_FROM_START", "0") == "1" or \
+    config.env("HARNESS_MODEL_PROFILE").strip().lower() == "paid"
+# A reply cut off while the model was still thinking holds no answer. The paid versions ignore the thinking cap the
+# free ones obey: on 16 Dec both tries to plan Halden's change order used 3000 of 3000 tokens on thinking, the plan
+# came back empty, and the new $150 approval limit never reached the guard. Such a reply is asked again with more room.
+CUT_OFF_GROWTH, CUT_OFF_MAX = 3, 32000
 
 
 def paid_mode() -> bool:
@@ -344,11 +365,15 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
     if not ep.api_key:
         raise LLMError(f"no API key for endpoint {ep.name}")
     models = models or chain()
-    paid = ep.name == "openrouter" and paid_mode()
+    if ep.name in ("openrouter", "anthropic") and profile() != "free" and PAID_FALLBACK_USD <= 0:
+        raise BudgetStop(f"the {profile()} profile needs a money cap: set HARNESS_PAID_CAP_USD")
+    paid = ep.name == "anthropic" or (ep.name == "openrouter" and paid_mode())
     if paid:
         if _paid_update() >= PAID_FALLBACK_USD:
             raise BudgetStop(f"paid fallback budget used (${PAID_FALLBACK_USD:.2f})")
         models = paid_models(models)
+    if ep.name == "anthropic" and not all(claude.is_claude(m) for m in models):
+        raise LLMError(f"the claude profile got models it cannot call: {models}")
     if ep.free_only and not paid:
         bad = [m for m in models if not m.endswith(":free")]
         if bad:
@@ -405,11 +430,14 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                 provider = None
                 finish: str | None = None
                 try:
-                    resp = await client.post(
-                        f"{ep.base_url}/chat/completions",
-                        headers={"Authorization": f"Bearer {ep.api_key}", "Content-Type": "application/json",
-                                 "X-Title": config.NAME},
-                        json={**body_base, "model": model}, timeout=max(1.0, remaining))
+                    if ep.name == "anthropic":
+                        resp: Any = await claude.send(ep.api_key, ep.base_url, body_base, model, max(1.0, remaining))
+                    else:
+                        resp = await client.post(
+                            f"{ep.base_url}/chat/completions",
+                            headers={"Authorization": f"Bearer {ep.api_key}", "Content-Type": "application/json",
+                                     "X-Title": config.NAME},
+                            json={**body_base, "model": model}, timeout=max(1.0, remaining))
                     status = resp.status_code
                     if resp.status_code == 200:
                         data = resp.json()
@@ -421,14 +449,20 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                             finish = data["choices"][0].get("finish_reason")
                             usage = data.get("usage") or {}
                             provider = data.get("provider")
+                            if paid:   # count the money of every answer, kept or not: reported cost, else list price
+                                _paid_update(add=float(usage.get("cost") or 0.0) or reference_cost(model, usage))
+                            if finish == "length" and not (msg.get("content") or "").strip() and \
+                                    not msg.get("tool_calls") and body_base["max_tokens"] < CUT_OFF_MAX:
+                                last_err = f"{model}: cut off at {body_base['max_tokens']} tokens while thinking"
+                                outcome = "cut_off"
+                                body_base["max_tokens"] = min(CUT_OFF_MAX, body_base["max_tokens"] * CUT_OFF_GROWTH)
+                                break   # logged below; asked again at once, the first model first
                             if tools and tool_choice not in (None, "auto", "none") and not msg.get("tool_calls"):
                                 last_err = f"{model}: no tool call when one was required"
                                 outcome = "no_tool_call"
                                 _cooldown[model] = time.monotonic() + 5
                             else:
                                 outcome = "ok"
-                                if paid:   # count the money: OpenRouter's reported cost, else the list price
-                                    _paid_update(add=float(usage.get("cost") or 0.0) or reference_cost(model, usage))
                                 res = Result(msg, model, provider, usage, float(usage.get("cost") or 0.0),
                                              reference_cost(model, usage), time.monotonic() - t0, attempts, call_id,
                                              finish)

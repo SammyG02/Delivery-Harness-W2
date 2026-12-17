@@ -552,9 +552,14 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
             # the change text in the mold. Said in the release notes, never hidden.
             fallback, live_app = (f"change could not be planned ({type(e).__name__}); new values are not in the "
                                   f"code guards, the runtime follows the change text"), None
+        # never silent: on 16 Dec this was lost three times and nobody knew the plan was empty
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_plan_failed",
+                                               "order_id": order["order_id"], "product": product_id,
+                                               "error": f"{type(e).__name__}: {e}"[:300]})
         # the generic runtime reads the change text from the mold, so no plan is needed to apply it
         change = {"kind": "logic", "params": {}, "new_params": {}, "rules_changed": [],
                   "issue": {"title": f"Change order {order['order_id']}", "body": order.get("request_text", "")}}
+    change = planner.settle_change(old_mold, change, order.get("request_text", ""))   # the approval limit, in code
     mold = planner.add_policy_version(old_mold, {**(change.get("params") or {}), **(change.get("new_params") or {})},
                                       effective, f"change:{order['order_id']}")
     mold.setdefault("changes", []).append({"order_id": order["order_id"], "effective_from": effective,

@@ -28,4 +28,16 @@ stages:
     models: [nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3.5-super-vl:free]
   runtime:
     harness: generic runtime
-    models: [nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3-ultra-550b-a55b:free]
+    # 16 Dec: every graded run already used this pair, set by hand at start-up; now it is the default
+    models: [nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3.5-lightning:free]
+
+# Which list is used: HARNESS_MODEL_PROFILE = free (default) | paid | claude.
+#   free:   the lists above.          paid: the same models' paid versions on OpenRouter (":free" is dropped).
+#   claude: the lists below, through ANTHROPIC_API_KEY. paid and claude need HARNESS_PAID_CAP_USD (a daily cap).
+# Claude: the builder is the hardest job and gets Sonnet; everything else runs on Haiku (20x cheaper).
+# To build on Haiku too: HARNESS_MODELS_IMPLEMENT=claude-haiku-5-5
+profiles:
+  claude:
+    default: [claude-haiku-5-5]
+    implement: [claude-sonnet-5-5, claude-haiku-5-5]
+    examine: [claude-haiku-5-5, claude-sonnet-5-5]
