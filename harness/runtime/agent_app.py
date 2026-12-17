@@ -582,6 +582,7 @@ async def prefetch(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+TICKET_CUSTOMER = "the customer on the ticket is "
 DATE_KEYS = re.compile(r"deliver|shipped|purchase|order_date|bought", re.I)
 
 
@@ -616,7 +617,7 @@ def case_facts(looked_up: list[dict[str, Any]], vnow: str) -> list[str]:
         if item.get("tool", "").endswith("get_ticket") and isinstance(res, dict):
             t = res.get("ticket") if isinstance(res.get("ticket"), dict) else res
             if t.get("customer"):
-                facts.append(f"the customer on the ticket is {t['customer']}")
+                facts.append(f"{TICKET_CUSTOMER}{t['customer']}")
     return list(dict.fromkeys(facts))
 
 
@@ -853,8 +854,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     full = order_amounts([item.get("result") for item in looked_up])
     asked: set[str] = set()
     days = [int(m.group(1)) for f in facts for m in [re.search(r" is day (\d+) at the case's time", f)] if m]
-    ticket_customer = next((f.rsplit(" ", 1)[-1] for f in facts if f.startswith("the customer on the ticket is ")),
-                           None)
+    ticket_customer = next((f.removeprefix(TICKET_CUSTOMER) for f in facts if f.startswith(TICKET_CUSTOMER)), None)
     scope_tickets, scope_orders = case_scope(payload, approval_ctx)
     for item in looked_up:
         if item.get("tool", "").endswith("get_ticket"):

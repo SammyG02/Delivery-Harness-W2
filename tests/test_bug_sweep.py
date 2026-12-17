@@ -195,3 +195,11 @@ def test_a_live_app_never_loads_the_env_file(monkeypatch, tmp_path):
 def test_the_calculator_refuses_powers(app):
     assert app._calc("9**9").startswith("error") and app._calc("9 * *9").startswith("error")
     assert app._calc("120*60/140-8") == "43.428571" and app._calc("(420 - 8) * 1.1") == "453.2"
+
+
+def test_a_two_word_customer_name_is_kept_whole(app, monkeypatch):
+    world = ReplayWorld({"helpdesk_get_ticket": [{"returns": {"ticket": {"id": "TK-1", "customer": "Ana Ruiz"}}}]}, SCHEMAS)
+    monkeypatch.setattr(app, "WORLD", world)
+    script(app, monkeypatch, [("payments_credit", {"customer": "Ana Ruiz", "amount": 8200})])
+    asyncio.run(app.handle(ticket()))
+    assert [e["tool"] for e in world.effects] == ["payments_credit"]
