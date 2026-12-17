@@ -77,6 +77,8 @@ def results_md(ledger: Path, deliveries: Path) -> str:
     for f in sorted(deliveries.glob("*.jsonl")):
         by: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for d in rows(f):
+            if d.get("event") or d.get("repeat"):   # a late finish of one already counted, or a repeated request
+                continue
             if d.get("request_id") and d.get("product_id") and "served_by_version" in d:
                 by[d["product_id"]].append(d)
         for p, ds in by.items():

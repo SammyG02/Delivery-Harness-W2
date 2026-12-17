@@ -319,3 +319,14 @@ def test_the_review_counts_payments_one_to_one():
     assert "does not list" in diff([l1], l1, ("shop_payout", {"amount": 3}))[0]
     assert "does not list" in diff([l1], l1, ("gift_card", {"amount": 3}))[0]
     assert diff([l1], l1, ("payments_credit", {"reason": "no amount"})) == []          # the gate does not count it either
+
+
+def test_results_count_each_delivery_once(tmp_path):
+    from tools import report
+    row = {"request_id": "T1", "product_id": "p", "served_by_version": "1.0.0", "latency_s": 10.0, "repeat": False}
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "run1.jsonl").write_text("\n".join(json.dumps(r) for r in (
+        row, {**row, "repeat": True, "latency_s": 0.0}, {"request_id": "T1", "product_id": "p", "served_by_version": "1.0.0",
+                                                         "event": "finished_after_deferred"}, {**row, "request_id": "T2"})))
+    text = report.results_md(tmp_path, tmp_path / "d")
+    assert "\n2 deliveries." in text and "| run1 | p | 2 | 1.0.0 | 10.0 |" in text
