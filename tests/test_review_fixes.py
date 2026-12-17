@@ -99,3 +99,27 @@ def test_the_prompts_clock_is_the_clients_clock(app, monkeypatch):
     assert '"window": 45' in prompt                                             # policy versions still go by UTC
     assert seen[1][-1]["content"] == "30"
     assert app._days_between("2026-11-15T01:30:00Z", "2026-12-15T10:00:00-05:00") == 31
+
+
+def test_a_failed_extra_action_is_recorded_and_done_later(monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_STATE_DIR", str(tmp_path))
+    change_rules.save(tmp_path, [{**POST_RULE, "since_real": "2000"}])
+    state = State(tmp_path / "app_state.sqlite3")
+    world = ReplayWorld({"teamchat_post": [{"error": "503 down", "once": True}]}, SCHEMAS | POST)
+
+    def ctx(mold=None):
+        return Ctx(product_id="p", version="1", delivery={"request_id": "r", "kind": "ticket.created"},
+                   mold=mold or {}, world=world, state=state)
+    asyncio.run(ctx().call("payments_refund", {"amount": 5}, key="refund:1"))
+    assert [e["tool"] for e in world.effects] == ["payments_refund"]
+    assert "teamchat_post" in records.read("deliveries/problems-p.jsonl")[0]["detail"]
+    asyncio.run(ctx().catch_up())
+    asyncio.run(ctx().catch_up())
+    assert [e["tool"] for e in world.effects] == ["payments_refund", "teamchat_post"]          # once
+    (tmp_path / change_rules.FILE).write_text("[]")                                             # before the rule is ready
+    asyncio.run(ctx().call("payments_refund", {"amount": 6}, key="refund:2"))
+    owner = {"changes": [{"order_id": "chg", "in_the_app": True}]}
+    asyncio.run(ctx(owner).call("payments_refund", {"amount": 7}, key="refund:3"))              # the app's own code posts
+    change_rules.save(tmp_path, [{**POST_RULE, "since_real": "2000"}])
+    asyncio.run(ctx().catch_up())
+    assert [e["args"].get("text") for e in world.effects if e["tool"] == "teamchat_post"] == ["Refund of 5", "Refund of 6"]

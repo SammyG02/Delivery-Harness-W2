@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from harness.core import records
 from harness.models import llm, routing
 from harness.world import World, WorldError
 
@@ -88,26 +89,40 @@ class Ctx:
         args["idempotency_key"] = full_key[-120:]
         res = await self.world.call(tool, args)
         self.state.put(f"effect:{full_key}", {"tool": tool, "args": args, "result": res,
-                                              "request_id": self.request_id, "version": self.version})
+                                              "request_id": self.request_id, "version": self.version,
+                                              "extra": _extra, "when": self.virtual_now, "at": records.now_iso(),
+                                              "own_changes": sorted(change_rules.in_the_app(self.mold))})
         self.effects.append({"tool": tool, "key": key})
         if not _extra:   # an extra action a change order added never triggers another (one credit became four)
-            await self._change_followups(tool, args, res)
+            await self._change_followups(tool, args, res, self.virtual_now, records.now_iso(),
+                                         change_rules.in_the_app(self.mold))
         return res
 
-    async def _change_followups(self, tool: str, args: dict[str, Any], res: Any) -> None:
+    async def catch_up(self) -> None:
+        """Extra actions still missing: the call failed, or the main call was made before the rule was ready. Each has
+        the fixed key of the call it follows, so one that was done is never done again."""
+        if not change_rules.load(Path(os.environ.get("APP_STATE_DIR", "."))):
+            return
+        for _, e in self.state.prefix(f"effect:{self.product_id}:"):
+            if isinstance(e, dict) and "at" in e and not e.get("extra"):
+                await self._change_followups(e["tool"], e["args"], e.get("result"), e.get("when") or "", e["at"],
+                                             set(e.get("own_changes") or []))
+
+    async def _change_followups(self, tool: str, args: dict[str, Any], res: Any, when: str, at: str,
+                                own: set[str]) -> None:
         """Extra actions a change order added ("post every refund in #approvals too"), run in code after this
         call (harness/apphost/change_rules.py); once per call, keyed from it."""
-        own = change_rules.in_the_app(self.mold)
         rules = [r for r in change_rules.load(Path(os.environ.get("APP_STATE_DIR", ".")))
                  if str(r.get("order_id")) not in own]
-        from harness.core import records
-        for rule, then_tool, then_args in change_rules.followups(rules, tool, args, res, self.virtual_now,
-                                                                 records.now_iso()):
+        for rule, then_tool, then_args in change_rules.followups(rules, tool, args, res, when, at):
             key = f"change:{rule.get('id')}:{args.get('idempotency_key', '')}"
             try:
                 await self.call(then_tool, then_args, key=key, _extra=True)
-            except (WorldError, ValueError, GuardError):
-                continue
+            except (WorldError, ValueError, GuardError) as e:
+                if self.state.put_if_absent(f"extra-failed:{key}", str(e)[:300]):   # said once; catch_up tries again
+                    records.append(f"deliveries/problems-{self.product_id}.jsonl", {
+                        "at": records.now_iso(), "version": self.version, "kind": "extra action failed",
+                        "request_id": self.request_id, "detail": f"{then_tool} ({rule.get('id')}): {e}"[:500]})
 
     async def already_done(self, key: str) -> bool:
         return self.state.get(f"effect:{self.product_id}:{key}") is not None

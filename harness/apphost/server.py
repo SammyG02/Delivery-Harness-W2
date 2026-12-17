@@ -144,15 +144,29 @@ def _pending_approvals() -> list[tuple[str, dict[str, Any]]]:
     return own + (agent._pending_approvals() if agent else [])
 
 
+async def _catch_up_forever() -> None:
+    """Extra actions of change orders that are still missing (see Ctx.catch_up)."""
+    while True:
+        await asyncio.sleep(10)
+        try:
+            if WORLD._schemas is not None:
+                await Ctx(product_id=PRODUCT, version=VERSION, delivery={"request_id": "catch-up", "kind": "catch_up"},
+                          mold=MOLD, world=WORLD, state=STATE, reader_models=READER).catch_up()
+        except Exception:   # the backup must never take the app down
+            continue
+
+
 @contextlib.asynccontextmanager
 async def lifespan(_app: Starlette):  # type: ignore[no-untyped-def]
     task = asyncio.get_running_loop().create_task(approval_poll.run_forever(
         WORLD, _pending_approvals, lambda aid: STATE.put_if_absent(f"approval-poll:{aid}", time.time()),
         handle_delivery, lambda: str(STATE.get("last_virtual_now") or "")))
+    extra = asyncio.get_running_loop().create_task(_catch_up_forever())
     try:
         yield
     finally:
         task.cancel()
+        extra.cancel()
 
 
 def _issue(kind: str, body: dict[str, Any], detail: str) -> None:
