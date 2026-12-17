@@ -16,9 +16,10 @@ You are writing the code of one product app. The harness runs it; you write only
   numbers, amounts, items) your app looks up with the read tools.
 - `ISSUES.md`: what to build now, one issue per rule group. `FEEDBACK.md` (if present): what the last gate
   found wrong (rule id and observed difference).
-- `PRACTICE.json` (if present): solved cases: the `fixtures`, the deliveries, the `working` and what must (`effects`)
-  and must not (`forbid`) happen. Run every one with try_delivery before you finish: your app must make exactly
-  those calls. They are examples of the rules; the hidden checks use other cases, so never code for a case's ids.
+- `PRACTICE.json` (if present): solved, numbered cases: the `fixtures`, the deliveries, the `working`, and what must
+  (`effects`) and must not (`forbid`) happen. **Run every case with `try_practice(case, reader_returns_json)`** and fix
+  the code until all pass; its data is filled in for you. A text in `effects` is only a fragment the reply must
+  contain: always write the customer full sentences. The hidden checks use other cases, so never code for a case's ids.
 - `app/`: your code. `app/handlers.py` must define `async def handle(ctx) -> dict`.
 
 ## The contract

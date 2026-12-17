@@ -178,20 +178,28 @@ def try_delivery(wd: Path, spec: dict[str, Any], timeout_s: int = 120) -> str:
         return f"the trial did not run:\n{output[-2500:] or '(no output)'}"
 
 
+def _json_arg(args: dict[str, Any], name: str) -> dict[str, Any] | str | None:
+    """A JSON object given as text; None when empty; a message for the agent (a string) when it is broken."""
+    raw = args.get(f"{name}_json")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw) if raw.strip() else None
+        except json.JSONDecodeError as e:
+            return f"NOT RUN: {name}_json is not valid JSON ({e}). Send it again as one JSON object in a string."
+    if raw is not None and not isinstance(raw, dict):
+        return f"NOT RUN: {name}_json must be a JSON object."
+    return raw
+
+
 def trial_spec(args: dict[str, Any]) -> dict[str, Any] | str:
     """The trial's input from the tool call, or what is wrong with it. 17 Dec: the tool took open-ended objects,
     the free model could only fill them with {}, and 112 of 120 build steps were the same empty trial. The parts
     are JSON text now, and an empty or broken one is named instead of run."""
     out: dict[str, Any] = {}
     for name in ("payload", "fixtures", "reader_returns"):
-        raw = args.get(f"{name}_json")
+        raw = _json_arg(args, name)
         if isinstance(raw, str):
-            try:
-                raw = json.loads(raw) if raw.strip() else None
-            except json.JSONDecodeError as e:
-                return f"NOT RUN: {name}_json is not valid JSON ({e}). Send it again as one JSON object in a string."
-        if raw is not None and not isinstance(raw, dict):
-            return f"NOT RUN: {name}_json must be a JSON object."
+            return raw
         out[name] = raw
     if not args.get("kind") or not out["payload"]:
         return ('NOT RUN: give a kind and a payload, for example kind="ticket.created", '
@@ -230,6 +238,14 @@ TOOLS = [
             "reader_returns_json": {"type": "string", "description":
                 'what ctx.read returns, as JSON text with your reader fields; "" = the model is down'}},
             "required": ["kind", "virtual_now", "payload_json", "fixtures_json", "reader_returns_json"]}}},
+    {"type": "function", "function": {"name": "try_practice", "description":
+        "Run the app on one solved case of PRACTICE.json (all its data is filled in for you) and see whether it "
+        "passes and what is wrong. The quickest way to test: run every case after each change.",
+        "parameters": {"type": "object", "properties": {
+            "case": {"type": "integer", "description": "the case's number in PRACTICE.json"},
+            "reader_returns_json": {"type": "string", "description":
+                "what ctx.read returns for this case's text: your reader fields as one flat JSON object"}},
+            "required": ["case", "reader_returns_json"]}}},
     {"type": "function", "function": {"name": "finish", "description": "Finish the build with a short summary.",
                                       "parameters": {"type": "object", "properties": {"summary": {"type": "string"}},
                                                      "required": ["summary"]}}},
@@ -317,21 +333,21 @@ async def build(product_id: str, stage: str, wd: Path, build_id: str, deadline_s
             if name in ("list_files", "read_file") and sig in seen:
                 out = (f"Unchanged since step {seen[sig]}: you already have this result above. Next: write "
                        f"code for the next issue, or try_delivery.")
-            elif name in ("try_delivery", "run_tests") and sig in tried:
+            elif name in ("try_delivery", "try_practice", "run_tests") and sig in tried:
                 idle += 1
                 out = (f"NOT RUN: the same call as in step {tried[sig]}, and no file changed since: the answer is the "
                        f"same. Fix the code with write_file, try a DIFFERENT case, or call finish.")
             else:
                 # in a thread: run_tests can take minutes and must not block live deliveries on the engine loop
                 out = await asyncio.to_thread(_do, wd, name, args, res)
-                if name in ("try_delivery", "run_tests"):
+                if name in ("try_delivery", "try_practice", "run_tests"):
                     tried[sig], idle = step, 0
                 if name == "write_file" and out.startswith("wrote"):
                     tried.clear()
                     idle = 0
                 if name in ("list_files", "read_file"):
                     seen[sig] = step
-                elif (name == "write_file" and out.startswith("wrote")) or name in ("run_tests", "try_delivery"):
+                elif (name == "write_file" and out.startswith("wrote")) or name in ("run_tests", "try_delivery", "try_practice"):
                     seen.clear()   # files may have changed: a later read is answered in full
             msgs.append({"role": "tool", "tool_call_id": tc.get("id", name), "content": out[:READ_CHUNK + 400]})
             _log(wd, build_id, step, name, args, out)
@@ -403,6 +419,10 @@ def _do(wd: Path, name: str, args: dict[str, Any], res: BuildResult) -> str:
         if name == "try_delivery":
             spec = trial_spec(args)
             return spec if isinstance(spec, str) else try_delivery(wd, spec)
+        if name == "try_practice":
+            stub = _json_arg(args, "reader_returns")
+            return stub if isinstance(stub, str) else try_delivery(wd, {"practice": args.get("case"),
+                                                                        "reader_returns": stub})
         if name == "finish":
             res.finished, res.summary = True, str(args.get("summary", ""))[:2000]
             return "ok"

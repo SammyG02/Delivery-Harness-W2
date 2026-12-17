@@ -391,9 +391,9 @@ def mark_practice(checks: list[dict[str, Any]]) -> None:
 
 
 def practice(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The practice cases as the builder sees them."""
-    return [{k: c.get(k) for k in ("title", "rules", "working", "fixtures", "steps")}
-            for c in checks if c.get("practice") and _in_use(c)]
+    """The practice cases as the builder sees them, numbered for its try_practice tool."""
+    return [{"case": n, **{k: c.get(k) for k in ("title", "rules", "working", "fixtures", "steps")}}
+            for n, c in enumerate((c for c in checks if c.get("practice") and _in_use(c)), 1)]
 
 
 def supersede(checks: list[dict[str, Any]], effective_from: str, order_id: str) -> tuple[list[dict[str, Any]], int]:
