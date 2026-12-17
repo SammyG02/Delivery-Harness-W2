@@ -428,6 +428,15 @@ def what_was_said(conv: Any, request_text: str, brief: str) -> str:
     return "\n".join([*(str(e.get("answer") or "") for e in conv.log), request_text or "", *docs])
 
 
+def needs_change_rules(row: dict[str, Any]) -> bool:
+    """A change order whose added actions were never compiled (the harness stopped while it ran): resume it too."""
+    order = row.get("payload") or {}
+    if order.get("kind") != "change":
+        return False
+    return not any(e.get("event") == "change_rules_compiled" and e.get("order_id") == order.get("order_id")
+                   and e.get("product") == row.get("product_id") for e in records.read("ledger/events.jsonl"))
+
+
 def world_is_real(url: str | None) -> bool:
     """Sim Hours' Check contract sends a synthetic world.mcp_url; background work must not call it (contract
     guide: guard on mcp_url.startswith("https://")). Plain http is allowed only for our local fake world."""

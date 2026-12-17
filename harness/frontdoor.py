@@ -302,6 +302,8 @@ def main() -> None:
         records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "resume_order",
                                                "order_id": o["order_id"], "state": o["state"]})
         engine.submit(orders.process(o["order_id"]))
+        if orders.needs_change_rules(o):   # "also do Y after X" was still being turned into code when we stopped
+            engine.submit(orders.compile_change_rules(o["product_id"], o["payload"]))
     if config.transport() == "relay":   # connect out to Sim Hours; the local HTTP server stays for health
         from harness import relay
         key = config.env("SIMHOURS_RELAY_KEY")

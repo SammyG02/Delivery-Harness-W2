@@ -293,3 +293,14 @@ def test_a_build_that_crashed_in_practice_stays_the_best_start(monkeypatch, tmp_
     assert staging is None
     assert started[1][0] == started[2][0] == tmp_path / "w0" / "app"
     assert "Practice run findings" in started[2][1]
+
+
+def test_a_change_rule_is_compiled_after_a_restart(monkeypatch):
+    from harness.factory import orders
+    rows = [{"product_id": "p", "payload": {"order_id": "c1", "kind": "change"}},
+            {"product_id": "p", "payload": {"order_id": "c2", "kind": "change"}},
+            {"product_id": "p", "payload": {"order_id": "n1", "kind": "new_product"}}]
+    records.append("ledger/events.jsonl", {"event": "change_rules_compiled", "order_id": "c2", "product": "p"})
+    assert [orders.needs_change_rules(r) for r in rows] == [True, False, False]
+    from harness import frontdoor
+    assert "needs_change_rules(o)" in open(frontdoor.__file__).read()
