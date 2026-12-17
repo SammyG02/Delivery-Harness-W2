@@ -330,3 +330,19 @@ def test_results_count_each_delivery_once(tmp_path):
                                                          "event": "finished_after_deferred"}, {**row, "request_id": "T2"})))
     text = report.results_md(tmp_path, tmp_path / "d")
     assert "\n2 deliveries." in text and "| run1 | p | 2 | 1.0.0 | 10.0 |" in text
+
+
+def test_the_bench_gives_app_code_no_keys_but_the_models(monkeypatch, tmp_path):
+    from tools import bench_app
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "__init__.py").write_text("")
+    (tmp_path / "app" / "handlers.py").write_text(
+        "import json, os\nopen(%r, 'w').write(json.dumps(dict(os.environ)))\nasync def handle(ctx): return ctx.result('handled', '')\n"
+        % str(tmp_path / "env.json"))
+    (tmp_path / "mold.yaml").write_text("rules: []")
+    (tmp_path / "ex.json").write_text('[{"id": "E", "steps": []}]')
+    for k in ("SIMHOURS_RELAY_KEY", "SIMHOURS_SECRET", "OPENROUTER_API_KEY"):
+        monkeypatch.setenv(k, "value")
+    assert bench_app.run(tmp_path, tmp_path / "ex.json")[0]["ok"]
+    env = json.loads((tmp_path / "env.json").read_text())
+    assert "SIMHOURS_RELAY_KEY" not in env and "SIMHOURS_SECRET" not in env and env["OPENROUTER_API_KEY"] == "value"

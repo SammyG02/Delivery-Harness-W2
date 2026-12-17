@@ -18,6 +18,16 @@ from pathlib import Path
 from harness.core import config
 
 
+def _app_env() -> dict[str, str]:
+    """What agent-written code may see: the model settings, never the other keys of .env (as gate.py does)."""
+    import os
+
+    from harness import deploy
+    kept = ("PATH", "HOME", "LANG", "HARNESS_CHECK_READER", "HARNESS_READER_CACHE", "HARNESS_DATA", "HARNESS_RECORDS")
+    return {**{k: os.environ[k] for k in kept if k in os.environ}, **deploy.model_env(),
+            "PYTHONPATH": str(config.ROOT), "HARNESS_NO_DOTENV": "1"}
+
+
 def run(app_dir: Path, examples: Path | None = None) -> list[dict]:
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp) / "stage"
@@ -29,7 +39,8 @@ def run(app_dir: Path, examples: Path | None = None) -> list[dict]:
         out = Path(tmp) / "out.json"
         p = subprocess.run([sys.executable, "-m", "harness.factory.checkrun", str(stage),
                             str(examples or config.ROOT / "bench" / "halden_examples.json"), str(tools), str(out),
-                            "--repeat-money", "1"], cwd=config.ROOT, capture_output=True, text=True, check=False)
+                            "--repeat-money", "1"], cwd=config.ROOT, capture_output=True, text=True, check=False,
+                           env=_app_env())
         if not out.exists():
             raise SystemExit(p.stderr[-2000:])
         data = json.loads(out.read_text())
