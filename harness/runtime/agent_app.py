@@ -34,7 +34,7 @@ from harness.core import records
 from harness.world import World, WorldError
 from harness.apphost import approval_poll, change_rules
 from harness.apphost.money import scale as money_scale
-from harness.apphost.shapes import order_lines, order_record
+from harness.apphost.shapes import defuse_marks, order_lines, order_record
 
 PORT = int(os.environ.get("APP_PORT", "9000"))
 VERSION = os.environ.get("APP_VERSION", "0")
@@ -882,7 +882,7 @@ def mark_customer_text(text: str) -> str:
     """Customer text in JSON, between <customer_message> and </customer_message>, also when the JSON was cut off in the
     middle of it. The same words written by the customer are changed, so nobody can close the mark early."""
     return _CUSTOMER_TEXT.sub(lambda m: f"{m.group(1)}<customer_message>"
-                              f"{m.group(2).replace('customer_message', 'customer-message')}</customer_message>"
+                              f"{defuse_marks(m.group(2))}</customer_message>"
                               f"{m.group(3).strip(chr(92))}", text)
 
 

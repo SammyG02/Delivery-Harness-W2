@@ -7,6 +7,7 @@ Apps read orders and lines through these helpers, so every shape below works.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 WRAPPERS = ("order", "record", "result", "data", "response", "item")
@@ -94,6 +95,11 @@ def with_both_ids(res: Any) -> Any:
                 value = {**value, "id": value[own]}
         out[name] = value
     return out
+
+
+def defuse_marks(text: str) -> str:
+    """Customer text with its own <customer_message> marks made harmless, so it can never close ours early."""
+    return re.sub("customer_message", "customer-message", text, flags=re.I)
 
 
 def lines_field(res: Any) -> dict[str, Any]:
