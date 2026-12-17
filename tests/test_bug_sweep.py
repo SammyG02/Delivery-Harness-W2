@@ -1,0 +1,58 @@
+"""17 Dec: bugs found by reading the code and trying it. One test per bug; each failed before its fix."""
+import asyncio
+import json
+import sqlite3
+
+import pytest
+
+from harness.apphost import change_rules, record
+from harness.apphost.replay import ReplayWorld
+from harness.apphost.testing import make_ctx
+
+SCHEMAS = {n: {"properties": {"idempotency_key": {}, "amount": {}}} for n in
+           ("payments_refund", "payments_credit", "helpdesk_reply", "helpdesk_set_status", "teamchat_request_approval")}
+SCHEMAS |= {"helpdesk_get_ticket": {"properties": {"ticket_id": {}}, "required": ["ticket_id"]},
+            "teamchat_get_approval": {"properties": {"approval_id": {}}}}
+
+
+@pytest.fixture
+def app(monkeypatch, tmp_path):
+    """The general app with its own empty memory."""
+    (tmp_path / "mold").mkdir()
+    (tmp_path / "mold" / "mold.yaml").write_text("{}")
+    monkeypatch.setenv("APP_DIR", str(tmp_path))
+    from harness.runtime import agent_app
+    monkeypatch.setattr(agent_app, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(agent_app, "STATE", agent_app.State(tmp_path / "runtime_state.sqlite3"))
+    monkeypatch.setattr(agent_app, "MOLD", {"rules": []})
+    monkeypatch.setattr(agent_app, "SCALE", 100)
+    monkeypatch.setattr(agent_app, "GUARDS", {"money_tools": ["payments_refund", "payments_credit"],
+                                              "approval_limit": 250, "approval_tool": "teamchat_request_approval"})
+    monkeypatch.setattr(agent_app, "_schemas", SCHEMAS)
+    monkeypatch.setattr(agent_app, "_tools", [{"type": "function", "function": {"name": "x"}}])
+    return agent_app
+
+
+def script(app, monkeypatch, *turns):
+    """The model's turns: each a list of (tool, args) made at once. Returns what the model was sent."""
+    seen, left = [], list(turns)
+
+    async def chat(messages, **k):
+        seen.append([dict(m) for m in messages])
+        calls = left.pop(0) if left else [("finish", {"status": "handled", "summary": "end"})]
+        return type("R", (), {"text": "", "tool_calls": [
+            {"id": f"c{len(seen)}-{i}", "function": {"name": n, "arguments": json.dumps(a)}}
+            for i, (n, a) in enumerate(calls)]})()
+    monkeypatch.setattr(app.llm, "chat", chat)
+    return seen
+
+
+def ticket(tid="TK-1", **k):
+    return {"request_id": tid, "kind": "ticket.created", "virtual_now": "2026-12-14T15:00:00Z",
+            "payload": {"ticket_id": tid}, **k}
+
+
+def test_the_ticket_text_is_found_at_the_top_level():
+    assert record({"text": "I want a refund", "ticket": {"id": "T1", "text": ""}}, "ticket")["text"] == "I want a refund"
+    assert record({"text": "I want a refund", "ticket": {"id": "T1", "text": None}}, "ticket")["text"] == "I want a refund"
+    assert record({"text": "old", "ticket": {"text": "new", "note": ""}}, "ticket") == {"text": "new", "note": ""}

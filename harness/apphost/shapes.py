@@ -68,7 +68,8 @@ def record(res: Any, name: str) -> dict[str, Any]:
         if not isinstance(cur, dict):
             return {}
         if isinstance(cur.get(name), dict):
-            return {**{k: v for k, v in cur.items() if k != name}, **cur[name]}
+            outer = {k: v for k, v in cur.items() if k != name}   # an empty field inside never hides a full one
+            return {**outer, **{k: v for k, v in cur[name].items() if v not in ("", None) or not outer.get(k)}}
         inner = next((cur[k] for k in WRAPPERS if k != name and isinstance(cur.get(k), dict)), None)
         if inner is None:
             return cur
