@@ -20,3 +20,9 @@ def test_an_app_reads_either_name_through_ctx_call(tmp_path):
                       {"get_ticket": {"properties": {"ticket_id": {}}}}, {}, tmp_path)
     res = asyncio.run(ctx.call("get_ticket", {"ticket_id": "T1"}))
     assert res["ticket"]["ticket_id"] == res["ticket"]["id"] == "T1"
+
+
+def test_the_reader_picks_items_from_the_orders_own_lines():
+    from harness.apphost import lines_field
+    f = lines_field({"order": {"lines": {"L1": {"name": "Rain jacket"}, "L2": {"sku": "tee"}, "SHIP": {"name": "Shipping"}}}})
+    assert f["items"]["enum"] == ["L1", "L2"] and "L1 = Rain jacket; L2 = tee" in f["description"]

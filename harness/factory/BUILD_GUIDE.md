@@ -54,6 +54,8 @@ Four small modules, so that no rule is lost and every case ends properly:
    `ctx.read` of the customer's text. Ask the reader for facts only (what the customer wants, which items,
    unused or not, defective or damaged or wrong item, parts missing, choice already made, and one yes/no field
    for each hand-over reason in the mold), each field with a clear description and an enum or boolean type.
+   For "which items", read the order first and use the ready field `"line_ids": lines_field(order_res)` (import it
+   from harness.apphost): the answer is the order's own line ids. An order with one item is about that item.
    Never ask it for amounts, dates or decisions. If it returns None, treat the case as "cannot decide safely".
 2. `app/decide.py`: a pure function from facts and policy values to one decision. **Every rule of the mold
    appears here**, in this order: what stops the case (hand to a person, missing identification, not allowed),

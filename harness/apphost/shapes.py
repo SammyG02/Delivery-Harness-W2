@@ -93,3 +93,14 @@ def with_both_ids(res: Any) -> Any:
                 value = {**value, "id": value[own]}
         out[name] = value
     return out
+
+
+def lines_field(res: Any) -> dict[str, Any]:
+    """The ctx.read field for "which items is this about": the model picks from the order's own line ids. 17 Dec:
+    asked openly for "items", it answered with the order number, and the app asked the customer what they had
+    already said. With one item on the order there is nothing to pick."""
+    lines = [x for x in order_lines(res) if x["line_id"] != "SHIP"]
+    names = "; ".join(f"{x['line_id']} = {x.get('name') or x.get('title') or x.get('sku') or 'item'}" for x in lines)
+    return {"type": "array", "items": {"type": "string", "enum": [x["line_id"] for x in lines]},
+            "description": f"Ids of the order lines the message is about. The order has: {names}. "
+                           f"Empty only when the message could mean several of them."}
