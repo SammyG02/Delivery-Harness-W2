@@ -803,6 +803,17 @@ def _approval_id(payload: dict[str, Any]) -> str:
     return str(payload.get("approval_id") or "")
 
 
+def _turn_order(tc: dict[str, Any]) -> int:
+    """The order calls made in one turn run in: look-ups (0), money and approvals (1), what tells people about it (2),
+    finish (3). So a customer is never told "refunded" before, or although, the refund was refused."""
+    name = tc["function"]["name"]
+    if name == "finish":
+        return 3
+    if name in set(GUARDS.get("money_tools") or []) or name == GUARDS.get("approval_tool"):
+        return 1
+    return 2 if "idempotency_key" in ((_schemas.get(name) or {}).get("properties") or {}) else 0
+
+
 async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     kind, payload, vnow = delivery["kind"], delivery.get("payload") or {}, delivery.get("virtual_now", "")
     if needs_no_action(kind, str(delivery.get("request_id", "")).startswith("wh:")):
@@ -873,8 +884,14 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                            timeout_s=max(20, min(120, deadline - time.monotonic())))
         msg = {"role": "assistant", "content": r.text or None, "tool_calls": r.tool_calls}
         messages.append(msg)
-        for tc in r.tool_calls:
+        failed = ""   # an action of this turn that was refused or failed: what was decided on top of it waits
+        for tc in sorted(r.tool_calls, key=_turn_order):
             name = tc["function"]["name"]
+            if failed and _turn_order(tc) > 1:
+                messages.append({"role": "tool", "tool_call_id": tc.get("id", name), "content":
+                                 f"NOT DONE: {failed} in this same turn did not go through. Read its answer first, then "
+                                 f"decide what is true now and call {name} again if it still fits."})
+                continue
             try:
                 args = json.loads(tc["function"].get("arguments") or "{}")
             except json.JSONDecodeError:
@@ -926,6 +943,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                                  built_done=built_done, effects=case_effects(case), full=full, fees=fees, asked=asked, days=days)
                 if refusal:
                     out = refusal
+                    failed = failed or (name if _turn_order(tc) == 1 else "")
                 else:
                     call_args = dict(args)
                     if "idempotency_key" in (_schemas.get(name, {}).get("properties") or {}):
@@ -949,6 +967,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                     except WorldError as e:
                         world_down = world_down or e.transient
                         out = f"ERROR: {e.message}"
+                        failed = failed or (name if _turn_order(tc) == 1 else "")
             messages.append({"role": "tool", "tool_call_id": tc.get("id", name),
                              "content": out if isinstance(out, str) else json.dumps(out, default=str)[:6000]})
     return {"status": "rejected", "summary": "step limit reached without finishing; not handled"}
