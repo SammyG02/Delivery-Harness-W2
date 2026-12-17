@@ -32,7 +32,8 @@ REASONING_RULES = """How to work out what must happen:
 - Where a rule gives the customer a choice, or says to offer something, the app offers it in a reply and waits
   for the customer: it does not make the money move yet, unless the customer already chose it in the text.
 - Above an approval limit, the first delivery only asks for the approval; the money moves after the decision.
-- Expect nothing that no rule asks for."""
+- Expect nothing that no rule asks for. In particular, do not wait for goods to arrive back, or for anything else,
+  unless a rule says so: what is due is done in the same delivery."""
 
 
 def _facts(args: dict[str, Any] | None) -> dict[str, Any]:
