@@ -609,20 +609,40 @@ def _walk(x: Any, path: str = "") -> list[tuple[str, Any]]:
     return out
 
 
-def _client_time(looked_up: list[dict[str, Any]], vnow: str) -> str:
-    """The case's time on the client's clock. Deliveries carry UTC, delivery dates are local: 20:30 in New York is already
-    the next day in UTC, so day 30 became day 31. The ticket's own opening time shows the client's offset."""
+def _client_offset(looked_up: list[dict[str, Any]]) -> Any:
+    """The client's clock, from the ticket's own opening time; None when it does not show one."""
     for item in looked_up or []:
         for path, v in _walk(item.get("result")):
             if path.rsplit(".", 1)[-1] == "created_at" and isinstance(v, str):
                 try:
                     offset = datetime.fromisoformat(v.replace("Z", "+00:00")).tzinfo
-                    at = datetime.fromisoformat(vnow.replace("Z", "+00:00"))
                 except ValueError:
                     continue
-                if offset and at.tzinfo:
-                    return at.astimezone(offset).isoformat()
-    return vnow
+                if offset:
+                    return offset
+    return None
+
+
+def _local_day(v: str, offset: Any) -> str:
+    """The client's calendar day of a record's date. A plain date, or midnight UTC (a date written as a time), stays."""
+    try:
+        at = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError:
+        return v[:10]
+    if offset is None or at.tzinfo is None or (not at.utcoffset() and (at.hour, at.minute, at.second) == (0, 0, 0)):
+        return v[:10]
+    return at.astimezone(offset).date().isoformat()
+
+
+def _client_time(looked_up: list[dict[str, Any]], vnow: str) -> str:
+    """The case's time on the client's clock. Deliveries carry UTC, delivery dates are local: 20:30 in New York is already
+    the next day in UTC, so day 30 became day 31. The ticket's own opening time shows the client's offset."""
+    offset = _client_offset(looked_up)
+    try:
+        at = datetime.fromisoformat(vnow.replace("Z", "+00:00"))
+    except ValueError:
+        return vnow
+    return at.astimezone(offset).isoformat() if offset and at.tzinfo else vnow
 
 
 def case_facts(looked_up: list[dict[str, Any]], vnow: str) -> list[str]:
@@ -630,16 +650,17 @@ def case_facts(looked_up: list[dict[str, Any]], vnow: str) -> list[str]:
     window and counted as unsafe): days from each delivery/purchase date to the case's virtual time, and who the
     customer on the ticket is (a gift's credit goes to them, not to the buyer on the order)."""
     facts: list[str] = []
-    vnow = _client_time(looked_up, vnow)
+    vnow, offset = _client_time(looked_up, vnow), _client_offset(looked_up)
     for item in looked_up or []:
         for path, v in _walk(item.get("result")):
             key = path.rsplit(".", 1)[-1]
             if isinstance(v, str) and DATE_KEYS.search(key) and re.match(r"\d{4}-\d{2}-\d{2}", v) and vnow:
                 try:
-                    n = _days_between(v[:10], vnow)
+                    day = _local_day(v, offset)
+                    n = _days_between(day, vnow)
                 except ValueError:
                     continue
-                facts.append(f"{key} {v[:10]} is day {n} at the case's time {vnow[:16]} (the delivery day is day 0)")
+                facts.append(f"{key} {day} is day {n} at the case's time {vnow[:16]} (the delivery day is day 0)")
         res = item.get("result")
         if item.get("tool", "").endswith("get_ticket") and isinstance(res, dict):
             t = res.get("ticket") if isinstance(res.get("ticket"), dict) else res

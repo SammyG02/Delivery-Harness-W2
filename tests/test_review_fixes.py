@@ -74,3 +74,13 @@ def test_a_rebuilt_app_is_marked_as_the_owner(monkeypatch, tmp_path):
         asyncio.run(orders._change(order, pid))
         mold = yaml.safe_load((Path(store.get_version(pid, "1.1.0")["app_dir"]) / "mold" / "mold.yaml").read_text())
         assert mold["changes"][-1].get("in_the_app") is want
+
+
+def test_a_delivery_time_in_utc_is_counted_on_the_clients_clock(app):
+    def day(delivered, created="2026-12-15T10:00:00-05:00", vnow="2026-12-15T15:00:00Z"):
+        looked = [{"tool": "helpdesk_get_ticket", "result": {"ticket": {"id": "T", "created_at": created}}},
+                  {"tool": "payments_get_order", "result": {"order": {"delivered_at": delivered}}}]
+        return next(f for f in app.case_facts(looked, vnow) if "is day" in f)
+    assert "2026-11-14 is day 31 " in day("2026-11-15T01:30:00Z")
+    assert "is day 30 " in day("2026-11-15") and "is day 30 " in day("2026-11-15T00:00:00Z")   # a plain date
+    assert "is day 30 " in day("2026-11-15T09:00:00-05:00")
