@@ -85,7 +85,8 @@ def _sha(p: Path) -> str:
 
 def prepare(product_id: str, mold: dict[str, Any], tools: list[dict[str, Any]], samples: dict[str, Any],
             issues: list[dict[str, Any]], feedback: str | None, prev_app: Path | None,
-            brief: str = "", sample_sources: dict[str, str] | None = None) -> tuple[str, Path]:
+            brief: str = "", sample_sources: dict[str, str] | None = None,
+            practice: list[dict[str, Any]] | None = None) -> tuple[str, Path]:
     build_id = f"b-{time.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:4]}"
     wd = config.DATA / "builds" / product_id / build_id
     (wd / "app" / "tests").mkdir(parents=True)
@@ -99,6 +100,8 @@ def prepare(product_id: str, mold: dict[str, Any], tools: list[dict[str, Any]], 
         (wd / "FEEDBACK.md").write_text(feedback)
     if brief:
         (wd / "BRIEF.md").write_text("# Scenario brief (from the world)\n\n" + brief)
+    if practice:
+        (wd / "PRACTICE.json").write_text(json.dumps(practice, indent=1, ensure_ascii=False))
     shutil.copy(GUIDE, wd / "BUILD_GUIDE.md")
     if prev_app and prev_app.exists():
         shutil.copytree(prev_app, wd / "app", dirs_exist_ok=True)
@@ -246,8 +249,8 @@ Use tools only."""
 # The key files go into the first message, so the agent does not spend its first steps opening them one by one
 # (rehearsals 4 and 5: 5-10 steps of reading each round; an idea from a classmate's notes). Each is capped; a
 # file shown whole counts as read, one shown in part can still be read further with read_file.
-FRONT_FILES = [("BUILD_GUIDE.md", 14000), ("ISSUES.md", 5000), ("FEEDBACK.md", 9000), ("mold.yaml", 14000),
-               ("BRIEF.md", 4000), ("world_tools.json", 14000)]
+FRONT_FILES = [("BUILD_GUIDE.md", 14000), ("ISSUES.md", 5000), ("FEEDBACK.md", 9000), ("PRACTICE.json", 16000),
+               ("mold.yaml", 14000), ("BRIEF.md", 4000), ("world_tools.json", 14000)]
 
 
 def first_message(wd: Path) -> tuple[str, list[str]]:

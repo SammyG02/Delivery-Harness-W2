@@ -179,7 +179,7 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
         t0 = time.time()
         _set(_key(order), "building", "implement", f"build round {rnd}")
         build_id, wd = builder.prepare(product_id, mold, tools, samples or {}, issues, feedback, prev_app, brief,
-                                       sample_sources)
+                                       sample_sources, examiner.practice(examiner.load(repo)))
         res = await builder.build(product_id, "implement", wd, build_id)
         _ledger_stage(product_id, order, "implement", t0, "finished" if res.finished else "stopped",
                       note=f"{build_id} round {rnd}: {res.steps} steps, own tests "

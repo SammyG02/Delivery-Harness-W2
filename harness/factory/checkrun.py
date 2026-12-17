@@ -238,8 +238,9 @@ async def main_async(a: argparse.Namespace) -> None:
     except Exception:
         Path(a.out).write_text(json.dumps({"import_error": traceback.format_exc()[-2000:], "results": []}))
         return
-    todo = [c for c in checks if not (c.get("shape_mismatch") or c.get("set_aside") or c.get("superseded_by"))]
-    # (skipped: bad test data, or written before a change that made it outdated; listed in COVERAGE.md)
+    todo = [c for c in checks if not (c.get("shape_mismatch") or c.get("set_aside") or c.get("superseded_by")
+                                          or c.get("practice"))]
+    # (skipped: shown to the builder as practice, bad test data, or written before a change that made it outdated; listed in COVERAGE.md)
     reader = ReaderCache(os.environ.get("HARNESS_READER_CACHE"))
     budget_end = time.monotonic() + float(os.environ.get("HARNESS_CHECK_BUDGET_S", "1e9"))
     sem = asyncio.Semaphore(CHECK_CONCURRENCY)

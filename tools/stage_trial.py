@@ -43,6 +43,7 @@ async def main_async(a: argparse.Namespace) -> None:
     checks, sha = await examiner.write_checks(product, "trial", mold, "", tools, shapes, focus_rules=focus, brief=brief)
     usable = [c for c in checks if not c.get("set_aside")]
     print(f"examine: {time.time() - t:.0f}s, {len(usable)} usable checks, {len(checks) - len(usable)} set aside, "
+          f"{sum(1 for c in usable if c.get('practice'))} of them open practice, "
           f"rules covered {sorted({r for c in usable for r in c.get('rules', [])})}", flush=True)
     if a.examine_only:
         return
@@ -50,7 +51,8 @@ async def main_async(a: argparse.Namespace) -> None:
     for rnd in range(1, a.rounds + 1):
         t = time.time()
         bid, wd = builder.prepare(product, mold, tools, shapes, issues, feedback, prev, brief=brief,
-                                  sample_sources={k: "practice" if k in samples else "example" for k in shapes})
+                                  sample_sources={k: "practice" if k in samples else "example" for k in shapes},
+                                  practice=examiner.practice(checks))
         res = await builder.build(product, "implement", wd, bid, deadline_s=a.build_deadline)
         print(f"build {rnd}: {time.time() - t:.0f}s, steps={res.steps}, finished={res.finished}, "
               f"own tests passed={res.tests_passed}, files={list(res.files)}")

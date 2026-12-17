@@ -260,6 +260,7 @@ Reply with JSON only, in this shape:
                     notes.setdefault(rid, []).extend(wrong[c["id"]])
                 c["set_aside"] = wrong[c["id"]]
             checks.append(c)
+    mark_practice(checks)
     sha = await asyncio.to_thread(save, product_repo, checks, mold)   # git + GitHub: off the shared loop
     return checks, sha
 
@@ -368,6 +369,33 @@ def fixture_shape_problems(check: dict[str, Any], samples: dict[str, Any]) -> li
     return probs
 
 
+PRACTICE_MAX = 10
+
+
+def _in_use(c: dict[str, Any]) -> bool:
+    return not (c.get("set_aside") or c.get("shape_mismatch") or c.get("superseded_by"))
+
+
+def mark_practice(checks: list[dict[str, Any]]) -> None:
+    """Open practice cases for the builder: one check of each rule that keeps at least one hidden check. 17 Dec: the
+    builder only heard "not the right arguments" and never saw a case with its right answer. A practice case is
+    never counted by the gate (checkrun skips it); the hidden checks stay unseen."""
+    if any(c.get("practice") for c in checks):
+        return      # a change order keeps the first choice: a hidden check is never opened later
+    by_rule: dict[str, list[dict[str, Any]]] = {}
+    for c in checks:
+        if _in_use(c) and c.get("rules"):
+            by_rule.setdefault(str(c["rules"][0]), []).append(c)
+    for own in [v for v in by_rule.values() if len(v) >= 2][:PRACTICE_MAX]:
+        own[0]["practice"] = True
+
+
+def practice(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The practice cases as the builder sees them."""
+    return [{k: c.get(k) for k in ("title", "rules", "working", "fixtures", "steps")}
+            for c in checks if c.get("practice") and _in_use(c)]
+
+
 def supersede(checks: list[dict[str, Any]], effective_from: str, order_id: str) -> tuple[list[dict[str, Any]], int]:
     """A change makes older checks dated at or after its effective time possibly wrong (they expect the old
     policy). Those are set aside for later gates (kept in the repo, marked, listed in COVERAGE.md); the
@@ -401,6 +429,8 @@ def save(product_repo: str, checks: list[dict[str, Any]], mold: dict[str, Any]) 
         f"\n\nRules without a check: {[r for r in all_rules if r not in covered]}\n"
         f"\nChecks set aside (wrong data shape or format; not run by the gate): "
         f"{[c['id'] for c in checks if c.get('shape_mismatch') or c.get('set_aside')]}\n"
+        f"\nOpen practice cases (shown to the builder; never counted by the gate): "
+        f"{[c['id'] for c in checks if c.get('practice')]}\n"
         f"\nRules judged not checkable from outside (no check written; reason): "
         f"{[(u.get('id'), u.get('reason')) for u in mold.get('untestable_rules') or [] if isinstance(u, dict)]}\n"
         f"\nChecks superseded by a change order (not run by later gates): "
