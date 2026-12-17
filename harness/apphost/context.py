@@ -97,7 +97,9 @@ class Ctx:
     async def _change_followups(self, tool: str, args: dict[str, Any], res: Any) -> None:
         """Extra actions a change order added ("post every refund in #approvals too"), run in code after this
         call (harness/apphost/change_rules.py); once per call, keyed from it."""
-        rules = change_rules.load(Path(os.environ.get("APP_STATE_DIR", ".")))
+        own = change_rules.in_the_app(self.mold)
+        rules = [r for r in change_rules.load(Path(os.environ.get("APP_STATE_DIR", ".")))
+                 if str(r.get("order_id")) not in own]
         from harness.core import records
         for rule, then_tool, then_args in change_rules.followups(rules, tool, args, res, self.virtual_now,
                                                                  records.now_iso()):

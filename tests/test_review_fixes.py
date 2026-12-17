@@ -39,3 +39,38 @@ POST_RULE = {"id": "chg-0", "order_id": "chg", "when_tool": "payments_refund", "
     ("The approval limit goes down by $100.", None)])
 def test_the_new_limit_is_found_in_more_wordings(text, limit):
     assert change_rules.stated_approval_limit(text) == limit
+
+
+def test_an_added_action_has_one_owner(app, monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_STATE_DIR", str(tmp_path))
+    change_rules.save(tmp_path, [POST_RULE])
+
+    def posts(mold, key):
+        ctx, world = make_ctx({"kind": "ticket.created"}, {}, SCHEMAS | POST, mold, tmp_path)
+        asyncio.run(ctx.call("payments_refund", {"amount": 5}, key=key))
+        return sum(e["tool"] == "teamchat_post" for e in world.effects)
+    assert posts({}, "refund:1") == 1                                                       # old version: the host
+    assert posts({"changes": [{"order_id": "chg"}]}, "refund:2") == 1                       # new values, old code
+    assert posts({"changes": [{"order_id": "chg", "in_the_app": True}]}, "refund:3") == 0   # rebuilt: the app itself
+    assert "teamchat_post" in app.system_prompt("") and "do not do it yourself" in app.system_prompt("")
+
+
+def test_a_rebuilt_app_is_marked_as_the_owner(monkeypatch, tmp_path):
+    for built, want in ((True, True), (False, None)):
+        orders, store, pid, order, _ = _built_app_live(monkeypatch, tmp_path / str(built), f"own{built}")
+
+        async def plan_change(product_id, mold, text, effective):
+            return {"kind": "logic", "params": {}, "new_params": {}, "rules_changed": [], "issue": {"title": "t", "body": "b"}}
+
+        async def build(*a, _b=built, _p=tmp_path, **k):
+            (_p / f"st{_b}" / "app").mkdir(parents=True)
+            (_p / f"st{_b}" / "app" / "handlers.py").write_text("")
+            if not _b:
+                await asyncio.sleep(30)
+            return _p / f"st{_b}", {"gate": "9/9"}
+        monkeypatch.setattr(orders.planner, "plan_change", plan_change)
+        monkeypatch.setattr(orders, "_build_and_gate", build)
+        monkeypatch.setattr(orders, "CHANGE_CAP_S", 0.5)
+        asyncio.run(orders._change(order, pid))
+        mold = yaml.safe_load((Path(store.get_version(pid, "1.1.0")["app_dir"]) / "mold" / "mold.yaml").read_text())
+        assert mold["changes"][-1].get("in_the_app") is want

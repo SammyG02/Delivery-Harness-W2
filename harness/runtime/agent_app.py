@@ -425,6 +425,16 @@ def change_notices() -> str:
             f"over it, and they apply to every action you take from now on, also in a case opened earlier):\n{lines}\n")
 
 
+def _done_by_code() -> str:
+    """The actions change orders added that apply_change_rules does, so the model does not do them a second time."""
+    rules = change_rules.load(STATE_DIR)
+    if not rules:
+        return ""
+    return ("\nDONE FOR YOU BY CODE, because a change order asks for it (do not do it yourself): " + "; ".join(
+        f"after every {r['when_tool']}, {r['then_tool']} {json.dumps(r.get('then_args') or {}, ensure_ascii=False)}"
+        for r in rules) + "\n")
+
+
 def system_prompt(virtual_now: str) -> str:
     return f"""You are the live app for {MOLD.get('client', 'the client')}, version {VERSION}.
 You handle one delivery at a time by calling tools, then you call finish.
@@ -467,7 +477,7 @@ Hand a case to a person only when a rule says so (for example an injury, a legal
 returns) or when a fact you need is missing and the rules say to ask. When a rule tells you how to decide (a
 deduction for a missing part, a window, a cap), decide it yourself on the customer's word; do not hand it off.
 
-{change_notices()}
+{change_notices()}{_done_by_code()}
 MOLD (YAML):
 {yaml.safe_dump(MOLD, sort_keys=False, allow_unicode=True)[:24000]}"""
 
@@ -940,7 +950,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                 reminded = True
                 messages.append({"role": "tool", "tool_call_id": tc.get("id", name), "content":
                                  "Not finished yet. Before finishing, re-read the change orders in force:"
-                                 f"{change_notices()}If any of them applies to what you did in this case, do it "
+                                 f"{change_notices()}{_done_by_code()}If any of them applies to what you did in this case, do it "
                                  "now with the tools; then call finish again."})
                 continue
             if name == "finish":

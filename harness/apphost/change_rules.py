@@ -139,6 +139,12 @@ def followups(rules: list[dict[str, Any]], tool: str, args: dict[str, Any], resu
     return out
 
 
+def in_the_app(mold: dict[str, Any]) -> set[str]:
+    """Change orders whose added action is in this version's own code (it was rebuilt for them): the host must not
+    do it a second time. A version that only got new values still needs the host to do it."""
+    return {str(c.get("order_id")) for c in mold.get("changes") or [] if isinstance(c, dict) and c.get("in_the_app")}
+
+
 def validate(rule: dict[str, Any], schemas: dict[str, dict[str, Any]]) -> str | None:
     """None if usable: both tools exist, the follow-up changes something (takes a key) and gets its required args."""
     w, t = rule.get("when_tool"), rule.get("then_tool")

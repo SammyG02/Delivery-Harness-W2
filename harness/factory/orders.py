@@ -657,6 +657,8 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
                                                "order_id": order["order_id"], "product": product_id,
                                                "reason": fallback})
 
+    if staging is not None and not timed_out and change["kind"] == "logic":
+        mold["changes"][-1]["in_the_app"] = True   # rebuilt for this change: its own code does the added action
     version, sha, app_dir, repo_url = await asyncio.to_thread(  # git + GitHub off the shared loop (16 Dec)
         _release, order, product_id, mold, staging / "app" if staging else None,
                                                [number], f"Change order {order['order_id']}"
