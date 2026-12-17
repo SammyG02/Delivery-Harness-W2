@@ -37,21 +37,24 @@ def save(state_dir: Path, rules: list[dict[str, Any]]) -> None:
     tmp.replace(f)
 
 
-_LIMIT = re.compile(r"approv\w*[\s-]+(?:limit|threshold)\b[^.$€£]{0,60}[$€£]\s?(\d[\d,]*(?:\.\d+)?)|"
-                    r"[$€£]\s?(\d[\d,]*(?:\.\d+)?)\s+approv\w*[\s-]+(?:limit|threshold)\b", re.I)
+_MONEY = r"[$€£]\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+# between the limit and its amount: no other amount, no new sentence, and no other named thing (a fee, a bonus)
+_GAP = r"(?:(?!\b(?:fees?|bonus|credits?|shipping|price|deposit)\b)[^.;$€£])"
+_LIMIT = re.compile(rf"(?:approv\w*[\s-]+(?:limit|threshold)\b(?P<gap>{_GAP}{{0,60}}?){_MONEY}|"
+                    rf"{_MONEY}\s+approv\w*[\s-]+(?:limit|threshold)\b)"
+                    rf"(?:(?:(?!\band\b){_GAP}){{0,30}}?\bto\s+{_MONEY})?", re.I)
 
 
 def stated_approval_limit(text: str) -> float | None:
     """The new approval limit a change order states in plain words ("the approval limit drops to $150"), in
     currency. Read in code: on 16 Dec Halden's $150 never reached the money guard in any of four runs (saved under
-    another name once, lost with an empty plan three times), so refunds of $150-250 needed no approval. When the
-    text names several amounts (from $250 to $150) the last one counts."""
+    another name once, lost with an empty plan three times), so refunds of $150-250 needed no approval. "From $250
+    to $150" means $150; an amount of something else in the same sentence (a label fee) never counts."""
     found = None
     for m in _LIMIT.finditer(text or ""):
-        rest = text[m.start():].split(".")[0] if not re.search(r"\d\.\d", m.group(0)) else m.group(0)
-        amounts = re.findall(r"[$€£]\s?(\d[\d,]*(?:\.\d+)?)", rest)
-        found = float((amounts[-1] if m.group(1) and re.search(r"\bto\b", rest) else m.group(1) or m.group(2))
-                      .replace(",", ""))
+        first, before, then = m.group(2), m.group(3), m.group(4)
+        reached = first and re.search(r"\bto\s*$", m.group("gap") or "")      # "drops to $150": already the new one
+        found = float(((first if reached else then) or first or before).replace(",", ""))
     return found
 
 

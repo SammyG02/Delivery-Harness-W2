@@ -87,3 +87,16 @@ def test_a_built_app_obeys_a_new_limit_the_moment_it_arrives(monkeypatch, tmp_pa
     asyncio.run(before.call("payments_refund", {"amount": 17200}, key="refund:2"))
     shipped = {**mold, "changes": [{"order_id": "c1"}]}   # once the new version knows the change, its mold decides
     assert at("2026-12-14T21:00:00Z", shipped).approval_limit() == 250
+
+
+@pytest.mark.parametrize("text,limit", [
+    ("The approval limit drops to $150, and the label fee goes up to $10.", 150),
+    ("The approval limit moves from $250.00 to $150.00.", 150),
+    ("The approval limit drops from $250 to $150. The label fee goes from $8 to $10.", 150),
+    ("From now on a $1,150.50 approval limit applies.", 1150.5),
+    ("The approval limit, now $250, goes down to $150.", 150),
+    ("The approval limit is $250 today. From Monday the approval limit is $150.", 150),
+    ("The approval limit stays the same, and the label fee goes up to $10.", None),
+    ("The label fee goes up to $10.", None)])
+def test_the_stated_approval_limit(text, limit):
+    assert change_rules.stated_approval_limit(text) == limit
