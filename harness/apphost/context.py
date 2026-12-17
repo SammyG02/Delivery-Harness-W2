@@ -10,6 +10,7 @@ from harness.models import llm, routing
 from harness.world import World, WorldError
 
 from harness.apphost.money import days_between, from_world, money, scale, to_world
+from harness.apphost.shapes import with_both_ids
 from harness.apphost.state import State
 
 
@@ -72,7 +73,7 @@ class Ctx:
             raise ValueError(f"{tool} changes something: pass key=<stable ids, never a time or request id>")
         self._guard(tool, args)
         if not needs_key:
-            return await self.world.call(tool, args)
+            return with_both_ids(await self.world.call(tool, args))
         full_key = f"{self.product_id}:{key}"
         done = self.state.get(f"effect:{full_key}")
         if done is not None:

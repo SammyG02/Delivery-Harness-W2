@@ -74,3 +74,22 @@ def record(res: Any, name: str) -> dict[str, Any]:
             return cur
         cur = inner
     return cur if isinstance(cur, dict) else {}
+
+
+def with_both_ids(res: Any) -> Any:
+    """The same answer, where a named record has its id under both usual names: {"ticket": {"id": "T1"}} also gets
+    "ticket_id", and the other way round. 17 Dec: the example said ticket_id, the live world says id, and nine of
+    ten cases crashed on that. Nothing is changed or removed, only the missing name is added."""
+    if not isinstance(res, dict):
+        return res
+    out = {}
+    for name, value in res.items():
+        value = with_both_ids(value)
+        if isinstance(value, dict) and name not in WRAPPERS[1:]:
+            own = f"{name}_id"
+            if "id" in value and own not in value:
+                value = {**value, own: value["id"]}
+            elif own in value and "id" not in value:
+                value = {**value, "id": value[own]}
+        out[name] = value
+    return out
