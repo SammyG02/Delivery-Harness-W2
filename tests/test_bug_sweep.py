@@ -56,3 +56,14 @@ def test_the_ticket_text_is_found_at_the_top_level():
     assert record({"text": "I want a refund", "ticket": {"id": "T1", "text": ""}}, "ticket")["text"] == "I want a refund"
     assert record({"text": "I want a refund", "ticket": {"id": "T1", "text": None}}, "ticket")["text"] == "I want a refund"
     assert record({"text": "old", "ticket": {"text": "new", "note": ""}}, "ticket") == {"text": "new", "note": ""}
+
+
+def test_an_approval_the_built_app_asked_for_is_read_in_the_worlds_units(app, tmp_path):
+    c = sqlite3.connect(tmp_path / "app_state.sqlite3")
+    c.execute("CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT)")
+    c.execute("INSERT INTO kv VALUES (?,?)", ("approval:ap_2", json.dumps({"amount": 412.0, "context": {"ticket_id": "TK-2"}})))
+    c.commit()
+    payload = {"approval_id": "ap_2", "status": "approved"}
+    ctx = app.built_app_approval(payload)
+    assert app.guard("payments_refund", {"amount": 41200}, "approval.decided", payload, ctx) is None
+    assert "REFUSED" in app.guard("payments_refund", {"amount": 41300}, "approval.decided", payload, ctx)

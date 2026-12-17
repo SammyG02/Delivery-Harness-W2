@@ -139,7 +139,8 @@ def built_app_approval(payload: dict[str, Any]) -> dict[str, Any] | None:
         aid = k.split(":", 1)[1]
         if aid and re.search(rf'"{re.escape(aid)}"', text):
             ctx = v.get("context") if isinstance(v.get("context"), dict) else {}
-            return {"amount": v.get("amount"), "context": ctx, "key": v.get("key"), "by": "built app",
+            asked = v.get("amount")   # the built app saves currency; every amount compared here is in world units
+            return {"amount": None if asked is None else round(float(asked) * SCALE, 2), "context": ctx, "key": v.get("key"), "by": "built app",
                     "payload": {"ticket_id": ctx["ticket_id"]} if ctx.get("ticket_id") else {}}
     return None
 
