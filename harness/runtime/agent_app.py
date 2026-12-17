@@ -849,6 +849,21 @@ def moved_money(effects: list[dict[str, Any]]) -> bool:
                for e in effects)
 
 
+_ACTS = re.compile(r"\b(?:repl(?:y|ies)|tell|notif|e-?mail|message|post|close|solve|inform|send|let\b.{0,30}\bknow)",
+                   re.I)
+
+
+def _rules_act_on(kind: str) -> bool:
+    """A client rule or change order asks for something to be done on this event ("reply once the refund has
+    settled"). Only sentences that speak of the event AND ask for an action count; defaults written by us do not."""
+    word = kind.lower().rsplit(".", 1)[-1]
+    stem = word[:-2] if word.endswith("ed") else word[:-1] if word.endswith("s") else word
+    texts = [str(r.get("text", "")) for r in MOLD.get("rules") or [] if isinstance(r, dict) and not r.get("default")]
+    texts += [str(c.get("change_text", "")) for c in MOLD.get("changes") or [] if isinstance(c, dict)]
+    texts += [str(n.get("text", "")) for n in _notices()]
+    return any(stem in s.lower() and _ACTS.search(s) for t in texts for s in re.split(r"(?<=[.!?;])\s+|\n", t))
+
+
 def settled_notice(kind: str, payload: dict[str, Any]) -> bool:
     """A settlement that went through needs no action (Halden attempt 1: 19 refund.settled deliveries each cost
     model calls to conclude exactly that). A failed one still goes to the model."""
@@ -886,7 +901,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     kind, payload, vnow = delivery["kind"], delivery.get("payload") or {}, delivery.get("virtual_now", "")
     if needs_no_action(kind, str(delivery.get("request_id", "")).startswith("wh:")):
         return {"status": "handled", "summary": f"{kind} noted; no rule in the mold acts on it"}
-    if settled_notice(kind, payload):
+    if settled_notice(kind, payload) and not _rules_act_on(kind):
         return {"status": "handled", "summary": f"{kind}: {payload.get('refund_id') or ''} for "
                 f"{payload.get('order_id') or 'the order'} settled; nothing further to do (decided in code)"}
     aid = _approval_id(payload) if kind.startswith("approval") else ""

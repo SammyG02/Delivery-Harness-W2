@@ -151,3 +151,23 @@ def test_loose_and_exact_expected_payments_are_matched_fairly():
     for wanted in ([loose, exact], [exact, loose]):
         assert judge(wanted, "L1", "SHIP") and judge(wanted, "SHIP", "L1")
         assert not judge(wanted, "L1", "SHIP", "L2")
+
+
+def test_a_client_rule_about_settled_refunds_is_followed(app, monkeypatch, tmp_path):
+    settled = {"request_id": "wh:1", "kind": "refund.settled", "virtual_now": "2026-12-14T15:00:00Z",
+               "payload": {"refund_id": "rf", "status": "settled"}}
+    monkeypatch.setattr(app, "WORLD", ReplayWorld({}, SCHEMAS))
+
+    def asks_the_model(rules, request_id="wh:1", notice=""):
+        monkeypatch.setattr(app, "MOLD", {"rules": rules, "event_kinds": [{"kind": "refund.settled", "handling":
+                                          "Record settlement, no customer reply needed."}]})
+        (tmp_path / "change-notices.json").write_text(json.dumps([{"order_id": "n", "text": notice}] if notice else []))
+        seen = script(app, monkeypatch)
+        asyncio.run(app.handle({**settled, "request_id": request_id}))
+        return bool(seen)
+    assert asks_the_model([{"id": "R9", "text": "Reply to the customer once the refund has settled."}])
+    assert asks_the_model([], notice="From now on, email the customer when a refund settles.")
+    quiet = [{"id": "R1", "text": "Unused items within 30 days get a refund."}, {"id": "D3", "default": True,
+              "text": "On refund.settled webhook failure, retry, and post a note."},
+             {"id": "R2", "text": "Post big refunds in chat. A refund settles in 3 days."}]
+    assert not asks_the_model(quiet) and not asks_the_model(quiet, "deliver-1")      # 19 of these cost a model call each
