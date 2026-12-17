@@ -35,7 +35,7 @@ def test_differences_are_about_actions_never_wording():
     assert "does not list" in review.differences(c, extra, tools)[0]
     forbid = check("C2", 1, forbid=[{"tool": "pay_credit"}], delivery_status=["handled"])
     assert len(review.differences(forbid, solved("C2", ("pay_refund", {"amount": 1}), ("pay_credit", {}),
-                                                 status="deferred"), tools)) == 3
+                                                 status="deferred"), tools)) == 2   # a credit with no amount is no payment
 
 
 def _run(monkeypatch, tmp_path, answer):

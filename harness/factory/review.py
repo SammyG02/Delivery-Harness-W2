@@ -16,7 +16,7 @@ import re
 from typing import Any
 
 from harness.core import records
-from harness.factory.checkrun import INTERNAL_TEXT_ARGS, _num_eq
+from harness.factory.checkrun import INTERNAL_TEXT_ARGS, _is_number, _num_eq, is_money, unmatched
 from harness.models import llm, routing
 
 BATCH = 5
@@ -50,7 +50,8 @@ def _same_call(call: dict[str, Any], want: dict[str, Any]) -> bool:
         k not in got or _num_eq(got[k], v) for k, v in _facts(want.get("args")).items())
 
 
-def differences(check: dict[str, Any], solution: dict[str, Any], change_tools: set[str]) -> list[str]:
+def differences(check: dict[str, Any], solution: dict[str, Any], change_tools: set[str],
+                money_tools: set[str] | frozenset[str] = frozenset()) -> list[str]:
     """Where an independent solution and the check's expected result disagree on what is done."""
     out: list[str] = []
     solved = solution.get("steps") or []
@@ -66,9 +67,11 @@ def differences(check: dict[str, Any], solution: dict[str, Any], change_tools: s
             if any(_same_call(c, bad) for c in calls):
                 out.append(f"step {i}: the check forbids {bad.get('tool')} {_facts(bad.get('args'))}, which the "
                            f"second solution does")
-        listed = exp.get("effects") or []
-        for c in calls:     # the gate fails a payment the check does not list, so a check must list them all
-            if re.search(r"refund|credit", str(c.get("tool"))) and not any(w.get("tool") == c.get("tool") for w in listed):
+        due = [w for w in exp.get("effects") or [] if is_money(w.get("tool"), set(money_tools))]
+        pays = [c for c in calls if is_money(c.get("tool"), set(money_tools)) and isinstance(c.get("args"), dict)
+                and any(_is_number(v) for k, v in c["args"].items() if "amount" in k)]
+        for c in unmatched(pays, due, _same_call):   # the gate counts payments one to one, the same way
+            if True:
                 out.append(f"step {i}: the second solution also pays {c.get('tool')} {_facts(c.get('args'))}, which the "
                            f"check does not list")
         status, allowed = theirs.get("delivery_status"), exp.get("delivery_status")
@@ -111,6 +114,7 @@ async def review(checks: list[dict[str, Any]], mold: dict[str, Any], tools: list
     """{check id: why it is wrong} for the checks that did not stand up to a second solution."""
     change_tools = {t["name"] for t in tools
                     if "idempotency_key" in ((t.get("inputSchema") or {}).get("properties") or {})}
+    money = set((mold.get("guards") or {}).get("money_tools") or [])
     if not checks or not change_tools:
         return {}
     context = f"""The client's rules and policy values:
@@ -139,7 +143,7 @@ One entry in "steps" per delivery. In "calls" list only tools that change someth
                                     product_id, stage)
                 by_id = {str(s.get("id")): s for s in solved.get("solutions") or [] if isinstance(s, dict)}
                 disputed = [(c, by_id[str(c["id"])], d) for c in batch if str(c["id"]) in by_id
-                            and (d := differences(c, by_id[str(c["id"])], change_tools))]
+                            and (d := differences(c, by_id[str(c["id"])], change_tools, money))]
                 if not disputed:
                     return {}
                 verdicts = await _ask(f"""Two people worked out what the client's app must do in the same situation and disagree.

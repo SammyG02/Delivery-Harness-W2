@@ -304,3 +304,18 @@ def test_a_change_rule_is_compiled_after_a_restart(monkeypatch):
     assert [orders.needs_change_rules(r) for r in rows] == [True, False, False]
     from harness import frontdoor
     assert "needs_change_rules(o)" in open(frontdoor.__file__).read()
+
+
+def test_the_review_counts_payments_one_to_one():
+    from harness.factory import review
+    tools = set(SCHEMAS) | {"shop_payout"}
+
+    def diff(listed, *calls):
+        check = {"steps": [{"expect": {"effects": [{"tool": t, "args": a} for t, a in listed]}}]}
+        return review.differences(check, {"steps": [{"calls": [{"tool": t, "args": a} for t, a in calls]}]}, tools, {"gift_card"})
+    l1, ship = ("payments_refund", {"line_id": "L1", "amount": 5}), ("payments_refund", {"line_id": "SHIP", "amount": 7})
+    assert diff([l1, ship], ship, l1) == []
+    assert "does not list" in diff([l1], l1, ship)[0]
+    assert "does not list" in diff([l1], l1, ("shop_payout", {"amount": 3}))[0]
+    assert "does not list" in diff([l1], l1, ("gift_card", {"amount": 3}))[0]
+    assert diff([l1], l1, ("payments_credit", {"reason": "no amount"})) == []          # the gate does not count it either
