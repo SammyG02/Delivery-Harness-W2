@@ -19,7 +19,7 @@ You are writing the code of one product app. The harness runs it; you write only
 
 ## The contract
 ```python
-from harness.apphost import Ctx, GuardError, days_between, money
+from harness.apphost import Ctx, GuardError, WorldError, days_between, money
 
 async def handle(ctx: Ctx) -> dict:
     # ctx.kind         e.g. "ticket.created", "approval.decided", "schedule.<name>"
@@ -39,11 +39,52 @@ async def handle(ctx: Ctx) -> dict:
     # order_lines(res) -> [{"line_id": "L1", ...}, ...]   ALWAYS read order lines with this (and order_record(res),
     #                  order_line(res, "L1")): the live world sends {"order": {"lines": {"L1": {...}}}} (lines
     #                  keyed by id, inside "order"), the practice copy may send a list; both work only this way.
-    #                  from harness.apphost import order_line, order_lines, order_record
+    #                  from harness.apphost import order_line, order_lines, order_record, record
+    # record(res, "ticket") -> the ticket's own fields, also when the answer wraps it: {"ticket": {...}}.
+    #                  Use it for every single record that is not an order.
     # A failed world call raises an exception (the world's "status: error" answers included): never read an
     # error as a record; hand the case to a person or finish as rejected.
     return ctx.result("handled" | "deferred" | "rejected", "summary naming the rule ids")
 ```
+
+## How to structure the app
+Four small modules, so that no rule is lost and every case ends properly:
+1. `app/facts.py`: gathers the facts of one case: the delivery, the records it names (read tools), and ONE
+   `ctx.read` of the customer's text. Ask the reader for facts only (what the customer wants, which items,
+   unused or not, defective or damaged or wrong item, parts missing, choice already made, and one yes/no field
+   for each hand-over reason in the mold), each field with a clear description and an enum or boolean type.
+   Never ask it for amounts, dates or decisions. If it returns None, treat the case as "cannot decide safely".
+2. `app/decide.py`: a pure function from facts and policy values to one decision. **Every rule of the mold
+   appears here**, in this order: what stops the case (hand to a person, missing identification, not allowed),
+   which remedy is due, the amount (price basis, deductions, fees, bonuses, caps), and last whether the FINAL
+   amount needs an approval. The decision lists the ids of every rule it used: not only the main one, also
+   those for a fee, a deduction or an approval.
+3. `app/act.py`: carries a decision out (the calls below), and finishes a case after an approval.
+4. `app/handlers.py`: only dispatches by `ctx.kind`.
+
+Dates: `ctx.virtual_now` is in UTC, while the client's dates are local. When the record carries its own opening
+time with an offset (for example `created_at: 2026-12-14T20:10:00-05:00`), count days from that:
+`days_between(order["delivered_on"], ticket["created_at"])`. Late in the evening UTC is already a day ahead.
+
+## How every customer case ends
+A case is not finished until the customer has an answer and the record shows its state. After the money or
+other action (or instead of it), always do both, each with its own key:
+1. the reply: short, in the mold's reply style, naming every rule used and the exact amount in currency;
+2. the ticket's (or record's) status, with the tool that sets it.
+
+| What happened | Reply says | Status to set | Return |
+|---|---|---|---|
+| paid, replaced, credited or declined | what was done or why not | the "solved" value | `handled` |
+| asked a question, or offered a choice | the question, or every option with its exact amount | the "waiting on the customer" value | `handled` |
+| handed to a person | a person will look at it | the "with a person" value (and an internal note) | `handled` |
+| an approval was requested | nothing about a result yet | leave it as it is | `deferred` |
+| `approval.decided`, approved | what was done | the "solved" value | `handled` |
+| `approval.decided`, rejected | as the mold says | as the mold says | `handled` |
+
+Use the exact status values in the tool's input schema. Where a rule says "offer" or gives the customer a
+choice, do not move money: name the options and wait, unless the customer's text already made that choice.
+When a remedy fails because the world refuses it (for example `out_of_stock`, a `WorldError`), go on to the
+next remedy the rule names. Return `rejected` only when the delivery could not be processed at all.
 
 ## Money units
 Policy values (limits, fees, caps) are in the client's currency, as the people said them. The world's tools

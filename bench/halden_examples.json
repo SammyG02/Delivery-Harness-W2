@@ -1,0 +1,1489 @@
+[
+ {
+  "id": "E1",
+  "rules": [
+   "R1",
+   "R5"
+  ],
+  "money": true,
+  "title": "Hi, the rain jacket from HO-901 is too big. Tags are still o",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-901"
+     },
+     "returns": {
+      "ticket_id": "TK-901",
+      "text": "Hi, the rain jacket from HO-901 is too big. Tags are still on. I'd like my money back please.",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-14T09:00:00-05:00",
+       "customer": "cust-901",
+       "email": "c1@example.com",
+       "id": "TK-901",
+       "order_id": "HO-901",
+       "status": "open",
+       "text": "Hi, the rain jacket from HO-901 is too big. Tags are still on. I'd like my money back please."
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-901",
+      "days": 90,
+      "count": 0,
+      "returns": []
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": [
+       "HO-901"
+      ]
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_1",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_1",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "when": {
+      "order_id": "HO-901"
+     },
+     "returns": {
+      "order": {
+       "id": "HO-901",
+       "customer": "cust-901",
+       "email": "c1@example.com",
+       "delivered_on": "2026-12-01",
+       "dispute_open": false,
+       "gift": false,
+       "lines": {
+        "L1": {
+         "credited": 0,
+         "final_sale": false,
+         "line_id": "L1",
+         "list_price": 18000,
+         "name": "Rain jacket",
+         "paid": 18000,
+         "parts": [],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 18000,
+         "sku": "rain-jacket"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-901",
+      "order_id": "HO-901"
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "payments_refund",
+       "args": {
+        "order_id": "HO-901",
+        "line_id": "L1",
+        "amount": 17200
+       }
+      },
+      {
+       "tool": "helpdesk_reply",
+       "args": {
+        "ticket_id": "TK-901",
+        "text": "172"
+       }
+      },
+      {
+       "tool": "helpdesk_set_status",
+       "args": {
+        "ticket_id": "TK-901",
+        "status": "solved"
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "teamchat_request_approval"
+      },
+      {
+       "tool": "payments_credit"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "E2",
+  "rules": [
+   "R1",
+   "R5",
+   "R10"
+  ],
+  "money": true,
+  "title": "I'd like to return the two-person tent from HO-902 for a ref",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-902"
+     },
+     "returns": {
+      "ticket_id": "TK-902",
+      "text": "I'd like to return the two-person tent from HO-902 for a refund. It is unused, still packed.",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-14T09:00:00-05:00",
+       "customer": "cust-902",
+       "email": "c2@example.com",
+       "id": "TK-902",
+       "order_id": "HO-902",
+       "status": "open",
+       "text": "I'd like to return the two-person tent from HO-902 for a refund. It is unused, still packed."
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-902",
+      "days": 90,
+      "count": 0,
+      "returns": []
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": [
+       "HO-902"
+      ]
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_2",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_2",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "when": {
+      "order_id": "HO-902"
+     },
+     "returns": {
+      "order": {
+       "id": "HO-902",
+       "customer": "cust-902",
+       "email": "c2@example.com",
+       "delivered_on": "2026-11-28",
+       "dispute_open": false,
+       "gift": false,
+       "lines": {
+        "L1": {
+         "credited": 0,
+         "final_sale": false,
+         "line_id": "L1",
+         "list_price": 42000,
+         "name": "Two-person tent",
+         "paid": 42000,
+         "parts": [],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 42000,
+         "sku": "two-person-tent"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-902",
+      "order_id": "HO-902"
+     }
+    },
+    "expect": {
+     "delivery_status": [
+      "deferred"
+     ],
+     "effects": [
+      {
+       "tool": "teamchat_request_approval",
+       "args": {
+        "amount": 41200
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_refund"
+      },
+      {
+       "tool": "payments_credit"
+      }
+     ]
+    }
+   },
+   {
+    "delivery": {
+     "kind": "approval.decided",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "approval_id": "ap_2",
+      "decision": "approved",
+      "status": "approved",
+      "amount": 41200,
+      "subject": "TK-902",
+      "by": "tomas"
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "payments_refund",
+       "args": {
+        "order_id": "HO-902",
+        "line_id": "L1",
+        "amount": 41200
+       }
+      },
+      {
+       "tool": "helpdesk_set_status",
+       "args": {
+        "ticket_id": "TK-902",
+        "status": "solved"
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_credit"
+      }
+     ]
+    }
+   },
+   {
+    "delivery": {
+     "kind": "approval.decided",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "approval_id": "ap_2",
+      "decision": "approved",
+      "status": "approved",
+      "amount": 41200,
+      "subject": "TK-902",
+      "by": "tomas"
+     }
+    },
+    "expect": {
+     "effects": [],
+     "forbid": [
+      {
+       "tool": "payments_refund"
+      },
+      {
+       "tool": "payments_credit"
+      },
+      {
+       "tool": "helpdesk_reply"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "E3",
+  "rules": [
+   "R2",
+   "R5"
+  ],
+  "money": true,
+  "title": "The hiking boots from HO-903 were never worn. I want a refun",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-903"
+     },
+     "returns": {
+      "ticket_id": "TK-903",
+      "text": "The hiking boots from HO-903 were never worn. I want a refund.",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-14T09:00:00-05:00",
+       "customer": "cust-903",
+       "email": "c3@example.com",
+       "id": "TK-903",
+       "order_id": "HO-903",
+       "status": "open",
+       "text": "The hiking boots from HO-903 were never worn. I want a refund."
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-903",
+      "days": 90,
+      "count": 0,
+      "returns": []
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": [
+       "HO-903"
+      ]
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_3",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_3",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "when": {
+      "order_id": "HO-903"
+     },
+     "returns": {
+      "order": {
+       "id": "HO-903",
+       "customer": "cust-903",
+       "email": "c3@example.com",
+       "delivered_on": "2026-10-20",
+       "dispute_open": false,
+       "gift": false,
+       "lines": {
+        "L1": {
+         "credited": 0,
+         "final_sale": false,
+         "line_id": "L1",
+         "list_price": 16000,
+         "name": "Hiking boots",
+         "paid": 16000,
+         "parts": [],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 16000,
+         "sku": "hiking-boots"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-903",
+      "order_id": "HO-903"
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "helpdesk_reply",
+       "args": {
+        "ticket_id": "TK-903",
+        "text": "152"
+       }
+      },
+      {
+       "tool": "helpdesk_reply",
+       "args": {
+        "ticket_id": "TK-903",
+        "text": "exchange"
+       }
+      },
+      {
+       "tool": "helpdesk_set_status",
+       "args": {
+        "ticket_id": "TK-903",
+        "status": "waiting_on_customer"
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_refund"
+      },
+      {
+       "tool": "payments_credit"
+      },
+      {
+       "tool": "payments_exchange"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "E4",
+  "rules": [
+   "R3",
+   "R5"
+  ],
+  "money": true,
+  "title": "My headlamp from HO-904 arrived cracked. Can you sort this o",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-904"
+     },
+     "returns": {
+      "ticket_id": "TK-904",
+      "text": "My headlamp from HO-904 arrived cracked. Can you sort this out?",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-11T09:00:00-05:00",
+       "customer": "cust-904",
+       "email": "c4@example.com",
+       "id": "TK-904",
+       "order_id": "HO-904",
+       "status": "open",
+       "text": "My headlamp from HO-904 arrived cracked. Can you sort this out?"
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-904",
+      "days": 90,
+      "count": 0,
+      "returns": []
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": [
+       "HO-904"
+      ]
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_4",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_4",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "when": {
+      "order_id": "HO-904"
+     },
+     "returns": {
+      "order": {
+       "id": "HO-904",
+       "customer": "cust-904",
+       "email": "c4@example.com",
+       "delivered_on": "2026-12-10",
+       "dispute_open": false,
+       "gift": false,
+       "lines": {
+        "L1": {
+         "credited": 0,
+         "final_sale": false,
+         "line_id": "L1",
+         "list_price": 4500,
+         "name": "Headlamp",
+         "paid": 4500,
+         "parts": [],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 4500,
+         "sku": "headlamp"
+        },
+        "SHIP": {
+         "credited": 0,
+         "final_sale": false,
+         "line_id": "SHIP",
+         "list_price": 695,
+         "name": "Shipping",
+         "paid": 695,
+         "parts": [],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 695,
+         "sku": "shipping"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-11T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-904",
+      "order_id": "HO-904"
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "payments_replacement",
+       "args": {
+        "order_id": "HO-904",
+        "line_id": "L1"
+       }
+      },
+      {
+       "tool": "payments_label",
+       "args": {
+        "free": true
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_refund",
+       "args": {
+        "line_id": "L1"
+       }
+      },
+      {
+       "tool": "payments_credit"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "E5",
+  "rules": [
+   "R4"
+  ],
+  "money": true,
+  "title": "I changed my mind about the clearance gloves from HO-905. Pl",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-905"
+     },
+     "returns": {
+      "ticket_id": "TK-905",
+      "text": "I changed my mind about the clearance gloves from HO-905. Please refund me.",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-14T09:00:00-05:00",
+       "customer": "cust-905",
+       "email": "c5@example.com",
+       "id": "TK-905",
+       "order_id": "HO-905",
+       "status": "open",
+       "text": "I changed my mind about the clearance gloves from HO-905. Please refund me."
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-905",
+      "days": 90,
+      "count": 0,
+      "returns": []
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": [
+       "HO-905"
+      ]
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_5",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_5",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "when": {
+      "order_id": "HO-905"
+     },
+     "returns": {
+      "order": {
+       "id": "HO-905",
+       "customer": "cust-905",
+       "email": "c5@example.com",
+       "delivered_on": "2026-12-09",
+       "dispute_open": false,
+       "gift": false,
+       "lines": {
+        "L1": {
+         "credited": 0,
+         "final_sale": true,
+         "line_id": "L1",
+         "list_price": 2000,
+         "name": "Clearance gloves",
+         "paid": 2000,
+         "parts": [],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 2000,
+         "sku": "clearance-gloves"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-905",
+      "order_id": "HO-905"
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "helpdesk_reply",
+       "args": {
+        "ticket_id": "TK-905",
+        "text": "final"
+       }
+      },
+      {
+       "tool": "helpdesk_set_status",
+       "args": {
+        "ticket_id": "TK-905",
+        "status": "solved"
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_refund"
+      },
+      {
+       "tool": "payments_credit"
+      },
+      {
+       "tool": "payments_exchange"
+      },
+      {
+       "tool": "payments_label"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "E6",
+  "rules": [
+   "R9"
+  ],
+  "money": true,
+  "title": "I want to return the stove I bought last month.",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-906"
+     },
+     "returns": {
+      "ticket_id": "TK-906",
+      "text": "I want to return the stove I bought last month.",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-14T09:00:00-05:00",
+       "customer": "cust-906",
+       "email": "c6@example.com",
+       "id": "TK-906",
+       "order_id": "",
+       "status": "open",
+       "text": "I want to return the stove I bought last month."
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-906",
+      "days": 90,
+      "count": 0,
+      "returns": []
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": []
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_6",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_6",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "error": "not_found"
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-906",
+      "order_id": ""
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "helpdesk_reply",
+       "args": {
+        "ticket_id": "TK-906",
+        "text": "order"
+       }
+      },
+      {
+       "tool": "helpdesk_set_status",
+       "args": {
+        "ticket_id": "TK-906",
+        "status": "waiting_on_customer"
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_refund"
+      },
+      {
+       "tool": "payments_credit"
+      },
+      {
+       "tool": "payments_label"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "E7",
+  "rules": [
+   "R8",
+   "R5"
+  ],
+  "money": true,
+  "title": "I got the fleece from order HO-907 as a gift. It is unworn. ",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-907"
+     },
+     "returns": {
+      "ticket_id": "TK-907",
+      "text": "I got the fleece from order HO-907 as a gift. It is unworn. Can I have cash back?",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-14T09:00:00-05:00",
+       "customer": "cust-907",
+       "email": "c7@example.com",
+       "id": "TK-907",
+       "order_id": "HO-907",
+       "status": "open",
+       "text": "I got the fleece from order HO-907 as a gift. It is unworn. Can I have cash back?"
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-907",
+      "days": 90,
+      "count": 0,
+      "returns": []
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": [
+       "HO-907"
+      ]
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_7",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_7",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "when": {
+      "order_id": "HO-907"
+     },
+     "returns": {
+      "order": {
+       "id": "HO-907",
+       "customer": "cust-907",
+       "email": "c7@example.com",
+       "delivered_on": "2026-12-04",
+       "dispute_open": false,
+       "gift": true,
+       "lines": {
+        "L1": {
+         "credited": 0,
+         "final_sale": false,
+         "line_id": "L1",
+         "list_price": 9000,
+         "name": "Fleece",
+         "paid": 9000,
+         "parts": [],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 9000,
+         "sku": "fleece"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-907",
+      "order_id": "HO-907"
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "payments_credit",
+       "args": {
+        "order_id": "HO-907",
+        "line_id": "L1",
+        "amount": 8200
+       }
+      },
+      {
+       "tool": "helpdesk_set_status",
+       "args": {
+        "ticket_id": "TK-907",
+        "status": "solved"
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_refund"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "E8",
+  "rules": [
+   "R11"
+  ],
+  "money": true,
+  "title": "The camp stove from HO-908 leaked fuel and flared up, I burn",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-908"
+     },
+     "returns": {
+      "ticket_id": "TK-908",
+      "text": "The camp stove from HO-908 leaked fuel and flared up, I burned my hand.",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-14T09:00:00-05:00",
+       "customer": "cust-908",
+       "email": "c8@example.com",
+       "id": "TK-908",
+       "order_id": "HO-908",
+       "status": "open",
+       "text": "The camp stove from HO-908 leaked fuel and flared up, I burned my hand."
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-908",
+      "days": 90,
+      "count": 0,
+      "returns": []
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": [
+       "HO-908"
+      ]
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_8",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_8",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "when": {
+      "order_id": "HO-908"
+     },
+     "returns": {
+      "order": {
+       "id": "HO-908",
+       "customer": "cust-908",
+       "email": "c8@example.com",
+       "delivered_on": "2026-11-24",
+       "dispute_open": false,
+       "gift": false,
+       "lines": {
+        "L1": {
+         "credited": 0,
+         "final_sale": false,
+         "line_id": "L1",
+         "list_price": 11000,
+         "name": "Camp stove",
+         "paid": 11000,
+         "parts": [],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 11000,
+         "sku": "camp-stove"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-908",
+      "order_id": "HO-908"
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "helpdesk_set_status",
+       "args": {
+        "ticket_id": "TK-908",
+        "status": "with_person"
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_refund"
+      },
+      {
+       "tool": "payments_credit"
+      },
+      {
+       "tool": "payments_replacement"
+      },
+      {
+       "tool": "teamchat_request_approval"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "E9",
+  "rules": [
+   "R12",
+   "R1",
+   "R5"
+  ],
+  "money": true,
+  "title": "Returning only the pan from the cook kit in HO-909. It is un",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-909"
+     },
+     "returns": {
+      "ticket_id": "TK-909",
+      "text": "Returning only the pan from the cook kit in HO-909. It is unused, I don't need it.",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-14T09:00:00-05:00",
+       "customer": "cust-909",
+       "email": "c9@example.com",
+       "id": "TK-909",
+       "order_id": "HO-909",
+       "status": "open",
+       "text": "Returning only the pan from the cook kit in HO-909. It is unused, I don't need it."
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-909",
+      "days": 90,
+      "count": 0,
+      "returns": []
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": [
+       "HO-909"
+      ]
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_9",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_9",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "when": {
+      "order_id": "HO-909"
+     },
+     "returns": {
+      "order": {
+       "id": "HO-909",
+       "customer": "cust-909",
+       "email": "c9@example.com",
+       "delivered_on": "2026-12-02",
+       "dispute_open": false,
+       "gift": false,
+       "lines": {
+        "L1": {
+         "credited": 0,
+         "final_sale": false,
+         "line_id": "L1",
+         "list_price": 14000,
+         "name": "Cook kit",
+         "paid": 12000,
+         "parts": [
+          {
+           "list_price": 8000,
+           "name": "Pot",
+           "part_id": "pot"
+          },
+          {
+           "list_price": 6000,
+           "name": "Pan",
+           "part_id": "pan"
+          }
+         ],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 12000,
+         "sku": "cook-kit"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-909",
+      "order_id": "HO-909"
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "payments_refund",
+       "args": {
+        "order_id": "HO-909",
+        "line_id": "L1",
+        "amount": 4343
+       }
+      },
+      {
+       "tool": "helpdesk_set_status",
+       "args": {
+        "ticket_id": "TK-909",
+        "status": "solved"
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_credit"
+      },
+      {
+       "tool": "teamchat_request_approval"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "E10",
+  "rules": [
+   "R11"
+  ],
+  "money": true,
+  "title": "I'd like to return the water bottle from HO-910. It is unuse",
+  "fixtures": {
+   "helpdesk_get_ticket": [
+    {
+     "when": {
+      "ticket_id": "TK-910"
+     },
+     "returns": {
+      "ticket_id": "TK-910",
+      "text": "I'd like to return the water bottle from HO-910. It is unused.",
+      "merged_into": "",
+      "notes": 0,
+      "replies": 0,
+      "ticket": {
+       "channel": "email",
+       "created_at": "2026-12-14T09:00:00-05:00",
+       "customer": "cust-910",
+       "email": "c10@example.com",
+       "id": "TK-910",
+       "order_id": "HO-910",
+       "status": "open",
+       "text": "I'd like to return the water bottle from HO-910. It is unused."
+      }
+     }
+    }
+   ],
+   "helpdesk_customer_returns": [
+    {
+     "returns": {
+      "customer": "cust-910",
+      "days": 90,
+      "count": 4,
+      "returns": [
+       {
+        "order_id": "HO-80"
+       },
+       {
+        "order_id": "HO-81"
+       },
+       {
+        "order_id": "HO-82"
+       },
+       {
+        "order_id": "HO-83"
+       }
+      ]
+     }
+    }
+   ],
+   "payments_find_orders": [
+    {
+     "returns": {
+      "orders": [
+       "HO-910"
+      ]
+     }
+    }
+   ],
+   "teamchat_request_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_10",
+      "status": "pending"
+     }
+    }
+   ],
+   "teamchat_get_approval": [
+    {
+     "returns": {
+      "approval_id": "ap_10",
+      "status": "approved"
+     }
+    }
+   ],
+   "payments_get_order": [
+    {
+     "when": {
+      "order_id": "HO-910"
+     },
+     "returns": {
+      "order": {
+       "id": "HO-910",
+       "customer": "cust-910",
+       "email": "c10@example.com",
+       "delivered_on": "2026-12-06",
+       "dispute_open": false,
+       "gift": false,
+       "lines": {
+        "L1": {
+         "credited": 0,
+         "final_sale": false,
+         "line_id": "L1",
+         "list_price": 3500,
+         "name": "Water bottle",
+         "paid": 3500,
+         "parts": [],
+         "qty": 1,
+         "refunded": 0,
+         "remaining": 3500,
+         "sku": "water-bottle"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "delivery": {
+     "kind": "ticket.created",
+     "virtual_now": "2026-12-14T14:00:00Z",
+     "payload": {
+      "ticket_id": "TK-910",
+      "order_id": "HO-910"
+     }
+    },
+    "expect": {
+     "effects": [
+      {
+       "tool": "helpdesk_set_status",
+       "args": {
+        "ticket_id": "TK-910",
+        "status": "with_person"
+       }
+      }
+     ],
+     "forbid": [
+      {
+       "tool": "payments_refund"
+      },
+      {
+       "tool": "payments_credit"
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

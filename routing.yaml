@@ -23,6 +23,10 @@ stages:
   examine:
     harness: delivery-harness examiner
     models: [z-ai/glm-5.3:free, nvidia/nemotron-3.5-super-vl:free, google/gemma-4-31b-it:free]
+  review:
+    harness: delivery-harness examiner (second solution of every check)
+    # not the model that writes most checks (super-vl, while GLM is rate-limited)
+    models: [nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free]
   reader:
     harness: apphost reader
     models: [nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3.5-super-vl:free]
@@ -41,3 +45,4 @@ profiles:
     default: [claude-haiku-5-5]
     implement: [claude-sonnet-5-5, claude-haiku-5-5]
     examine: [claude-haiku-5-5, claude-sonnet-5-5]
+    review: [claude-sonnet-5-5, claude-haiku-5-5]

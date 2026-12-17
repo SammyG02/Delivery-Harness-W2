@@ -11,6 +11,7 @@ approval tracking across versions, a one-call model "reader" for customer text, 
 """
 from harness.apphost.context import Ctx, GuardError
 from harness.apphost.money import days_between, money
-from harness.apphost.shapes import order_line, order_lines, order_record
+from harness.world import WorldError
+from harness.apphost.shapes import order_line, order_lines, order_record, record
 
-__all__ = ["Ctx", "GuardError", "days_between", "money", "order_line", "order_lines", "order_record"]
+__all__ = ["Ctx", "GuardError", "WorldError", "days_between", "money", "order_line", "order_lines", "order_record", "record"]

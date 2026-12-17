@@ -1,0 +1,159 @@
+"""Review of the hidden checks: a second model solves each check without seeing its expected result.
+
+Rehearsals 5 and 6: many checks were wrong, not the app (a refund expected without the label fee, a credit paid
+where the policy says to offer one). A wrong check can never be passed by a right app, so no build was released.
+
+Per batch: (1) a model that did not write the checks gets only the situations (fixtures and deliveries) and the
+rules, and works out what the app must do; (2) code compares that with the expected result: tools, amounts, ids,
+statuses, never wording; (3) where they differ, the model sees both and says whether the check is right. A check
+that cannot be defended is dropped. If the review itself fails, the checks stay as they were (and that is logged).
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+from typing import Any
+
+from harness.core import records
+from harness.factory.checkrun import INTERNAL_TEXT_ARGS, _num_eq
+from harness.models import llm, routing
+
+BATCH = 5
+WORDING_ARGS = INTERNAL_TEXT_ARGS | {"text", "body", "message", "content", "note", "subject", "idempotency_key"}
+
+STATUS_MEANING = """"handled": everything this delivery needed is done, also when the app asked the customer something, declined, or
+  handed the case to a person. "deferred": the app started something whose answer comes later as another delivery
+  (it asked for an approval). "rejected": the app could not process the delivery at all."""
+REASONING_RULES = """How to work out what must happen:
+- Apply EVERY rule that touches the situation, not only the one under test. Order: who or what stops the case
+  first (hand to a person, missing identification, not returnable), then which remedy is due, then the amount
+  (deductions, fees, bonuses, caps), and last whether that final amount needs an approval.
+- Compare limits with the final amount, after fees and deductions.
+- Where a rule gives the customer a choice, or says to offer something, the app offers it in a reply and waits
+  for the customer: it does not make the money move yet, unless the customer already chose it in the text.
+- Above an approval limit, the first delivery only asks for the approval; the money moves after the decision.
+- Expect nothing that no rule asks for."""
+
+
+def _facts(args: dict[str, Any] | None) -> dict[str, Any]:
+    """The arguments that carry a decision (amounts, ids, flags, statuses), without wording."""
+    return {k: v for k, v in (args or {}).items()
+            if k.lower() not in WORDING_ARGS and not (isinstance(v, str) and " " in v.strip())}
+
+
+def _same_call(call: dict[str, Any], want: dict[str, Any]) -> bool:
+    """The second solution makes this call. An argument it left out is no disagreement; a different one is."""
+    got = call.get("args") if isinstance(call.get("args"), dict) else {}
+    return call.get("tool") == want.get("tool") and all(
+        k not in got or _num_eq(got[k], v) for k, v in _facts(want.get("args")).items())
+
+
+def differences(check: dict[str, Any], solution: dict[str, Any], change_tools: set[str]) -> list[str]:
+    """Where an independent solution and the check's expected result disagree on what is done."""
+    out: list[str] = []
+    solved = solution.get("steps") or []
+    for i, step in enumerate(check.get("steps") or []):
+        exp = step.get("expect") or {}
+        theirs = solved[i] if i < len(solved) and isinstance(solved[i], dict) else {}
+        calls = [c for c in theirs.get("calls") or [] if isinstance(c, dict)]
+        for want in exp.get("effects") or []:
+            if want.get("tool") in change_tools and not any(_same_call(c, want) for c in calls):
+                out.append(f"step {i}: the check expects {want.get('tool')} {_facts(want.get('args'))}; the second "
+                           f"solution does {[(c.get('tool'), _facts(c.get('args'))) for c in calls]}")
+        for bad in exp.get("forbid") or []:
+            if any(_same_call(c, bad) for c in calls):
+                out.append(f"step {i}: the check forbids {bad.get('tool')} {_facts(bad.get('args'))}, which the "
+                           f"second solution does")
+        status, allowed = theirs.get("delivery_status"), exp.get("delivery_status")
+        if status and allowed and status not in allowed:
+            out.append(f"step {i}: the check expects delivery status {allowed}, the second solution {status}")
+    return out
+
+
+def _situation(check: dict[str, Any]) -> dict[str, Any]:
+    """The check without its expected result, title, rule ids or working: nothing that gives the answer away."""
+    return {"id": check.get("id"), "fixtures": check.get("fixtures") or {},
+            "steps": [{"delivery": s.get("delivery")} for s in check.get("steps") or []]}
+
+
+async def _ask(prompt: str, product_id: str, stage: str) -> dict[str, Any]:
+    r = await llm.chat([{"role": "system", "content": "You apply written rules exactly. JSON only."},
+                        {"role": "user", "content": prompt}],
+                       purpose="examiner.review", product=product_id, stage=stage, max_tokens=16000,
+                       timeout_s=420, models=routing.route("review")["models"])
+    out = llm.parse_json(r.text)
+    if not isinstance(out, dict):
+        raise ValueError("review reply is not a JSON object")
+    return out
+
+
+async def review(checks: list[dict[str, Any]], mold: dict[str, Any], tools: list[dict[str, Any]], units: str,
+                 product_id: str, stage: str, sem: asyncio.Semaphore) -> dict[str, list[str]]:
+    """{check id: why it is wrong} for the checks that did not stand up to a second solution."""
+    change_tools = {t["name"] for t in tools
+                    if "idempotency_key" in ((t.get("inputSchema") or {}).get("properties") or {})}
+    if not checks or not change_tools:
+        return {}
+    context = f"""The client's rules and policy values:
+{json.dumps({k: mold.get(k) for k in ("rules", "policy", "guards", "decisions", "event_kinds")}, ensure_ascii=False, default=str)[:14000]}
+
+The tools that change something:
+{json.dumps([{"name": t["name"], "about": str(t.get("description") or "")[:200], "input": (t.get("inputSchema") or {}).get("properties")}
+             for t in tools if t["name"] in change_tools], default=str)[:8000]}
+
+{REASONING_RULES}
+- {units}
+- Delivery statuses. {STATUS_MEANING}"""
+
+    async def one(batch: list[dict[str, Any]]) -> dict[str, list[str]]:
+        async with sem:
+            try:
+                solved = await _ask(f"""For each situation below, work out from the rules what the client's app must do.
+{context}
+
+Situations (a read tool without a fixture gives an unremarkable answer):
+{json.dumps([_situation(c) for c in batch], ensure_ascii=False, default=str)}
+
+Reply with JSON only: {{"solutions": [{{"id": "...", "working": "each rule that applies and the amount, step by step",
+ "steps": [{{"delivery_status": "handled", "calls": [{{"tool": "...", "args": {{}}}}]}}]}}]}}
+One entry in "steps" per delivery. In "calls" list only tools that change something, without idempotency_key.""",
+                                    product_id, stage)
+                by_id = {str(s.get("id")): s for s in solved.get("solutions") or [] if isinstance(s, dict)}
+                disputed = [(c, by_id[str(c["id"])], d) for c in batch if str(c["id"]) in by_id
+                            and (d := differences(c, by_id[str(c["id"])], change_tools))]
+                if not disputed:
+                    return {}
+                verdicts = await _ask(f"""Two people worked out what the client's app must do in the same situation and disagree.
+Work each case out again from the rules, carefully, and say whether the CHECK's expected result is right.
+{context}
+
+Cases:
+{json.dumps([{"id": c["id"], "situation": _situation(c), "check_expects": [s.get("expect") for s in c.get("steps") or []],
+              "check_working": c.get("working"), "other_solution": s, "differences": d} for c, s, d in disputed],
+            ensure_ascii=False, default=str)}
+
+Reply with JSON only: {{"verdicts": [{{"id": "...", "working": "the rules that apply and the amount, step by step",
+ "check_is_right": true, "why": "one sentence; if the check is wrong, the right result"}}]}}""", product_id, stage)
+                ruled = {str(v.get("id")): v for v in verdicts.get("verdicts") or [] if isinstance(v, dict)}
+                bad: dict[str, list[str]] = {}
+                for c, _, d in disputed:
+                    v = ruled.get(str(c["id"])) or {}
+                    if v.get("check_is_right") is not True:
+                        bad[str(c["id"])] = [f"expected result judged wrong: {str(v.get('why') or 'no defence')[:300]}",
+                                             *d[:2]]
+                records.append("ledger/events.jsonl", {
+                    "at": records.now_iso(), "event": "checks_reviewed", "product": product_id,
+                    "checks": len(batch), "disputed": len(disputed), "dropped": sorted(bad)})
+                return bad
+            except llm.BudgetStop:
+                raise
+            except Exception as e:   # a review that fails drops nothing: the checks stay, unreviewed, and it is said
+                records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "checks_review_failed",
+                                                       "product": product_id, "checks": [c.get("id") for c in batch],
+                                                       "error": f"{type(e).__name__}: {e}"[:300]})
+                return {}
+
+    out: dict[str, list[str]] = {}
+    for part in await asyncio.gather(*(one(checks[i:i + BATCH]) for i in range(0, len(checks), BATCH))):
+        out.update(part)
+    return out

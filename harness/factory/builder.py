@@ -209,7 +209,8 @@ The first message holds BUILD_GUIDE.md, ISSUES.md, FEEDBACK.md (if any), mold.ya
 world_tools.json (sample responses: use exactly these field names). Read anything else once; you keep what you read.
 Then work issue by issue: write or change one small module under app/ (at most {MAX_FILE_CHARS} characters per
 file), check it with try_delivery on a realistic delivery, fix what the calls show, then go to the next issue.
-app/handlers.py only dispatches by ctx.kind. Read policy values from ctx.policy. Keep your own tests few and
+Follow the guide's four-module structure (facts, decide, act, handlers): every rule of the mold is in decide.py,
+and every customer case ends with a reply and a status, as the guide's table says. Read policy values from ctx.policy. Keep your own tests few and
 short (one file under app/tests/). When every issue is done and run_tests passes, call finish.
 Use tools only."""
 
@@ -217,7 +218,7 @@ Use tools only."""
 # The key files go into the first message, so the agent does not spend its first steps opening them one by one
 # (rehearsals 4 and 5: 5-10 steps of reading each round; an idea from a classmate's notes). Each is capped; a
 # file shown whole counts as read, one shown in part can still be read further with read_file.
-FRONT_FILES = [("BUILD_GUIDE.md", 9000), ("ISSUES.md", 5000), ("FEEDBACK.md", 9000), ("mold.yaml", 14000),
+FRONT_FILES = [("BUILD_GUIDE.md", 14000), ("ISSUES.md", 5000), ("FEEDBACK.md", 9000), ("mold.yaml", 14000),
                ("BRIEF.md", 4000), ("world_tools.json", 14000)]
 
 

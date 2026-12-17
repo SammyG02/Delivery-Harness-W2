@@ -34,15 +34,31 @@ from harness.apphost.state import State
 from harness.apphost.testing import make_ctx
 
 
+def _plain(v: Any) -> str:
+    """Text for comparing: lower case, and amounts in one form ("$1,250.00" and "$1250" are the same amount)."""
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", str(v).strip().lower())
+    return re.sub(r"(?<=\d)\.00(?!\d)", "", text)
+
+
+def _contains(text: str, want: str) -> bool:
+    """The fragment is in the text, and its number is the whole number: "$172" is not in "$172.50", "r1" not in
+    "r12"."""
+    if not want:
+        return True
+    start = r"(?<!\d)(?<!\d\.)" if want[0].isdigit() else ""
+    end = r"(?!\d|\.\d)" if want[-1].isdigit() else ""
+    return re.search(start + re.escape(want) + end, text) is not None
+
+
 def _num_eq(a: Any, b: Any) -> bool:
     """Numbers to the cent; ids exactly; text (anything with a space) by fragment: the expected text must
     appear in the actual text, so a check can ask for "R9" or "$172.00" without fixing the whole wording."""
     try:
         return abs(float(a) - float(b)) < 0.005
     except (TypeError, ValueError):
-        actual, want = str(a).strip().lower(), str(b).strip().lower()
+        actual, want = _plain(a), _plain(b)
         if " " in actual or " " in want:
-            return want in actual
+            return _contains(actual, want)
         return actual == want
 
 
@@ -64,9 +80,17 @@ def _is_number(v: Any) -> bool:
 def _matches(effect: dict[str, Any], want: dict[str, Any]) -> bool:
     if effect["tool"] != want.get("tool"):
         return False
-    return all(k in effect["args"] and _num_eq(effect["args"][k], v)
+    return all(k in effect["args"] and (_num_eq(effect["args"][k], v) or
+                                        (k == "subject" and _other_kind_of_id(effect["args"][k], v)))
                for k, v in (want.get("args") or {}).items()
                if k != "idempotency_key" and not _wording_only(k, v))
+
+
+def _other_kind_of_id(actual: Any, want: Any) -> bool:
+    """An approval's subject may be "a ticket or an order id". Rehearsal 6: a check wanted the ticket and failed
+    apps that gave the order. Another kind of id is fine (HO-2 for TK-2); another ticket (TK-9 for TK-2) is not."""
+    prefix = re.match(r"[A-Za-z]+[-_]", str(want).strip())
+    return bool(prefix and str(actual).strip()) and prefix.group(0).lower() not in str(actual).lower()
 
 
 def _wording_only(key: str, value: Any) -> bool:

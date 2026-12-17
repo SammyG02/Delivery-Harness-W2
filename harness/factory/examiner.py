@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.core import config, records
+from harness.factory import review
 from harness.models import llm, routing
 from harness.forge import LocalForge, make_forge  # noqa: F401 (tests use LocalForge)
 
@@ -27,6 +28,7 @@ from harness.forge import LocalForge, make_forge  # noqa: F401 (tests use LocalF
 CHECKS_FORGE = make_forge(config.DATA / "checks-repos", private=True)
 
 SHAPE = """{"checks": [{"id": "C-R1-a", "rules": ["R1"], "money": true, "title": "short",
+  "working": "every rule that applies and the amount, step by step, before the expected result",
   "fixtures": {"<read tool>": [{"when": {"<arg>": "<value>"}, "returns": {}}],
                "<approval tool>": [{"returns": {"approval_id": "AP-1"}}]},
   "steps": [{"delivery": {"kind": "ticket.created", "virtual_now": "2026-12-14T09:00:00Z", "payload": {}},
@@ -47,16 +49,23 @@ FORMAT_RULES = """Format rules (checks that break them are rejected):
   written in the ticket's text, never in the payload.
 - Expect the changes (tool calls that take an idempotency_key) and the delivery status; do not list read calls
   as expected effects.
+- A time inside a fixture (such as when a ticket was opened) is the same moment as the step's virtual_now.
+- A tool that must fail in a check gets a fixture with an error: {"when": {...}, "error": "out_of_stock"}.
 - Every number in the JSON is a computed number, never a formula ("4343", not "12000 * 6000 / 14000 - 800")."""
-def format_rules(mold: dict[str, Any]) -> str:
-    """The format rules, with the amount unit of this world (Halden Trail's tools count US cents)."""
+
+
+def units_rule(mold: dict[str, Any]) -> str:
+    """How this world counts money (Halden Trail's tools count US cents)."""
     from harness.apphost.money import scale
     f = scale(mold)
-    units = ("Amounts are numbers in the client's currency with cents (for example 172.0)." if f == 1 else
+    return ("Amounts are numbers in the client's currency with cents (for example 172.0)." if f == 1 else
              f"Amounts in fixtures and in expected tool arguments are in the world's minor units, as its tools use "
              f"them: whole numbers, {f} per currency unit (for example $172.00 is {172 * f}; $43.43 is {4343 * f // 100}). "
-             f"Policy values and amounts in reply text stay in currency (\"$172.00\").")
-    return FORMAT_RULES.replace("{units}", units)
+            f"Policy values and amounts in reply text stay in currency (\"$172.00\").")
+
+
+def format_rules(mold: dict[str, Any]) -> str:
+    return FORMAT_RULES.replace("{units}", units_rule(mold))
 
 
 def tool_problems(check: dict[str, Any], tool_names: set[str]) -> list[str]:
@@ -199,6 +208,10 @@ Interview transcript (what the people said):
 {transcript[:6000]}
 {"Your previous checks for this rule were rejected: " + "; ".join(notes.get(rid, [])[:4]) + ". Fix that." if notes.get(rid) else ""}
 
+{review.REASONING_RULES}
+- Fill "working" first, with every rule that applies (fees included); then write the expected result from it.
+- Delivery statuses. {review.STATUS_MEANING}
+
 Each check: fixtures for every read tool the app will need, one or more delivery steps (an approval flow is
 two steps: the ticket, then an approval.decided delivery whose payload names the approval id your fixture
 returns), and what must and must not happen. Ids must be unique.
@@ -215,9 +228,10 @@ Reply with JSON only, in this shape:
                 return []
 
     for retry in (False, True):   # second pass: rules still without a valid check, asking for fewer checks
-        covered = {x for c in checks for x in c.get("rules", [])}
+        covered = {x for c in checks if not c.get("set_aside") for x in c.get("rules", [])}
         todo = rules if not retry else [r for r in rules if r.get("id") not in covered]
         results = await asyncio.gather(*(examine(r, retry) for r in todo))
+        fresh: list[tuple[Any, dict[str, Any]]] = []
         for rule, new in zip(todo, results, strict=True):   # collected in rule order: the same mold gives the same order
             for c in new:
                 if not isinstance(c, dict) or not c.get("steps"):
@@ -234,7 +248,16 @@ Reply with JSON only, in this shape:
                     cid += "x"
                 c["id"] = cid
                 have.add(cid)
-                checks.append(c)
+                fresh.append((rule.get("id"), c))
+        # a second model solves each check without its answer; one that cannot be defended is dropped (review.py)
+        wrong = await review.review([c for _, c in fresh if not c.get("set_aside")], mold, tools, units_rule(mold),
+                                    product_id, stage, sem)
+        for rid, c in fresh:
+            if c["id"] in wrong:
+                if not retry:
+                    notes.setdefault(rid, []).extend(wrong[c["id"]])
+                c["set_aside"] = wrong[c["id"]]
+            checks.append(c)
     sha = await asyncio.to_thread(save, product_repo, checks, mold)   # git + GitHub: off the shared loop
     return checks, sha
 

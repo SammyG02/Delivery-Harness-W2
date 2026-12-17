@@ -58,3 +58,19 @@ def order_line(res: Any, line_id: Any) -> dict[str, Any] | None:
         if line["line_id"].lstrip("Ll") == bare:
             return line
     return None
+
+
+def record(res: Any, name: str) -> dict[str, Any]:
+    """One record by its name, with the answer's other fields kept: record(res, "ticket") gives the ticket's
+    fields from {"ticket": {...}, "replies": 0}, {"result": {"ticket": {...}}} or the bare ticket."""
+    cur = res
+    for _ in range(4):
+        if not isinstance(cur, dict):
+            return {}
+        if isinstance(cur.get(name), dict):
+            return {**{k: v for k, v in cur.items() if k != name}, **cur[name]}
+        inner = next((cur[k] for k in WRAPPERS if k != name and isinstance(cur.get(k), dict)), None)
+        if inner is None:
+            return cur
+        cur = inner
+    return cur if isinstance(cur, dict) else {}

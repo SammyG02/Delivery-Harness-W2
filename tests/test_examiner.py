@@ -34,6 +34,7 @@ def test_examiner_parallel_retry_set_aside_and_untestable(monkeypatch, tmp_path)
     calls = []
 
     async def chat(messages, purpose, **k):
+        assert purpose == "examiner.checks"   # no tools that change anything: nothing to review
         rid = re.search(r'"id": "(R\d+)"', messages[-1]["content"]).group(1)
         calls.append(rid)
         if rid == "R2":   # always the wrong kind of status: rejected, retried, then set aside
