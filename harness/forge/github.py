@@ -99,17 +99,17 @@ class GitHubForge(LocalForge):
         subprocess.run(["git", "-c", f"user.name={BOT_NAME}", "-c", f"user.email={BOT_EMAIL}", *args], cwd=cwd,
                        env=self._git_env(), check=True, capture_output=True, text=True, timeout=120)
 
-    def push(self, repo: str) -> bool:
-        for attempt in range(3):
+    def push(self, repo: str, tries: int = 3) -> bool:
+        for attempt in range(tries):
             try:
                 self._git_auth(self.repo_path(repo), "push", "-q", self._remote(repo), "HEAD:main")
                 return True
-            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ForgeError) as e:
-                err = getattr(e, "stderr", "") or str(e)
-                if attempt == 2:
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ForgeError, httpx.HTTPError) as e:
+                err = getattr(e, "stderr", "") or f"{type(e).__name__}: {e}"
+                if attempt == tries - 1:
                     records.append("ledger/forge-errors.jsonl", {"at": records.now_iso(), "repo": repo,
                                                                  "op": "push", "error": str(err)[-500:]})
-                time.sleep(2 ** attempt)
+                time.sleep(min(2 ** attempt, 30))
         return False
 
     # ---------------- the LocalForge methods
@@ -162,13 +162,18 @@ class GitHubForge(LocalForge):
         release (and a change going live) never waits on GitHub. Real contract check, 16 Dec: ~60 s of GitHub
         work before the switch kept the old version serving after a change, and two refunds broke the new rule."""
         sha = super().commit(repo, message)
-        self._background(self.push, repo)
+        self._background(self.push, repo, 6)   # in the background: about a minute and a half of tries
         return sha
 
     def _background(self, fn: Any, *args: Any) -> None:
         def run() -> None:
             with self._repo_lock(args[0]):   # one GitHub operation per repo at a time, in order
-                fn(*args)
+                try:
+                    fn(*args)
+                except Exception as e:   # noqa: BLE001 - a thread dies silently: say why
+                    records.append("ledger/forge-errors.jsonl", {"at": records.now_iso(), "repo": args[0],
+                                                                 "op": getattr(fn, "__name__", "background"),
+                                                                 "error": f"{type(e).__name__}: {e}"[:500]})
         threading.Thread(target=run, name=f"forge-{args[0]}", daemon=True).start()
 
     def _repo_lock(self, repo: str) -> threading.Lock:

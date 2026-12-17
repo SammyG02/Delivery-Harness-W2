@@ -181,3 +181,34 @@ def test_a_limit_stated_in_the_request_or_a_handbook_counts():
     heard = what_was_said(conv, "Refunds above $250 need a manager's approval.", brief)
     assert "Refund what they ask" in heard and "manager's approval" in heard and "above $90" in heard
     assert "approval.decided" not in heard and "approval-like" not in heard       # the world's own words prove nothing
+
+
+def test_a_push_that_cannot_get_a_token_is_retried_and_recorded(monkeypatch, tmp_path):
+    from harness.forge import github
+    f = github.GitHubForge("org", "1", "2", tmp_path / "k.pem", tmp_path, True)
+    calls, down = [], {"n": 99}
+
+    def token():
+        calls.append(1)
+        if len(calls) <= down["n"]:
+            raise httpx.ConnectTimeout("no route")
+        return "t"
+    monkeypatch.setattr(f, "token", token)
+    monkeypatch.setattr(github.time, "sleep", lambda s: None)
+    monkeypatch.setattr(github.subprocess, "run", lambda *a, **k: None)
+    assert f.push("repo") is False
+    assert "no route" in records.read("ledger/forge-errors.jsonl")[0]["error"]
+    calls.clear()
+    down["n"] = 4
+    assert f.push("repo", tries=6) is True          # a release's push in the background outlasts a short outage
+    ran = []
+    monkeypatch.setattr(github.threading, "Thread", lambda target, **k: SimpleNamespace(start=target))
+    monkeypatch.setattr(github.LocalForge, "commit", lambda self, repo, m: "sha")
+    monkeypatch.setattr(f, "push", lambda repo, tries=3: ran.append(tries))
+    assert f.commit("repo", "m") == "sha" and ran == [6]
+
+    def broken(repo, tries=3):
+        raise OSError("git is missing")
+    monkeypatch.setattr(f, "push", broken)
+    f.commit("repo", "m")
+    assert "git is missing" in records.read("ledger/forge-errors.jsonl")[-1]["error"]
