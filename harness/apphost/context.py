@@ -67,7 +67,8 @@ class Ctx:
         return params if new is None else {**params, self.guards.get("approval_limit_param") or "approval_limit": new}
 
     # ---------------- world calls: idempotency keys + money guard + local effect memory
-    async def call(self, tool: str, args: dict[str, Any] | None = None, *, key: str | None = None) -> Any:
+    async def call(self, tool: str, args: dict[str, Any] | None = None, *, key: str | None = None,
+                   _extra: bool = False) -> Any:
         """Call a world tool. Calls that change something need a semantic `key` (for example
         f"refund:{ticket_id}:{line_id}"); the same key never acts twice, across retries, repeats and versions."""
         args = dict(args or {})
@@ -89,7 +90,8 @@ class Ctx:
         self.state.put(f"effect:{full_key}", {"tool": tool, "args": args, "result": res,
                                               "request_id": self.request_id, "version": self.version})
         self.effects.append({"tool": tool, "key": key})
-        await self._change_followups(tool, args, res)
+        if not _extra:   # an extra action a change order added never triggers another (one credit became four)
+            await self._change_followups(tool, args, res)
         return res
 
     async def _change_followups(self, tool: str, args: dict[str, Any], res: Any) -> None:
@@ -101,7 +103,7 @@ class Ctx:
                                                                  records.now_iso()):
             key = f"change:{rule.get('id')}:{args.get('idempotency_key', '')}"
             try:
-                await self.call(then_tool, then_args, key=key)
+                await self.call(then_tool, then_args, key=key, _extra=True)
             except (WorldError, ValueError, GuardError):
                 continue
 

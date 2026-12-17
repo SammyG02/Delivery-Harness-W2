@@ -100,3 +100,24 @@ def test_a_built_app_obeys_a_new_limit_the_moment_it_arrives(monkeypatch, tmp_pa
     ("The label fee goes up to $10.", None)])
 def test_the_stated_approval_limit(text, limit):
     assert change_rules.stated_approval_limit(text) == limit
+
+
+RULE = {"id": "r", "order_id": "c1", "when_tool": "payments_credit", "then_tool": "payments_credit",
+        "then_args": {"amount": 500}}
+
+
+def test_a_change_rule_never_triggers_itself(monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_STATE_DIR", str(tmp_path))
+    change_rules.save(tmp_path, [RULE])
+    ctx, world = make_ctx({"kind": "ticket.created"}, {}, SCHEMAS, {}, tmp_path)
+    asyncio.run(ctx.call("payments_credit", {"amount": 1000}, key="credit:T-1"))
+    assert [e["args"]["amount"] for e in world.effects] == [1000, 500]
+
+
+def test_an_extra_action_goes_through_the_money_guard(app, monkeypatch, tmp_path):
+    world = ReplayWorld({}, SCHEMAS)
+    monkeypatch.setattr(app, "WORLD", world)
+    for amount, paid in ((90000, 0), (500, 1)):
+        change_rules.save(tmp_path, [{**RULE, "id": f"r{amount}", "then_args": {"amount": amount}}])
+        notes = asyncio.run(app.apply_change_rules("payments_credit", {"amount": 1, "idempotency_key": "k"}, {}, ""))
+        assert len(world.effects) == paid and (paid or "REFUSED" in notes[0])

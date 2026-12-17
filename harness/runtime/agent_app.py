@@ -372,6 +372,10 @@ async def apply_change_rules(tool: str, call_args: dict[str, Any], result: Any, 
         if not trig or STATE.get(done):
             continue
         args = dict(then_args)
+        refused = guard(then_tool, args, "", {}, None, when)   # an extra payment obeys the approval limit too
+        if refused:
+            notes.append(f"change order {rule.get('order_id')} follow-up {then_tool}: {refused}")
+            continue
         if "idempotency_key" in (_schemas.get(then_tool, {}).get("properties") or {}):
             args["idempotency_key"] = idem_key(then_tool, {"after": trig, "rule": rule.get("id")})
         try:
