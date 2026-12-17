@@ -133,3 +133,21 @@ def test_a_customer_given_as_an_object(app, monkeypatch):
         script(app, monkeypatch, [("payments_credit", {"customer": named, "amount": 8200})])
         asyncio.run(app.handle(ticket(f"TK-{named}-{paid}-{len(customer)}")))
         assert len(world.effects) == paid, customer
+
+
+def test_loose_and_exact_expected_payments_are_matched_fairly():
+    from harness.factory.checkrun import run_check
+    loose = {"tool": "payments_refund", "args": {"order_id": "HO-1"}}
+    exact = {"tool": "payments_refund", "args": {"order_id": "HO-1", "line_id": "L1"}}
+    mold = {"guards": {"money_tools": ["payments_refund"]}}
+
+    def judge(wanted, *lines):
+        async def handle(ctx):
+            for n in lines:
+                await ctx.call("payments_refund", {"order_id": "HO-1", "line_id": n, "amount": 5}, key=f"r:{n}")
+            return ctx.result("handled", "x")
+        check = {"id": "c", "steps": [{"delivery": {"kind": "ticket.created"}, "expect": {"effects": wanted}}]}
+        return asyncio.run(run_check(handle, check, SCHEMAS, mold))["ok"]
+    for wanted in ([loose, exact], [exact, loose]):
+        assert judge(wanted, "L1", "SHIP") and judge(wanted, "SHIP", "L1")
+        assert not judge(wanted, "L1", "SHIP", "L2")

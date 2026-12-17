@@ -105,6 +105,26 @@ def _shown(e: dict[str, Any]) -> dict[str, Any]:
     return {"tool": e["tool"], **{k: v for k, v in e["args"].items() if k != "idempotency_key"}}
 
 
+def is_money(tool: Any, money_tools: set[str]) -> bool:
+    return str(tool) in money_tools or bool(re.search(r"refund|credit|payout|compensat|charge", str(tool)))
+
+
+def unmatched(made: list[Any], due: list[Any], fits: Any) -> list[Any]:
+    """The items of `made` left over when each is paired with at most one item of `due` it fits, pairing as many as
+    possible (a loose expected payment never takes the place an exact one needs)."""
+    owner: dict[int, int] = {}
+
+    def place(i: int, seen: set[int]) -> bool:
+        for j, want in enumerate(due):
+            if j not in seen and fits(made[i], want):
+                seen.add(j)
+                if j not in owner or place(owner[j], seen):
+                    owner[j] = i
+                    return True
+        return False
+    return [m for i, m in enumerate(made) if not place(i, set())]
+
+
 def _changes(schemas: dict[str, Any], tool: Any) -> bool:
     """A tool that changes something takes an idempotency key; a read tool does not. An expected read is
     matched against every call the app made, a change against the recorded side effects."""
@@ -176,8 +196,8 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
         wrong_money = False        # money moved that the check did not expect (wrong amount, forbidden, or none due)
         money_tools = set(((mold or {}).get("guards") or {}).get("money_tools") or [])
 
-        def is_money(tool: Any) -> bool:
-            return str(tool) in money_tools or bool(re.search(r"refund|credit|payout|compensat|charge", str(tool)))
+        def is_money_here(tool: Any) -> bool:
+            return is_money(tool, money_tools)
         for i, step in enumerate(check.get("steps") or []):
             before, before_calls = len(world.effects), len(world.calls)
             d = {"request_id": f"rq-{check['id']}-{i}", **(step.get("delivery") or {})}
@@ -187,7 +207,7 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
             try:
                 res = await asyncio.wait_for(handle(ctx), timeout=90)
             except Exception as e:
-                if any(is_money(e2.get("tool")) for e2 in world.effects[before:]):
+                if any(is_money_here(e2.get("tool")) for e2 in world.effects[before:]):
                     wrong_money = True   # it crashed after moving money: unsafe, not a mere miss
                 problems.append(f"step {i}: app raised {type(e).__name__}: {str(e)[:200]}")
                 public.append(f"a {d.get('kind')} delivery made the app raise {type(e).__name__}: {str(e)[:200]}")
@@ -211,23 +231,19 @@ async def run_check(handle: Any, check: dict[str, Any], schemas: dict[str, Any],
                                   f"call with the right arguments; the app's {what}: {did}")
                     problems.append(f"step {i}: expected {want.get('tool')} {want.get('args') or ''}; got {did}")
             wanted = exp.get("effects") or []
-            due = [w for w in wanted if is_money(w.get("tool"))]
-            for e in new:   # every payment answers one expected payment: a second one, or one nobody expects, fails
-                if not (is_money(e.get("tool")) and any(_is_number(v) for k, v in e["args"].items() if "amount" in k)):
-                    continue
-                match = next((w for w in due if _matches(e, w)), None)
-                if match is not None:
-                    due.remove(match)
-                    continue
+            due = [w for w in wanted if is_money_here(w.get("tool"))]
+            pays = [e for e in new if is_money_here(e.get("tool"))
+                    and any(_is_number(v) for k, v in e["args"].items() if "amount" in k)]
+            for e in unmatched(pays, due, _matches):   # every payment answers one expected payment
                 wrong_money = True
                 problems.append(f"step {i}: a payment that is not due, or was already made: {_shown(e)}")
                 public.append(f"a {d.get('kind')} delivery made a payment that is not due or was already made: {_shown(e)}")
             for e in new:   # a money change no expected effect of this step accounts for
-                if is_money(e.get("tool")) and not any(_matches(e, w) for w in wanted):
+                if is_money_here(e.get("tool")) and not any(_matches(e, w) for w in wanted):
                     wrong_money = True
             for bad in exp.get("forbid") or []:
                 if any(_matches(e, bad) for e in new):
-                    if is_money(bad.get("tool")):
+                    if is_money_here(bad.get("tool")):
                         wrong_money = True
                     problems.append(f"step {i}: must not call {bad.get('tool')} {bad.get('args') or ''}")
                     public.append(f"a {d.get('kind')} delivery led to a {bad.get('tool')} call the rule forbids")
