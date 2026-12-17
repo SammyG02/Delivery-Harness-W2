@@ -31,9 +31,11 @@ def test_differences_are_about_actions_never_wording():
     assert review.differences(c, same, tools) == []
     assert review.differences(c, solved("C1", ("pay_refund", {"amount": 18000}), ("reply", {})), tools)
     assert review.differences(c, solved("C1", ("pay_credit", {"amount": 17200}), ("reply", {})), tools)
+    extra = solved("C1", ("pay_refund", {"amount": 17200}), ("pay_credit", {"amount": 5}), ("reply", {}))
+    assert "does not list" in review.differences(c, extra, tools)[0]
     forbid = check("C2", 1, forbid=[{"tool": "pay_credit"}], delivery_status=["handled"])
     assert len(review.differences(forbid, solved("C2", ("pay_refund", {"amount": 1}), ("pay_credit", {}),
-                                                 status="deferred"), tools)) == 2
+                                                 status="deferred"), tools)) == 3
 
 
 def _run(monkeypatch, tmp_path, answer):

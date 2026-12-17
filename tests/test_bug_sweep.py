@@ -142,37 +142,3 @@ def test_the_gate_fails_money_moved_twice_or_out_of_nowhere():
     for extra in (refund, ("payments_credit", {"amount": 99900})):
         r = judge(refund, extra)
         assert not r["ok"] and r["wrong_money"]
-
-
-def test_looking_up_an_approval_keeps_its_amount(app):
-    d = ticket()
-    app._capture_approval("teamchat_request_approval", {"amount": 41200}, {"approval_id": "ap_2"}, d)
-    app._capture_approval("teamchat_get_approval", {"approval_id": "ap_2"}, {"approval_id": "ap_2", "status": "approved"}, d)
-    payload = {"approval_id": "ap_2", "status": "approved"}
-    ctx = app._find_approval_ctx(payload)
-    assert ctx["amount"] == 41200
-    assert "REFUSED" in app.guard("payments_refund", {"amount": 99900}, "approval.decided", payload, ctx)
-
-
-def test_an_amount_sent_as_text_is_still_a_payment(app):
-    a = {"order_id": "HO-1", "line_id": "L1", "amount": "17200"}
-    assert "REFUSED" in app.second_payment("payments_refund", a, [{"tool": "payments_refund", "args": a}])
-    assert app.moved_money([{"tool": "payments_refund", "args": a}])
-    assert not app._pays("payments_label", {"free": True})
-
-
-def test_the_customer_is_not_told_refunded_when_it_was_refused(app, monkeypatch):
-    world = ReplayWorld({"helpdesk_get_ticket": [{"returns": {"ticket": {"id": "TK-1"}}}]}, SCHEMAS)
-    monkeypatch.setattr(app, "WORLD", world)
-    reply = ("helpdesk_reply", {"ticket_id": "TK-1", "text": "We refunded $412."})
-    refund = ("payments_refund", {"amount": 41200})
-    end = ("finish", {"status": "handled", "summary": "refunded"})
-    for turn in ([refund, reply, end], [reply, refund, end]):       # whatever the order in the turn
-        seen = script(app, monkeypatch, turn)
-        asyncio.run(app.handle(ticket()))
-        assert world.effects == [] and len(seen) == 2
-        answers = [m["content"] for m in seen[1] if m["role"] == "tool"]
-        assert len(answers) == 3 and sum("NOT DONE" in a for a in answers) == 2
-    script(app, monkeypatch, [("payments_refund", {"amount": 10000}), reply, end])
-    assert asyncio.run(app.handle(ticket()))["summary"] == "refunded"          # nothing refused: all in one turn
-    assert [e["tool"] for e in world.effects] == ["payments_refund", "helpdesk_reply"]

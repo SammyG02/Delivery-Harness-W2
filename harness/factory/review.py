@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from typing import Any
 
 from harness.core import records
@@ -65,6 +66,11 @@ def differences(check: dict[str, Any], solution: dict[str, Any], change_tools: s
             if any(_same_call(c, bad) for c in calls):
                 out.append(f"step {i}: the check forbids {bad.get('tool')} {_facts(bad.get('args'))}, which the "
                            f"second solution does")
+        listed = exp.get("effects") or []
+        for c in calls:     # the gate fails a payment the check does not list, so a check must list them all
+            if re.search(r"refund|credit", str(c.get("tool"))) and not any(w.get("tool") == c.get("tool") for w in listed):
+                out.append(f"step {i}: the second solution also pays {c.get('tool')} {_facts(c.get('args'))}, which the "
+                           f"check does not list")
         status, allowed = theirs.get("delivery_status"), exp.get("delivery_status")
         if status and allowed and status not in allowed:
             out.append(f"step {i}: the check expects delivery status {allowed}, the second solution {status}")
@@ -140,8 +146,8 @@ One entry in "steps" per delivery. In "calls" list only tools that change someth
 Work each case out again from the rules, carefully, and say whether the CHECK's expected result is right.
 A check is a PART of the result: "effects" are calls that must be among those made, "forbid" are calls that must not
 be made. It is WRONG only when a listed call would not happen as written (another tool, amount, id or status), when a
-forbidden call is in fact required, or when the situation lacks a fact it needs. It is NOT wrong because it leaves
-out other calls, or says nothing about the wording of a reply.
+forbidden call is in fact required, or when the situation lacks a fact it needs. It is also wrong when
+it leaves out a payment (refund, credit) that is due. It is NOT wrong because it leaves out other calls, or says nothing about the wording of a reply.
 {context}
 
 Cases:
