@@ -55,6 +55,28 @@ def stated_approval_limit(text: str) -> float | None:
     return found
 
 
+def notices(state_dir: Path, mold: dict[str, Any]) -> list[dict[str, Any]]:
+    """Change orders received but not yet in this version's mold (written by the harness the moment they arrive)."""
+    f = Path(state_dir) / "change-notices.json"
+    try:
+        found = json.loads(f.read_text()) if f.exists() else []
+    except (OSError, json.JSONDecodeError):
+        return []
+    known = {c.get("order_id") for c in mold.get("changes") or [] if isinstance(c, dict)}
+    return [n for n in found if isinstance(n, dict) and n.get("order_id") not in known]
+
+
+def limit_from_notices(new: list[dict[str, Any]], when: str) -> float | None:
+    """The approval limit a change order states while the old version still runs: it holds at once, before the
+    switch, for cases from its time on. None when no notice states one."""
+    limit = None
+    for n in sorted(new, key=lambda n: n.get("virtual_now") or ""):
+        stated = stated_approval_limit(str(n.get("text") or ""))
+        if stated is not None and (not when or (n.get("virtual_now") or "") <= when):
+            limit = stated
+    return limit
+
+
 def _fill(template: Any, values: dict[str, Any]) -> Any:
     if isinstance(template, str):
         return re.sub(r"\{(\w+)\}", lambda m: str(values.get(m.group(1), m.group(0))), template)

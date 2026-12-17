@@ -306,13 +306,8 @@ def approval_limit(when: str) -> Any:
     """The limit in force for this case: a change order that lowers it (a new policy version) applies to
     cases from its effective time; the mold's guard value is the fallback."""
     name = GUARDS.get("approval_limit_param") or "approval_limit"
-    limit = policy_at(when).get(name, GUARDS.get("approval_limit"))
-    for n in sorted(_notices(), key=lambda n: n.get("virtual_now") or ""):
-        # a change that arrived while this version still runs: its new limit holds at once, before the switch
-        new = change_rules.stated_approval_limit(str(n.get("text") or ""))
-        if new is not None and (not when or (n.get("virtual_now") or "") <= when):
-            limit = new
-    return limit
+    new = change_rules.limit_from_notices(_notices(), when)
+    return policy_at(when).get(name, GUARDS.get("approval_limit")) if new is None else new
 
 
 def guard(tool: str, args: dict[str, Any], kind: str, payload: dict[str, Any],
@@ -415,13 +410,7 @@ async def _catch_up_forever() -> None:
 
 def _notices() -> list[dict[str, Any]]:
     """Change orders received but not yet in this version's mold (written by the harness the moment they arrive)."""
-    f = STATE_DIR / "change-notices.json"
-    try:
-        notices = json.loads(f.read_text()) if f.exists() else []
-    except (OSError, json.JSONDecodeError):
-        return []
-    known = {c.get("order_id") for c in MOLD.get("changes") or [] if isinstance(c, dict)}
-    return [n for n in notices if isinstance(n, dict) and n.get("order_id") not in known]
+    return change_rules.notices(STATE_DIR, MOLD)
 
 
 def change_notices() -> str:

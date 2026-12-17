@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
+from pathlib import Path
 from typing import Any
 
 from harness.models import llm, routing
 from harness.world import World, WorldError
 
+from harness.apphost import change_rules
 from harness.apphost.money import days_between, from_world, money, scale, to_world
 from harness.apphost.shapes import with_both_ids
 from harness.apphost.state import State
@@ -58,7 +61,10 @@ class Ctx:
             eff = v.get("effective_from")
             if not eff or not when or eff <= when:
                 params = {**params, **(v.get("params") or {})}
-        return params
+        # a change order that arrived while this version still runs: its new approval limit holds at once
+        new = change_rules.limit_from_notices(
+            change_rules.notices(Path(os.environ.get("APP_STATE_DIR", ".")), self.mold), when)
+        return params if new is None else {**params, self.guards.get("approval_limit_param") or "approval_limit": new}
 
     # ---------------- world calls: idempotency keys + money guard + local effect memory
     async def call(self, tool: str, args: dict[str, Any] | None = None, *, key: str | None = None) -> Any:
@@ -89,9 +95,6 @@ class Ctx:
     async def _change_followups(self, tool: str, args: dict[str, Any], res: Any) -> None:
         """Extra actions a change order added ("post every refund in #approvals too"), run in code after this
         call (harness/apphost/change_rules.py); once per call, keyed from it."""
-        import os
-        from pathlib import Path
-        from harness.apphost import change_rules
         rules = change_rules.load(Path(os.environ.get("APP_STATE_DIR", ".")))
         from harness.core import records
         for rule, then_tool, then_args in change_rules.followups(rules, tool, args, res, self.virtual_now,

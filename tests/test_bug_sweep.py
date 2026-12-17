@@ -67,3 +67,23 @@ def test_an_approval_the_built_app_asked_for_is_read_in_the_worlds_units(app, tm
     ctx = app.built_app_approval(payload)
     assert app.guard("payments_refund", {"amount": 41200}, "approval.decided", payload, ctx) is None
     assert "REFUSED" in app.guard("payments_refund", {"amount": 41300}, "approval.decided", payload, ctx)
+
+
+def test_a_built_app_obeys_a_new_limit_the_moment_it_arrives(monkeypatch, tmp_path):
+    from harness.apphost import GuardError
+    monkeypatch.setenv("APP_STATE_DIR", str(tmp_path))
+    notice = {"order_id": "c1", "virtual_now": "2026-12-14T20:00:00Z", "text": "The approval limit drops to $150."}
+    (tmp_path / "change-notices.json").write_text(json.dumps([notice]))
+    mold = {"money": {"unit": "cents"}, "guards": {"money_tools": ["payments_refund"], "approval_limit": 250},
+            "policy": {"versions": [{"params": {"approval_limit": 250}}]}}
+
+    def at(when, m=mold):
+        return make_ctx({"kind": "ticket.created", "virtual_now": when}, {}, SCHEMAS, m, tmp_path)[0]
+    before, after = at("2026-12-14T19:00:00Z"), at("2026-12-14T21:00:00Z")
+    assert before.approval_limit() == 250 and after.approval_limit() == 150
+    assert after.policy["approval_limit"] == 150          # so the app asks for the approval by itself
+    with pytest.raises(GuardError):
+        asyncio.run(after.call("payments_refund", {"amount": 17200}, key="refund:1"))
+    asyncio.run(before.call("payments_refund", {"amount": 17200}, key="refund:2"))
+    shipped = {**mold, "changes": [{"order_id": "c1"}]}   # once the new version knows the change, its mold decides
+    assert at("2026-12-14T21:00:00Z", shipped).approval_limit() == 250
