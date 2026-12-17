@@ -84,3 +84,18 @@ def test_a_delivery_time_in_utc_is_counted_on_the_clients_clock(app):
     assert "2026-11-14 is day 31 " in day("2026-11-15T01:30:00Z")
     assert "is day 30 " in day("2026-11-15") and "is day 30 " in day("2026-11-15T00:00:00Z")   # a plain date
     assert "is day 30 " in day("2026-11-15T09:00:00-05:00")
+
+
+def test_the_prompts_clock_is_the_clients_clock(app, monkeypatch):
+    world = ReplayWorld({"helpdesk_get_ticket": [{"returns": {"ticket": {
+        "id": "TK-1", "created_at": "2026-12-14T20:30:00-05:00"}}}]}, SCHEMAS)
+    monkeypatch.setattr(app, "WORLD", world)
+    monkeypatch.setattr(app, "MOLD", {"policy": {"versions": [{"params": {"window": 30}}, {
+        "effective_from": "2026-12-15T01:00:00Z", "params": {"window": 45}}]}})
+    seen = script(app, monkeypatch, [("days_between", {"start": "2026-11-14", "end": "2026-12-14T20:30:00-05:00"})])
+    asyncio.run(app.handle(ticket(virtual_now="2026-12-15T01:30:00Z")))
+    prompt = seen[0][0]["content"]
+    assert "current (virtual) time is 2026-12-14T20:30:00-05:00" in prompt and "2026-12-15T01:30" not in prompt
+    assert '"window": 45' in prompt                                             # policy versions still go by UTC
+    assert seen[1][-1]["content"] == "30"
+    assert app._days_between("2026-11-15T01:30:00Z", "2026-12-15T10:00:00-05:00") == 31
