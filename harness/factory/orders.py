@@ -239,21 +239,20 @@ async def _ship_best(order: dict[str, Any], product_id: str, best_ship: tuple[in
     """No round passed the gate, but the best one only missed actions and moved no money wrongly: it serves far better
     than the generic runtime (a friend's run: 40 of 41 blocked, outcome 0 without a hand release). The practice smoke
     run still has to pass: a crash on the client's practice systems blocks it."""
-    if True:
-        passed, staging, sinfo = best_ship
-        data = (store.get_product(product_id) or {}).get("data") or {}
-        try:
-            sm = await smoke.run(product_id, staging, data["world_url"], data["factory_token"], brief,
-                                 samples or {}, mold, order.get("virtual_now", ""))
-        except Exception as e:   # noqa: BLE001 - no smoke result: do not ship on a guess
-            sm = {"ok": False, "error": f"{type(e).__name__}: {e}"[:200]}
-        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "ship_best_build",
-                                               "order_id": order["order_id"], "gate": sinfo.get("gate"),
-                                               "smoke_ok": sm.get("ok"), "smoke_error": sm.get("error")})
-        if sm.get("ok"):
-            return staging, {**info, **sinfo, "shipped_best": True,
-                             "gate": f"{sinfo.get('gate')} (best build shipped: every failure a missed action, "
-                                     f"no wrong money)"}
+    passed, staging, sinfo = best_ship
+    data = (store.get_product(product_id) or {}).get("data") or {}
+    try:
+        sm = await smoke.run(product_id, staging, data["world_url"], data["factory_token"], brief,
+                             samples or {}, mold, order.get("virtual_now", ""))
+    except Exception as e:   # noqa: BLE001 - no smoke result: do not ship on a guess
+        sm = {"ok": False, "error": f"{type(e).__name__}: {e}"[:200]}
+    records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "ship_best_build",
+                                           "order_id": order["order_id"], "gate": sinfo.get("gate"),
+                                           "smoke_ok": sm.get("ok"), "smoke_error": sm.get("error")})
+    if sm.get("ok"):
+        return staging, {**info, **sinfo, "shipped_best": True,
+                         "gate": f"{sinfo.get('gate')} (best build shipped: every failure a missed action, "
+                                 f"no wrong money)"}
     return None
 
 

@@ -71,9 +71,8 @@ def differences(check: dict[str, Any], solution: dict[str, Any], change_tools: s
         pays = [c for c in calls if is_money(c.get("tool"), set(money_tools)) and isinstance(c.get("args"), dict)
                 and any(_is_number(v) for k, v in c["args"].items() if "amount" in k)]
         for c in unmatched(pays, due, _same_call):   # the gate counts payments one to one, the same way
-            if True:
-                out.append(f"step {i}: the second solution also pays {c.get('tool')} {_facts(c.get('args'))}, which the "
-                           f"check does not list")
+            out.append(f"step {i}: the second solution also pays {c.get('tool')} {_facts(c.get('args'))}, which the "
+                       f"check does not list")
         status, allowed = theirs.get("delivery_status"), exp.get("delivery_status")
         if status and allowed and status not in allowed:
             out.append(f"step {i}: the check expects delivery status {allowed}, the second solution {status}")
