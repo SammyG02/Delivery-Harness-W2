@@ -929,7 +929,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
     content = mark_customer_text(content)
     extra = ""
     if approval_ctx:
-        extra += f"\nThis approval is for this earlier request you made: {json.dumps(approval_ctx)[:3000]}"
+        extra += f"\nThis approval is for this earlier request you made: {mark_customer_text(json.dumps(approval_ctx)[:3000])}"
     if done_effects:
         extra += f"\nSide effects already made for this case (do not repeat): {json.dumps(done_effects)[:3000]}"
     fees = rule_fees()
@@ -1052,7 +1052,7 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                         out = f"ERROR: {e.message}"
                         failed = failed or (name if _turn_order(tc) == 1 else "")
             messages.append({"role": "tool", "tool_call_id": tc.get("id", name),
-                             "content": out if isinstance(out, str) else json.dumps(out, default=str)[:6000]})
+                             "content": out if isinstance(out, str) else mark_customer_text(json.dumps(out, default=str)[:6000])})
     return {"status": "rejected", "summary": "step limit reached without finishing; not handled"}
 
 
