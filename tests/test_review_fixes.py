@@ -123,3 +123,13 @@ def test_a_failed_extra_action_is_recorded_and_done_later(monkeypatch, tmp_path)
     change_rules.save(tmp_path, [{**POST_RULE, "since_real": "2000"}])
     asyncio.run(ctx().catch_up())
     assert [e["args"].get("text") for e in world.effects if e["tool"] == "teamchat_post"] == ["Refund of 5", "Refund of 6"]
+
+
+def test_a_customer_given_as_an_object(app, monkeypatch):
+    for customer, named, paid in (({"id": "cust-101", "name": "Ana Ruiz"}, "cust-101", 1), ({"name": "Ana Ruiz"}, "Ana Ruiz", 1),
+                                  ({"tier": "gold"}, "cust-101", 1), ({"id": "cust-101"}, "cust-9", 0)):
+        world = ReplayWorld({"helpdesk_get_ticket": [{"returns": {"ticket": {"id": "TK", "customer": customer}}}]}, SCHEMAS)
+        monkeypatch.setattr(app, "WORLD", world)
+        script(app, monkeypatch, [("payments_credit", {"customer": named, "amount": 8200})])
+        asyncio.run(app.handle(ticket(f"TK-{named}-{paid}-{len(customer)}")))
+        assert len(world.effects) == paid, customer

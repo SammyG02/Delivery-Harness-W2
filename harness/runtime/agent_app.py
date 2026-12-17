@@ -669,8 +669,11 @@ def case_facts(looked_up: list[dict[str, Any]], vnow: str) -> list[str]:
         res = item.get("result")
         if item.get("tool", "").endswith("get_ticket") and isinstance(res, dict):
             t = res.get("ticket") if isinstance(res.get("ticket"), dict) else res
-            if t.get("customer"):
-                facts.append(f"{TICKET_CUSTOMER}{t['customer']}")
+            who = t.get("customer")
+            if isinstance(who, dict):   # {"id": ..., "name": ...}: the id is what the payment tools take
+                who = who.get("id") or who.get("customer_id") or who.get("name")
+            if isinstance(who, (str, int)) and who:
+                facts.append(f"{TICKET_CUSTOMER}{who}")
     return list(dict.fromkeys(facts))
 
 
