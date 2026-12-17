@@ -37,24 +37,55 @@ def save(state_dir: Path, rules: list[dict[str, Any]]) -> None:
     tmp.replace(f)
 
 
-_MONEY = r"[$€£]\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
-# between the limit and its amount: no other amount, no new sentence, and no other named thing (a fee, a bonus)
-_GAP = r"(?:(?!\b(?:fees?|bonus|credits?|shipping|price|deposit)\b)[^.;$€£])"
-_LIMIT = re.compile(rf"(?:approv\w*[\s-]+(?:limit|threshold)\b(?P<gap>{_GAP}{{0,60}}?){_MONEY}|"
-                    rf"{_MONEY}\s+approv\w*[\s-]+(?:limit|threshold)\b)"
-                    rf"(?:(?:(?!\band\b){_GAP}){{0,30}}?\bto\s+{_MONEY})?", re.I)
+_LIMIT = re.compile(r"approv\w*[\s-]+(?:limit|threshold)\b", re.I)
+_MONEY = re.compile(r"[$€£]\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)")
+_SENTENCE_END = re.compile(r"[.;\n](?!\d)")
+# another named thing: the amounts after it are not the limit's ("..., and the label fee goes up to $10")
+_OTHER = re.compile(r"\b(?:fees?|bonus|shipping|price|deposit)\b", re.I)
+_OTHER_AFTER_AMOUNT = re.compile(r"\b(?:fees?|bonus|shipping|price|deposit|credits?)\b", re.I)
+_NEW = re.compile(r"(?:\bto|\bnow|\bbecomes?|\bis|\bbe|->|→|=)\W*$", re.I)     # right before the new amount
+_OLD = re.compile(r"(?:\bfrom|\bwas|\bwere|\bnot|\bthan|\binstead of|\bcurrently|\bof|\bby)\W*$", re.I)
+_STEP = re.compile(r"\bby\W*$", re.I)     # "down by $100" is a difference, never a limit
+
+
+def _limit_in(text: str, start: int, end: int, before: str | None) -> float | None:
+    """The limit stated in one sentence part text[start:end] after the words "approval limit"; `before` is an amount
+    standing right before them ("a $150 approval limit")."""
+    found = []
+    for m in _MONEY.finditer(text, start, end):
+        lead = text[max(start, m.start() - 25):m.start()]
+        if _MONEY.search(lead):   # only the words since the previous amount
+            lead = lead[list(_MONEY.finditer(lead))[-1].end():]
+        if not _STEP.search(lead):
+            found.append((float(m.group(1).replace(",", "")), bool(_NEW.search(lead)), bool(_OLD.search(lead))))
+    new = [v for v, is_new, _ in found if is_new]
+    if new:
+        return new[-1]
+    rest = [v for v, _, is_old in found if not is_old]
+    if before and not rest:
+        return float(before.replace(",", ""))
+    amounts = rest or [v for v, _, _ in found]
+    return min(amounts) if amounts else None     # unclear which one is new: the lower one is the safe one
 
 
 def stated_approval_limit(text: str) -> float | None:
     """The new approval limit a change order states in plain words ("the approval limit drops to $150"), in
     currency. Read in code: on 16 Dec Halden's $150 never reached the money guard in any of four runs (saved under
-    another name once, lost with an empty plan three times), so refunds of $150-250 needed no approval. "From $250
-    to $150" means $150; an amount of something else in the same sentence (a label fee) never counts."""
-    found = None
-    for m in _LIMIT.finditer(text or ""):
-        first, before, then = m.group(2), m.group(3), m.group(4)
-        reached = first and re.search(r"\bto\s*$", m.group("gap") or "")      # "drops to $150": already the new one
-        found = float(((first if reached else then) or first or before).replace(",", ""))
+    another name once, lost with an empty plan three times), so refunds of $150-250 needed no approval. Old and new
+    amount may both be named, in many wordings ("was $250 and is now $150"); other things' amounts never count."""
+    text, found = text or "", None
+    for m in _LIMIT.finditer(text):
+        stop = _SENTENCE_END.search(text, m.end())
+        end = stop.start() if stop else len(text)
+        again = _LIMIT.search(text, m.end(), end)
+        end = again.start() if again else end
+        first = _MONEY.search(text, m.end(), end)
+        other = _OTHER.search(text, m.end(), end)
+        later = _OTHER_AFTER_AMOUNT.search(text, first.end(), end) if first else None
+        end = min([end] + [o.start() for o in (other, later) if o])
+        lead = re.search(_MONEY.pattern + r"\s+$", text[:m.start()])
+        limit = _limit_in(text, m.end(), end, lead.group(1) if lead else None)
+        found = found if limit is None else limit
     return found
 
 
