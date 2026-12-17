@@ -152,3 +152,10 @@ def test_looking_up_an_approval_keeps_its_amount(app):
     ctx = app._find_approval_ctx(payload)
     assert ctx["amount"] == 41200
     assert "REFUSED" in app.guard("payments_refund", {"amount": 99900}, "approval.decided", payload, ctx)
+
+
+def test_an_amount_sent_as_text_is_still_a_payment(app):
+    a = {"order_id": "HO-1", "line_id": "L1", "amount": "17200"}
+    assert "REFUSED" in app.second_payment("payments_refund", a, [{"tool": "payments_refund", "args": a}])
+    assert app.moved_money([{"tool": "payments_refund", "args": a}])
+    assert not app._pays("payments_label", {"free": True})

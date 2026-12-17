@@ -172,8 +172,7 @@ def repeated_money(tool: str, args: dict[str, Any], done: list[dict[str, Any]] |
 
 def _pays(tool: Any, args: dict[str, Any]) -> bool:
     """A call that pays money: it carries an amount (refund, credit), not a label, exchange or replacement."""
-    amount_arg = GUARDS.get("amount_arg") or "amount"
-    return any(isinstance(args.get(k), (int, float)) and args.get(k) for k in (amount_arg, "amount"))
+    return bool(_amount(args))   # also when the model sends the amount as text ("17200")
 
 
 def second_payment(tool: str, args: dict[str, Any], mine: list[dict[str, Any]] | None) -> str | None:
