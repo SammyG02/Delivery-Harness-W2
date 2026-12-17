@@ -487,6 +487,8 @@ def _find_approval_ctx(payload: dict[str, Any]) -> dict[str, Any] | None:
 def _capture_approval(tool: str, args: dict[str, Any], result: Any, delivery: dict[str, Any]) -> None:
     if tool != GUARDS.get("approval_tool") and "approval" not in tool:
         return
+    if tool in _schemas and "idempotency_key" not in (_schemas[tool].get("properties") or {}):
+        return   # only looking an approval up: it must not overwrite the amount that was asked for
     ids: list[str] = []
     # the real world wraps the record: {status, replayed, response: {approval_id, ...}, tool}
     for part in (result, result.get("response") if isinstance(result, dict) else None):

@@ -142,3 +142,13 @@ def test_the_gate_fails_money_moved_twice_or_out_of_nowhere():
     for extra in (refund, ("payments_credit", {"amount": 99900})):
         r = judge(refund, extra)
         assert not r["ok"] and r["wrong_money"]
+
+
+def test_looking_up_an_approval_keeps_its_amount(app):
+    d = ticket()
+    app._capture_approval("teamchat_request_approval", {"amount": 41200}, {"approval_id": "ap_2"}, d)
+    app._capture_approval("teamchat_get_approval", {"approval_id": "ap_2"}, {"approval_id": "ap_2", "status": "approved"}, d)
+    payload = {"approval_id": "ap_2", "status": "approved"}
+    ctx = app._find_approval_ctx(payload)
+    assert ctx["amount"] == 41200
+    assert "REFUSED" in app.guard("payments_refund", {"amount": 99900}, "approval.decided", payload, ctx)
