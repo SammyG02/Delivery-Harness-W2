@@ -67,6 +67,7 @@ async def run(product_id: str, staging: Path, world_url: str, factory_token: str
         env.update({"APP_PORT": str(port), "APP_VERSION": "smoke", "APP_PRODUCT_ID": f"{product_id}-smoke",
                     "APP_STATE_DIR": state, "APP_DIR": str(staging), "WORLD_MCP_URL": world_url,
                     "WORLD_APP_TOKEN": factory_token,          # practice copy only
+                    "APP_BACKUP": "0",   # a crash must show here, never be rescued
                     "HARNESS_RECORDS": str(config.DATA / "smoke-records"), "HARNESS_DATA": str(config.DATA),
                     "PYTHONPATH": f"{staging}:{config.ROOT}", "PYTHONUNBUFFERED": "1"})
         log = open(staging.parent / f"{staging.name}-smoke.log", "ab")

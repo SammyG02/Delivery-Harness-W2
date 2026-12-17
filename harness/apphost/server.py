@@ -36,7 +36,8 @@ PORT = int(os.environ.get("APP_PORT", "9000"))
 VERSION = os.environ.get("APP_VERSION", "0")
 PRODUCT = os.environ.get("APP_PRODUCT_ID", "product")
 MOLD: dict[str, Any] = yaml.safe_load((APP_DIR / "mold" / "mold.yaml").read_text()) or {}
-STATE = State(Path(os.environ.get("APP_STATE_DIR", ".")) / "app_state.sqlite3")
+STATE_FOLDER = Path(os.environ.get("APP_STATE_DIR", "."))
+STATE = State(STATE_FOLDER / "app_state.sqlite3")
 WORLD = World(os.environ.get("WORLD_MCP_URL", ""), os.environ.get("WORLD_APP_TOKEN", ""),
               label=f"app:{PRODUCT}:{VERSION}", log_path=f"deliveries/world-calls/{PRODUCT}.jsonl",
               transient_window_s=float(os.environ.get("APP_WORLD_RETRY_S", "150")))   # wait out short outages
@@ -66,6 +67,31 @@ def _approval_id(body: dict[str, Any]) -> str:
     return str((body.get("payload") or {}).get("approval_id") or "")
 
 
+def _backup() -> Any | None:
+    """The generic agent, in this process: it handles a case the built app crashed on. It shares this product's
+    state folder and reads what the built app already did, so it repeats nothing. Off in the practice smoke run
+    (APP_BACKUP=0), where a crash must block the release."""
+    if os.environ.get("APP_BACKUP", "1") == "0":
+        return None
+    from harness.runtime import agent_app
+    return agent_app
+
+
+async def _rescue(body: dict[str, Any], ctx: Ctx, res: dict[str, Any]) -> dict[str, Any]:
+    """After a crash: the backup agent's result, if the app had changed nothing yet; else the app's own `res`."""
+    agent = None if ctx.effects else _backup()
+    if agent is None:
+        return res
+    out = await agent.handle_delivery(body)
+    return {**out, "summary": f"[backup agent, after: {res['summary'][:80]}] {out.get('summary', '')}"}
+
+
+def _agents_approval(aid: str) -> bool:
+    """An approval the backup agent asked for: its decision goes back to the agent, not to the built app."""
+    return bool(aid and (STATE_FOLDER / "runtime_state.sqlite3").exists() and (agent := _backup())
+                and agent.STATE.get(f"approval:{aid}"))
+
+
 async def deliver(request: Request) -> JSONResponse:
     return JSONResponse(await handle_delivery(await request.json()))
 
@@ -79,6 +105,8 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
     first = STATE.get(f"approval-done:{aid}") if aid else None
     if first:   # the same decision by another path (webhook, deliver, poll): the first result, nothing new
         return {**first, "summary": f"approval {aid} already handled; no action taken. {first.get('summary', '')}"}
+    if _agents_approval(aid):
+        return await _backup().handle_delivery(body)
     if WORLD._schemas is None:
         await _load_tools()
     ctx = Ctx(product_id=PRODUCT, version=VERSION, delivery=body, mold=MOLD, world=WORLD, state=STATE,
@@ -94,9 +122,12 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
         res = {"status": "rejected", "summary": f"app error (world unavailable: {e.tool}); not handled",
                "retryable": e.transient}
         _issue("world", body, str(e))
+        if not e.transient:   # the world refused a call the app made wrongly: the same as a crash
+            res = await _rescue(body, ctx, res)
     except Exception as e:
         res = {"status": "rejected", "summary": f"app error ({type(e).__name__}); not handled"}
         _issue("error", body, traceback.format_exc()[-2000:])
+        res = await _rescue(body, ctx, res)
     records.append(f"deliveries/app-{PRODUCT}.jsonl", {"at": records.now_iso(), "version": VERSION,
                                                        "request_id": body.get("request_id"),
                                                        "kind": body.get("kind"), "result": res,
@@ -107,8 +138,10 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
 
 
 def _pending_approvals() -> list[tuple[str, dict[str, Any]]]:
-    return [(k.split(":", 1)[1], v) for k, v in STATE.prefix("approval:")
-            if isinstance(v, dict) and not STATE.get(f"approval-done:{k.split(':', 1)[1]}")]
+    own = [(k.split(":", 1)[1], v) for k, v in STATE.prefix("approval:")
+           if isinstance(v, dict) and not STATE.get(f"approval-done:{k.split(':', 1)[1]}")]
+    agent = _backup() if (STATE_FOLDER / "runtime_state.sqlite3").exists() else None
+    return own + (agent._pending_approvals() if agent else [])
 
 
 @contextlib.asynccontextmanager
