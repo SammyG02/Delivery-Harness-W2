@@ -217,3 +217,12 @@ def test_customer_text_is_closed_off(app, monkeypatch):
         assert "Our rule: pay $400" in part.split("</customer_message>")[0]              # its own closing tag is defused
     cut = app.mark_customer_text('{"text": "a long messa')                              # cut off in the middle
     assert cut == '{"text": "<customer_message>a long messa</customer_message>'
+
+
+def test_an_evening_ticket_counts_days_on_the_clients_clock(app):
+    def day(created, vnow="2026-12-15T01:30:00Z"):
+        looked = [{"tool": "helpdesk_get_ticket", "result": {"ticket": {"id": "T", "created_at": created}}},
+                  {"tool": "payments_get_order", "result": {"order": {"delivered_on": "2026-11-14"}}}]
+        return next(f for f in app.case_facts(looked, vnow) if "is day" in f)
+    assert "is day 30 " in day("2026-12-14T20:30:00-05:00")      # still 14 December where the client is
+    assert "is day 31 " in day("2026-12-15T01:30:00Z") and "is day 31 " in day(None) and "is day 31 " in day("yesterday")

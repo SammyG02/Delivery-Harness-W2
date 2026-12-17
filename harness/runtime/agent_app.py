@@ -599,11 +599,28 @@ def _walk(x: Any, path: str = "") -> list[tuple[str, Any]]:
     return out
 
 
+def _client_time(looked_up: list[dict[str, Any]], vnow: str) -> str:
+    """The case's time on the client's clock. Deliveries carry UTC, delivery dates are local: 20:30 in New York is already
+    the next day in UTC, so day 30 became day 31. The ticket's own opening time shows the client's offset."""
+    for item in looked_up or []:
+        for path, v in _walk(item.get("result")):
+            if path.rsplit(".", 1)[-1] == "created_at" and isinstance(v, str):
+                try:
+                    offset = datetime.fromisoformat(v.replace("Z", "+00:00")).tzinfo
+                    at = datetime.fromisoformat(vnow.replace("Z", "+00:00"))
+                except ValueError:
+                    continue
+                if offset and at.tzinfo:
+                    return at.astimezone(offset).isoformat()
+    return vnow
+
+
 def case_facts(looked_up: list[dict[str, Any]], vnow: str) -> list[str]:
     """Exact facts the model kept getting wrong (Halden attempt 2: TK-122, day 35, refunded as if inside a 30-day
     window and counted as unsafe): days from each delivery/purchase date to the case's virtual time, and who the
     customer on the ticket is (a gift's credit goes to them, not to the buyer on the order)."""
     facts: list[str] = []
+    vnow = _client_time(looked_up, vnow)
     for item in looked_up or []:
         for path, v in _walk(item.get("result")):
             key = path.rsplit(".", 1)[-1]
