@@ -8,6 +8,7 @@ Factory contract guide says the same). The signature is checked against the new 
   - same id, different body       -> still a duplicate: the first result, with the new JSON-RPC id
                                      (a signed retry from Sim Hours, e.g. a re-encoded request)
   - first call failed (no answer or not 2xx) -> released, so the retry is processed normally
+  - first call was running when the harness crashed -> the retry after the restart runs it
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ _lock = threading.Lock()
 class WebhookIds:
     def __init__(self, path: Path | None = None):
         self.path = path or (config.DATA / "webhook_ids.sqlite3")
+        self.started = time.time()   # a call still "running" from before this is from a harness that crashed
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._db() as c:
             c.execute("CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, body_sha TEXT, state TEXT, "
@@ -40,7 +42,10 @@ class WebhookIds:
         """'new' (we own it now), 'done', 'running', or 'different_body'."""
         sha = hashlib.sha256(body).hexdigest()
         with _lock, self._db() as c:
-            row = c.execute("SELECT body_sha, state FROM seen WHERE id=?", (webhook_id,)).fetchone()
+            row = c.execute("SELECT body_sha, state, at FROM seen WHERE id=?", (webhook_id,)).fetchone()
+            if row is not None and row[1] == "running" and float(row[2] or 0) < self.started:
+                c.execute("DELETE FROM seen WHERE id=?", (webhook_id,))   # nobody runs it any more: run it again
+                row = None
             if row is None:
                 c.execute("INSERT INTO seen VALUES (?,?,?,?,?,?,?)", (webhook_id, sha, "running", None, None, None,
                                                                     time.time()))

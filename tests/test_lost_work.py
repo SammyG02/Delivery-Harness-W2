@@ -90,3 +90,16 @@ def test_a_change_survives_the_request_cap_running_out_while_its_checks_are_writ
     assert v, "the change was lost"
     mold = yaml.safe_load((Path(v["app_dir"]) / "mold" / "mold.yaml").read_text())
     assert mold["changes"][-1]["order_id"] == order["order_id"]
+
+
+def test_a_retry_after_a_harness_crash_runs_at_once(tmp_path):
+    import time
+
+    from harness.core.webhook_ids import WebhookIds
+    before = WebhookIds(tmp_path / "ids.sqlite3")
+    assert before.begin("wh-1", b"body") == "new"               # the harness crashes while this runs
+    assert before.begin("wh-1", b"body") == "running"           # in the same process: still running
+    time.sleep(0.01)
+    after = WebhookIds(tmp_path / "ids.sqlite3")                # the harness has restarted
+    assert after.begin("wh-1", b"body") == "new"                # no one is running it: the retry runs it
+    assert after.begin("wh-1", b"body") == "running"
