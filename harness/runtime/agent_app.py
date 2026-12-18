@@ -879,15 +879,23 @@ def _approval_id(payload: dict[str, Any]) -> str:
     return str(payload.get("approval_id") or "")
 
 
-_CUSTOMER_TEXT = re.compile(r'("(?:body|message|text|description|subject)":\s*")((?:[^"\\]|\\.)*)("|\\?$)')
+_TEXT_KEYS = "body|message|text|description|subject|note|comment|content|reply|details|summary"
+_STRING = r'"((?:[^"\\]|\\.)*)("|\\?$)'          # a JSON string, also one cut off at the end
+_CUSTOMER_TEXT = re.compile(rf'("(?:{_TEXT_KEYS})":\s*)' + _STRING)
+# a list of such texts ("replies": ["...", "..."]), also one cut off at the end
+_CUSTOMER_LIST = re.compile(rf'("(?:{_TEXT_KEYS}|messages|notes|comments|replies)":\s*\[)'
+                            r'((?:\s*"(?:[^"\\]|\\.)*"\s*,)*\s*"(?:[^"\\]|\\.)*(?:"|\\?$))')
+
+
+def _mark(body: str, end: str) -> str:
+    return f'"<customer_message>{defuse_marks(body)}</customer_message>{end.strip(chr(92))}'
 
 
 def mark_customer_text(text: str) -> str:
     """Customer text in JSON, between <customer_message> and </customer_message>, also when the JSON was cut off in the
     middle of it. The same words written by the customer are changed, so nobody can close the mark early."""
-    return _CUSTOMER_TEXT.sub(lambda m: f"{m.group(1)}<customer_message>"
-                              f"{defuse_marks(m.group(2))}</customer_message>"
-                              f"{m.group(3).strip(chr(92))}", text)
+    text = _CUSTOMER_LIST.sub(lambda m: m.group(1) + re.sub(_STRING, lambda i: _mark(*i.groups()), m.group(2)), text)
+    return _CUSTOMER_TEXT.sub(lambda m: m.group(1) + _mark(m.group(2), m.group(3)), text)
 
 
 def _turn_order(tc: dict[str, Any]) -> int:
