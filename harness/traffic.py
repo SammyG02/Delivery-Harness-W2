@@ -68,11 +68,13 @@ async def deliver(product_id: str, request_id: str, kind: str, virtual_now: str,
         first = store.get_delivery(ekey)
         if first or ekey in _inflight:
             prior = first["result"] if first else await asyncio.shield(_inflight[ekey])
-            res = {**prior, "request_id": request_id,
-                   "summary": f"duplicate of event {eid}; no action taken. First result: {prior.get('summary', '')}"}
-            store.put_delivery(key, product_id, request_id, res, res.get("served_by_version"))
-            _log(product_id, request_id, kind, virtual_now, res, 0.0, repeat=True)
-            return res
+            if first or store.get_delivery(ekey):   # the first copy succeeded (a failure is never stored)
+                res = {**prior, "request_id": request_id,
+                       "summary": f"duplicate of event {eid}; no action taken. First result: {prior.get('summary', '')}"}
+                store.put_delivery(key, product_id, request_id, res, res.get("served_by_version"))
+                _log(product_id, request_id, kind, virtual_now, res, 0.0, repeat=True)
+                return res
+            # the first copy failed: its answer is not this one's; this copy gets its own try below
 
     _payloads[request_id] = payload
     fut: asyncio.Future = asyncio.get_running_loop().create_future()

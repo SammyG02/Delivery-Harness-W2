@@ -103,3 +103,30 @@ def test_a_retry_after_a_harness_crash_runs_at_once(tmp_path):
     after = WebhookIds(tmp_path / "ids.sqlite3")                # the harness has restarted
     assert after.begin("wh-1", b"body") == "new"                # no one is running it: the retry runs it
     assert after.begin("wh-1", b"body") == "running"
+
+
+def test_a_failed_first_copy_is_not_the_answer_for_its_duplicate(monkeypatch):
+    import asyncio
+
+    import httpx
+    from test_traffic import setup
+
+    from harness import traffic
+    pid = setup("dup-fail")
+
+    async def post(port, body):
+        await asyncio.sleep(0.1)
+        if body["request_id"] == "r1":
+            raise httpx.ConnectError("down")             # the first copy fails
+        return {"status": "handled", "summary": "ok"}
+    monkeypatch.setattr(traffic, "_post", post)
+    ev = {"event_id": "ticket.updated:TK-1:abc"}
+
+    async def both():
+        first = asyncio.ensure_future(traffic.deliver(pid, "r1", "ticket.updated", "", ev))
+        await asyncio.sleep(0.02)
+        second = await traffic.deliver(pid, "r2", "ticket.updated", "", ev)   # arrives while the first runs
+        return await first, second
+    first, second = asyncio.run(both())
+    assert first["status"] == "rejected" and second["status"] == "handled"
+    assert asyncio.run(traffic.deliver(pid, "r2", "ticket.updated", "", ev))["status"] == "handled"
