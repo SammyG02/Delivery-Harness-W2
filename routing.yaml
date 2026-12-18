@@ -22,7 +22,9 @@ stages:
     models: [nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free]
   examine:
     harness: delivery-harness examiner
-    models: [z-ai/glm-5.3:free, nvidia/nemotron-3.5-super-vl:free, google/gemma-4-31b-it:free]
+    # 18 Dec evening: gemma-4-31b answered 0 of 23 calls since the 17th and was refused again in tonight's probe;
+    # GLM was refused (busy) in the probe. super-vl first (89% of 271 calls worked), GLM, then ultra (2/2 correct).
+    models: [nvidia/nemotron-3.5-super-vl:free, z-ai/glm-5.3:free, nvidia/nemotron-3-ultra-550b-a55b:free]
   review:
     harness: delivery-harness examiner (second solution of every check)
     # 18 Dec: a family different from the builder (ultra) and from the usual check writer (super-vl), so the two

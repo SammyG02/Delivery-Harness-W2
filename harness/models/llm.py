@@ -32,10 +32,8 @@ DEFAULT_FREE_CHAIN = [
     "nvidia/nemotron-3-ultra-550b-a55b:free",
     "z-ai/glm-5.3:free",
     "nvidia/nemotron-3.5-lightning:free",
-    "google/gemma-4-31b-it:free",
     "nvidia/nemotron-3.5-super-vl:free",
-    "google/gemma-4-26b-a4b-it:free",
-]
+]   # 18 Dec: both gemma models left out (0 of 23 calls answered since the 17th; refused in the evening probe)
 
 
 class LLMError(Exception):
