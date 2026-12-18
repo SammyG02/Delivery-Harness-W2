@@ -209,6 +209,32 @@ async def _go_live(factory: World, tool: str, args: dict[str, Any], order_id: st
             wait = min(wait * 2, GO_LIVE_MAX_WAIT_S)
 
 
+# The order's first world call (view) keeps trying through an outage while the run still has time: 18 Dec,
+# Larkspur try 1, every call with the run's token hung (initialize timed out) and view gave up after 5 tries in
+# 6 minutes; the order was marked failed with nearly 2 hours of the run left, so nothing could ever be released.
+VIEW_RETRY_WAIT_S = 30.0
+VIEW_GIVE_UP_LEFT_S = 900.0   # less run left than this: no interview and release could still fit
+VIEW_TRIES_NO_EXPIRY = 10
+
+
+async def _first_view(factory: World, order_id: str, product_id: str) -> Any:
+    tries = 0
+    while True:
+        tries += 1
+        try:
+            return await factory.call("view", retries=0)
+        except WorldError as e:
+            left = time_left_s(product_id)
+            out = (left is not None and left < VIEW_GIVE_UP_LEFT_S) or \
+                (left is None and tries >= VIEW_TRIES_NO_EXPIRY)
+            if not e.transient or out:
+                raise
+            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "view_retry",
+                                                   "order_id": order_id, "tries": tries, "run_left_s": left,
+                                                   "error": e.message[:300]})
+            await asyncio.sleep(VIEW_RETRY_WAIT_S)
+
+
 def _factory_world(order: dict[str, Any], product_id: str) -> World:
     p = store.get_product(product_id)
     data = (p or {}).get("data") or {}
@@ -576,7 +602,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     # analyse
     t0 = time.time()
     _set(_key(order), "discovering", "analyse")
-    view = unwrap_view(await factory.call("view"))
+    view = unwrap_view(await _first_view(factory, order["order_id"], product_id))
     ends = phase_ends_at(view, order.get("received_at") or records.now_iso())
     if ends:   # every stage works to it (build_left_s)
         store.update_product_data(product_id, phase_ends_at=ends)
