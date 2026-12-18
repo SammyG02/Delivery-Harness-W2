@@ -232,7 +232,8 @@ Reply with JSON only, in this shape:
                 return []
 
     for retry in (False, True):   # second pass: rules still without a valid check, asking for fewer checks
-        covered = {x for c in checks if not c.get("set_aside") for x in c.get("rules", [])}
+        # only checks written now count: a changed rule's older checks test the old policy, not the change
+        covered = {x for c in checks[len(existing or []):] if _in_use(c) for x in c.get("rules", [])}
         todo = rules if not retry else [r for r in rules if r.get("id") not in covered]
         results = await asyncio.gather(*(examine(r, retry) for r in todo))
         fresh: list[tuple[Any, dict[str, Any]]] = []

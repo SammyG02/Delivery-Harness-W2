@@ -73,3 +73,46 @@ def test_a_cut_off_change_plan_is_not_taken_as_complete(monkeypatch):
     with pytest.raises(ValueError, match="cut off"):
         _plan_change_prompt(monkeypatch, {"rules": []}, reply='{"kind": "logic", "params": {"fee": 10}}',
                             finish="length")
+
+
+def _examiner(monkeypatch, tmp_path):
+    from harness.core import config
+    from harness.factory import examiner
+    monkeypatch.setattr(config, "DATA", tmp_path)
+    monkeypatch.setattr(examiner, "CHECKS_FORGE", examiner.LocalForge(tmp_path / "checks"))
+    return examiner
+
+
+def test_a_changed_rule_whose_new_check_was_rejected_is_asked_again(monkeypatch, tmp_path):
+    """The rule's older checks (from before the change) counted as covering it, so the retry pass skipped it."""
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    from harness.models import llm
+    examiner = _examiner(monkeypatch, tmp_path)
+    calls = []
+
+    async def chat(messages, purpose, **k):
+        calls.append(1)
+        bad = {"id": "C-R1-new", "rules": ["R1"], "steps": [{"delivery": {}, "expect": {"status": ["solved"]}}]}
+        return SimpleNamespace(text=json.dumps({"checks": [bad]}))
+    monkeypatch.setattr(llm, "chat", chat)
+    old = {"id": "C-R1-old", "rules": ["R1"], "steps": [{"delivery": {"virtual_now": "2026-12-14T10:00:00Z"},
+                                                          "expect": {"delivery_status": ["handled"]}}]}
+    mold = {"mold_version": 2, "rules": [{"id": "R1", "text": "refunds above $150 need approval"}]}
+    asyncio.run(examiner.write_checks("p", "repo", mold, "change", [], {}, focus_rules=["R1"], existing=[old]))
+    assert len(calls) == 2                                    # the first pass and the retry
+
+
+def test_coverage_counts_only_checks_the_gate_runs(monkeypatch, tmp_path):
+    examiner = _examiner(monkeypatch, tmp_path)
+    checks = [{"id": "C1", "rules": ["R1"], "set_aside": ["bad shape"]},
+              {"id": "C2", "rules": ["R2"], "superseded_by": "chg-1"},
+              {"id": "C3", "rules": ["R3"], "practice": True},
+              {"id": "C4", "rules": ["R4"]}]
+    mold = {"mold_version": 1, "rules": [{"id": f"R{i}"} for i in range(1, 5)]}
+    examiner.save("repo", checks, mold)
+    cov = (tmp_path / "checks" / "repo-checks" / "COVERAGE.md").read_text()
+    assert "- R1: 0 checks" in cov and "- R2: 0 checks" in cov and "- R3: 0 checks" in cov and "- R4: 1 checks" in cov
+    assert "['R1', 'R2', 'R3']" in cov
