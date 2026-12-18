@@ -130,3 +130,12 @@ def test_a_failed_first_copy_is_not_the_answer_for_its_duplicate(monkeypatch):
     first, second = asyncio.run(both())
     assert first["status"] == "rejected" and second["status"] == "handled"
     assert asyncio.run(traffic.deliver(pid, "r2", "ticket.updated", "", ev))["status"] == "handled"
+
+
+def test_the_backup_approval_check_tries_again_after_a_failed_try(tmp_path):
+    from harness.apphost import approval_poll
+    from harness.apphost.state import State
+    state = State(tmp_path / "s.sqlite3")
+    assert approval_poll.claim(state, "ap-1", now=1000)
+    assert not approval_poll.claim(state, "ap-1", now=1010)              # someone is on it right now
+    assert approval_poll.claim(state, "ap-1", now=1000 + approval_poll.RETRY_S + 1)   # that try failed: again

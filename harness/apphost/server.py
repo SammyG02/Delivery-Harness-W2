@@ -159,7 +159,7 @@ async def _catch_up_forever() -> None:
 @contextlib.asynccontextmanager
 async def lifespan(_app: Starlette):  # type: ignore[no-untyped-def]
     task = asyncio.get_running_loop().create_task(approval_poll.run_forever(
-        WORLD, _pending_approvals, lambda aid: STATE.put_if_absent(f"approval-poll:{aid}", time.time()),
+        WORLD, _pending_approvals, lambda aid: approval_poll.claim(STATE, aid),
         handle_delivery, lambda: str(STATE.get("last_virtual_now") or "")))
     extra = asyncio.get_running_loop().create_task(_catch_up_forever())
     try:

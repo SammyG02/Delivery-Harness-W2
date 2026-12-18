@@ -22,6 +22,20 @@ from harness.world import World, WorldError
 
 POLL_S = float(os.environ.get("APP_APPROVAL_POLL_S", "45"))
 GRACE_S = float(os.environ.get("APP_APPROVAL_GRACE_S", "90"))
+RETRY_S = 300.0   # a claim older than this is from a try that failed (a handled approval is no longer pending)
+
+
+def claim(state: Any, approval_id: str, now: float | None = None) -> bool:
+    """True if this pass may handle the approval: nobody claimed it, or the last claim is old. A try that failed
+    left the approval pending, so it is tried again later, not never."""
+    now = time.time() if now is None else now
+    key = f"approval-poll:{approval_id}"
+    if state.put_if_absent(key, now):
+        return True
+    if now - float(state.get(key) or 0) > RETRY_S:
+        state.put(key, now)
+        return True
+    return False
 
 
 def lookup_tool(schemas: dict[str, dict[str, Any]] | None) -> tuple[str, str] | None:
