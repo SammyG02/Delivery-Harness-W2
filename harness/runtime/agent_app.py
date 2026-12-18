@@ -616,17 +616,20 @@ def _walk(x: Any, path: str = "") -> list[tuple[str, Any]]:
 
 
 def _client_offset(looked_up: list[dict[str, Any]]) -> Any:
-    """The client's clock, from the ticket's own opening time; None when it does not show one."""
+    """The client's clock, from a record's opening time; None when none shows one. A UTC time says nothing about where
+    the client is (many systems store UTC), so a time with a real offset wins wherever it is."""
+    utc = None
     for item in looked_up or []:
         for path, v in _walk(item.get("result")):
             if path.rsplit(".", 1)[-1] == "created_at" and isinstance(v, str):
                 try:
-                    offset = datetime.fromisoformat(v.replace("Z", "+00:00")).tzinfo
+                    at = datetime.fromisoformat(v.replace("Z", "+00:00"))
                 except ValueError:
                     continue
-                if offset:
-                    return offset
-    return None
+                if at.tzinfo and at.utcoffset():
+                    return at.tzinfo
+                utc = utc or at.tzinfo
+    return utc
 
 
 def _local_day(v: str, offset: Any) -> str:
