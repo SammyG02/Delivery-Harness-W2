@@ -218,3 +218,35 @@ def test_an_app_started_before_a_restart_is_really_stopped(monkeypatch):
         for p in (old, other):
             if p.poll() is None:
                 p.kill()
+
+
+def test_a_build_round_stops_in_time_for_the_shift(monkeypatch, tmp_path):
+    """18 Dec contract check: round 2 started 4 minutes before the cut-off and could build for 40 minutes, into the
+    time kept for the shift; the run's tokens would expire before the release. A round now gets only the time left."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from harness.factory import gate
+    from harness.factory import orders as o
+    asked = []
+
+    def prepare(pid, mold, tools, samples, issues, feedback, prev_app, *a):
+        wd = tmp_path / f"w{len(asked)}"
+        (wd / "app").mkdir(parents=True)
+        return f"b{len(asked)}", wd
+
+    async def build(product_id, stage, wd, build_id, deadline_s=2400):
+        asked.append(deadline_s)
+        return SimpleNamespace(finished=True, steps=1, tests_passed=True, files={})
+    monkeypatch.setattr(o.builder, "prepare", prepare)
+    monkeypatch.setattr(o.builder, "build", build)
+    monkeypatch.setattr(o.store, "get_product", lambda pid: {"data": {"world_url": "u", "factory_token": "t"}})
+    monkeypatch.setattr(gate, "run", lambda *a, **k: SimpleNamespace(released=False, passed=1, total=9,
+                                                                    money_failed=[], feedback="f", ship_best_ok=False))
+    monkeypatch.setattr(o, "time_left_s", lambda pid, now=None: o.EXPIRY_MARGIN_S + o.GATE_S + 900)
+    asyncio.run(o._build_and_gate({"order_id": "o1"}, "p1", {}, [], [], None, "sha", "repo", repeat_money=1, rounds=1))
+    assert asked and asked[0] <= 900 + 1                         # not the full 40 minutes
+    asked.clear()
+    monkeypatch.setattr(o, "time_left_s", lambda pid, now=None: o.EXPIRY_MARGIN_S + o.GATE_S + 30)
+    asyncio.run(o._build_and_gate({"order_id": "o1"}, "p1", {}, [], [], None, "sha", "repo", repeat_money=1, rounds=1))
+    assert asked == []                                           # too little time for a round: none is started

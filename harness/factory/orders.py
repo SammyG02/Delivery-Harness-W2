@@ -82,6 +82,16 @@ def _set(order_id: str, state: str, stage: str, note: str = "", **extra: Any) ->
 # Halden's shift is about 20 real minutes (contract guide) and rehearsal 5's took 9: 40 minutes is kept for it
 # (was 60, which left too little time to build in a 2-hour window).
 EXPIRY_MARGIN_S = float(config.env("HARNESS_EXPIRY_MARGIN_S", "2400"))
+ROUND_S = 2400.0      # a build round's own limit
+GATE_S = 300.0        # kept after a round for the gate and the release
+MIN_ROUND_S = 120.0   # less than this left for a round: start none
+
+
+def round_time_s(product_id: str) -> float:
+    """Time a build round may take: its own limit, or less when the run's tokens leave less before the shift needs
+    them (18 Dec contract check: round 2 started 4 minutes before the cut-off and could run 40 minutes past it)."""
+    left = time_left_s(product_id)
+    return ROUND_S if left is None else min(ROUND_S, left - EXPIRY_MARGIN_S - GATE_S)
 
 
 def time_left_s(product_id: str, now: float | None = None) -> float | None:
@@ -173,7 +183,8 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
     best: tuple[int, Path, str] | None = None
     best_ship: tuple[int, Path, dict[str, Any]] | None = None   # best blocked build that only missed actions
     for rnd in range(1, rounds + 1):
-        if out_of_time(product_id):
+        round_s = round_time_s(product_id)
+        if out_of_time(product_id) or round_s < MIN_ROUND_S:
             info = {**info, "error": f"stopped before build round {rnd}: the world's tokens expire in "
                                      f"{time_left_s(product_id) or 0:.0f} s"}
             records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "build_stopped_expiry",
@@ -183,7 +194,7 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
         _set(_key(order), "building", "implement", f"build round {rnd}")
         build_id, wd = builder.prepare(product_id, mold, tools, samples or {}, issues, feedback, prev_app, brief,
                                        sample_sources, examiner.practice(examiner.load(repo)))
-        res = await builder.build(product_id, "implement", wd, build_id)
+        res = await builder.build(product_id, "implement", wd, build_id, deadline_s=round_s)
         _ledger_stage(product_id, order, "implement", t0, "finished" if res.finished else "stopped",
                       note=f"{build_id} round {rnd}: {res.steps} steps, own tests "
                            f"{'passed' if res.tests_passed else 'failed'}")
