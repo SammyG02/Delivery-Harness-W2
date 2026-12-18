@@ -24,3 +24,25 @@ def test_a_big_mold_keeps_its_changes_in_the_prompt(monkeypatch, tmp_path):
     assert "post every refund in #approvals" in prompt and "approval_limit: 150" in prompt
     assert "refund within 30 days" in prompt
     assert len(prompt) < 40000                                    # still cut: the interview log gives way first
+
+
+def test_a_caller_that_goes_away_does_not_cancel_the_work():
+    """A relay reconnect ends its loop and cancels what it was awaiting; the delivery itself must go on, or its
+    retry waits forever for a result that never comes."""
+    import asyncio
+    import time
+
+    from harness.core import engine
+    done = []
+
+    async def work():
+        await asyncio.sleep(0.3)
+        done.append(True)
+
+    async def caller():
+        t = asyncio.ensure_future(engine.run(work()))
+        await asyncio.sleep(0.05)
+        t.cancel()                                  # the relay's loop goes away
+    asyncio.run(caller())
+    time.sleep(0.6)
+    assert done == [True]

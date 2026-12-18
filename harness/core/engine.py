@@ -25,5 +25,7 @@ def submit(coro: Coroutine[Any, Any, Any]) -> concurrent.futures.Future:
 
 
 async def run(coro: Coroutine[Any, Any, Any]) -> Any:
-    """Await a coroutine that runs on the engine loop, from any other loop."""
-    return await asyncio.wrap_future(submit(coro))
+    """Await a coroutine that runs on the engine loop, from any other loop. If the caller goes away (a relay
+    reconnect ends its loop), the work goes on: a retry of the same request then gets its result, instead of
+    waiting forever for work that was cancelled half-way."""
+    return await asyncio.shield(asyncio.wrap_future(submit(coro)))
