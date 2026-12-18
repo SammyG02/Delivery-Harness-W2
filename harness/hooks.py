@@ -18,6 +18,7 @@ slow answer would only make the world retry.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import Any
 
@@ -27,14 +28,23 @@ from harness.core import engine, records, sign, store
 ID_FIELDS = ("approval_id", "refund_id", "credit_id", "ticket_id", "order_id", "event_id", "id")
 
 
+ONE_TIME_IDS = ("approval_id", "refund_id", "credit_id", "event_id")   # each names one event, never repeated
+REPEATING = {"updated", "changed", "replied", "commented", "message", "messaged", "received", "noted", "added",
+             "edited", "note", "reply", "comment"}
+
+
 def event_id(kind: str, data: dict[str, Any]) -> str | None:
-    for k in ID_FIELDS:
+    """The same event under a new webhook-id gives the same id. A ticket or order can have many events of one kind
+    (two updates on TK-1), so its id alone is not the event: then a fingerprint of the content is added."""
+    subject, _, verb = kind.partition(".")
+    for k in [*ID_FIELDS, *(k for k in sorted(data) if k.endswith("_id"))]:   # then a client's own (signoff_id, ...)
         v = data.get(k)
-        if isinstance(v, (str, int)) and str(v):
+        if not (isinstance(v, (str, int)) and str(v)):
+            continue
+        if k in ONE_TIME_IDS or (k == f"{subject}_id" and verb.rsplit(".", 1)[-1] not in REPEATING):
             return f"{kind}:{v}"
-    for k, v in sorted(data.items()):   # a client's own id field (signoff_id, booking_id, ...)
-        if k.endswith("_id") and isinstance(v, (str, int)) and str(v):
-            return f"{kind}:{v}"
+        content = hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()[:10]
+        return f"{kind}:{v}:{content}"
     return None
 
 
