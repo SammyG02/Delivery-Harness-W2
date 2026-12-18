@@ -20,6 +20,9 @@ MAX_QUESTIONS = min(58, int(config.env("HARNESS_MAX_QUESTIONS", "55")))
 BATCH = 6                      # questions per adaptive round: each round sees every answer so far
 MAX_ROUNDS = 12
 TIME_CAP_S = float(config.env("HARNESS_DISCOVERY_TIME_CAP_S", "1500"))   # discovery never runs longer
+# questions kept for follow-ups and planned rounds: written clauses never use them (a test of 8 clauses and 6 people
+# used 48 of 55 on clauses, leaving one planned follow-up)
+FOLLOW_UP_RESERVE = 20
 PER_PERSON_SHARE = 0.4         # no single person gets more than 40% of the questions (no rabbit holes)
 
 MOLD_SHAPE = """{
@@ -302,7 +305,7 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
             if re.search(rf"\b{rid}\b", " ".join(e.get("answer") or "" for e in conv.log)):
                 continue   # someone already stated it
             for pid in sorted(ids):
-                if len(conv.log) >= MAX_QUESTIONS or time.monotonic() > t_end:
+                if len(conv.log) >= MAX_QUESTIONS - FOLLOW_UP_RESERVE or time.monotonic() > t_end:
                     break
                 q = f"What is the exact rule on {title}?"
                 if (pid, _norm(q)) in {(e["persona_id"], _norm(e["question"] or "")) for e in conv.log}:

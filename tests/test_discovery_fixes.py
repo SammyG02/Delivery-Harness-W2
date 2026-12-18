@@ -10,3 +10,35 @@ def test_dollars_not_in_cents_is_dollars():
     assert discovery.settle_money({}, "Amounts are in cents.", {})["money"]["unit"] == "cents"
     tools = [{"name": "pay", "description": "Refund an order. Amount in dollars, not in cents."}]
     assert discovery.settle_money({}, "", {}, tools)["money"]["unit"] == "currency"
+
+
+def test_written_clauses_leave_room_for_follow_up_questions(monkeypatch, tmp_path):
+    """Every clause was asked of every person until stated: 8 clauses x 6 people could take 48 of 55 questions."""
+    import asyncio
+
+    import test_friend_lessons as fl
+    people = [{"id": f"p{i}", "display_name": f"P{i}"} for i in range(6)]
+    brief = " ".join(f"R{i} Rule number {chr(65 + i)} applies. Details follow." for i in range(1, 9))
+    planned = [{"questions": [{"persona_id": f"p{n % 6}", "question": f"Follow-up {r}-{n}?"} for n in range(5)]}
+               for r in range(6)]
+    monkeypatch.setattr(discovery, "MAX_QUESTIONS", 55)
+    monkeypatch.setattr(discovery.records, "ROOT", tmp_path, raising=False)
+
+    async def plan(prompt, product_id):
+        return planned.pop(0) if planned else {"questions": [], "done": True}
+
+    async def mold(*a, **k):
+        return {"rules": []}
+    monkeypatch.setattr(discovery, "_plan_round_retrying", plan)
+    monkeypatch.setattr(discovery, "write_mold", mold)
+    monkeypatch.setattr(discovery.Conversation, "__init__", lambda self, w, p, o: (
+        setattr(self, "world", w), setattr(self, "product_id", p), setattr(self, "order_id", o),
+        setattr(self, "path", str(tmp_path / "c.jsonl")), setattr(self, "log", [])) and None)
+    monkeypatch.setattr(discovery.records, "append", lambda *a, **k: None)
+    monkeypatch.setattr(discovery.records, "read", lambda *a, **k: [])
+    w = fl.FakeWorld({})
+    asyncio.run(discovery.discover(w, "p", "o", "Build it", "Shop", {"personas": people}, [], brief))
+    clause_qs = [q for _, q in w.asked if q.startswith("What is the exact rule on")]
+    follow_ups = [q for _, q in w.asked if q.startswith("Follow-up")]
+    assert clause_qs, "clauses are still asked"
+    assert len(follow_ups) >= discovery.FOLLOW_UP_RESERVE - 5, (len(clause_qs), len(follow_ups))
