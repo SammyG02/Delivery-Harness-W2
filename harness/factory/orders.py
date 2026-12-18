@@ -622,6 +622,10 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
                 timeout=change_left())
         except asyncio.TimeoutError:
             timed_out = True
+        except Exception as e:   # out of requests, or the models are down: the change goes on with the old checks
+            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "change_checks_failed",
+                                                   "order_id": order["order_id"], "product": product_id,
+                                                   "error": f"{type(e).__name__}: {e}"[:300]})
     _ledger_stage(product_id, order, "examine", t0, "ok", commit=checks_sha,
                   note=f"{len(checks)} checks; {superseded} older checks dated after the change set aside")
 

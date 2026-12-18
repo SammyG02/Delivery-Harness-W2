@@ -1,4 +1,6 @@
 """18 Dec: deliveries or changes that could be lost. One test per bug; each failed before its fix."""
+from pathlib import Path
+
 from harness import hooks
 
 
@@ -65,3 +67,26 @@ def test_a_broken_model_reply_tries_the_next_model(monkeypatch, tmp_path):
     r = asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="runtime.deliver", endpoint=ep,
                              models=["m-a:free", "m-b:free", "m-c:free"], timeout_s=30))
     assert r.text == "hi" and [s["model"] for s in sent] == ["m-a:free", "m-b:free", "m-c:free"]
+
+
+def test_a_change_survives_the_request_cap_running_out_while_its_checks_are_written(monkeypatch, tmp_path):
+    import asyncio
+
+    import yaml
+    from test_build_path import _built_app_live
+    orders, store, pid, order, _ = _built_app_live(monkeypatch, tmp_path, "capchk")
+
+    async def plan_change(*a, **k):
+        return {"kind": "logic", "params": {}, "new_params": {}, "rules_changed": [], "issue": {"title": "t", "body": "b"}}
+
+    async def out_of_requests(*a, **k):
+        from harness.models import llm
+        raise llm.BudgetStop("request cap reached")
+    monkeypatch.setattr(orders.planner, "plan_change", plan_change)
+    monkeypatch.setattr(orders.examiner, "write_checks", out_of_requests)
+    monkeypatch.setattr(orders, "_build_and_gate", out_of_requests)
+    asyncio.run(orders._change(order, pid))
+    v = store.get_version(pid, "1.1.0")
+    assert v, "the change was lost"
+    mold = yaml.safe_load((Path(v["app_dir"]) / "mold" / "mold.yaml").read_text())
+    assert mold["changes"][-1]["order_id"] == order["order_id"]
