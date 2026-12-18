@@ -10,3 +10,17 @@ def test_two_different_updates_on_one_ticket_are_two_events():
     assert hooks.event_id("approval.decided", {"approval_id": "ap-7", "decision": "approved"}) == "approval.decided:ap-7"
     assert hooks.event_id("ticket.created", {"ticket_id": "TK-1", "subject": "x"}) == "ticket.created:TK-1"
     assert hooks.event_id("signoff.decided", {"signoff_id": "S-1"}) == "signoff.decided:S-1"
+
+
+def test_a_big_mold_keeps_its_changes_in_the_prompt(monkeypatch, tmp_path):
+    from test_bug_sweep import app as _app_fixture
+    app = _app_fixture.__wrapped__(monkeypatch, tmp_path)
+    mold = {"rules": [{"id": "R1", "text": "refund within 30 days"}],
+            "conversation_log": [{"q": "question " * 40, "a": "answer " * 40} for _ in range(60)],
+            "policy": {"versions": [{"effective_from": "2026-12-15", "params": {"approval_limit": 150}}]},
+            "changes": [{"order_id": "chg-1", "change_text": "From now on post every refund in #approvals."}]}
+    monkeypatch.setattr(app, "MOLD", mold)
+    prompt = app.system_prompt("2026-12-16T10:00:00Z")
+    assert "post every refund in #approvals" in prompt and "approval_limit: 150" in prompt
+    assert "refund within 30 days" in prompt
+    assert len(prompt) < 40000                                    # still cut: the interview log gives way first

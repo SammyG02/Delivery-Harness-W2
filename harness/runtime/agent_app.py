@@ -483,7 +483,27 @@ deduction for a missing part, a window, a cap), decide it yourself on the custom
 
 {change_notices()}{_done_by_code()}
 MOLD (YAML):
-{yaml.safe_dump(MOLD, sort_keys=False, allow_unicode=True)[:24000]}"""
+{_mold_text()}"""
+
+
+MOLD_CHARS = 24000
+
+
+def _mold_text() -> str:
+    """The mold for the prompt, cut to MOLD_CHARS. Real molds are already longer (25,000 on 14 Dec), and the cut used to
+    take their end: the policy versions and change orders. Now the interview log gives way first; the policy and the
+    changes are never cut."""
+    def dump(x: dict[str, Any]) -> str:
+        return yaml.safe_dump(x, sort_keys=False, allow_unicode=True) if x else ""
+    full = dump(MOLD)
+    if len(full) <= MOLD_CHARS:
+        return full
+    keep = {k: MOLD[k] for k in ("policy", "changes") if k in MOLD}
+    rest = {k: v for k, v in MOLD.items() if k not in keep and k != "conversation_log"}
+    if "conversation_log" in MOLD:
+        rest["conversation_log"] = MOLD["conversation_log"]
+    tail = dump(keep)
+    return dump(rest)[:max(0, MOLD_CHARS - len(tail))] + "\n" + tail
 
 
 def _find_approval_ctx(payload: dict[str, Any]) -> dict[str, Any] | None:
