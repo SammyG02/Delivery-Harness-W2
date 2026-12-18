@@ -91,3 +91,16 @@ def test_a_safe_build_made_before_a_failure_is_shipped_instead_of_the_general_ap
     assert staging == tmp_path / "b1" and info["shipped_best"] and shipped == [38]
     staging, info = asyncio.run(orders._salvage({"order_id": "o1"}, "p", {}, {"error": "x"}, "", {}, {}))
     assert staging is None and info == {"error": "x"}                                          # nothing safe: as before
+
+
+def test_a_world_reply_with_new_envelope_keys_is_still_opened():
+    """18 Dec 10:55: Sim Hours added "scoring" to every reply. The envelope was no longer opened: the view showed no
+    people (0 questions), no scenario and no phase limit, and every record reached the app still wrapped."""
+    from harness.world import unwrap_envelope
+    reply = {"ok": True, "data": {"personas": [{"id": "sam"}], "run": {}}, "error": None, "grade": {}, "scoring": {}}
+    assert unwrap_envelope(reply) == ({"personas": [{"id": "sam"}], "run": {}}, None)
+    err = {"ok": False, "data": None, "error": {"code": "run_ended", "message": "the run has ended"}, "scoring": {}}
+    assert unwrap_envelope(err) == (None, "run_ended: the run has ended")
+    record = {"ok": True, "refund_id": "rf_1", "status": "pending"}          # a record, not an envelope
+    assert unwrap_envelope(record) == (record, None)
+    assert orders.unwrap_view(reply)["personas"] == [{"id": "sam"}]

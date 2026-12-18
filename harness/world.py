@@ -137,7 +137,8 @@ def unwrap_envelope(data: Any) -> tuple[Any, str | None]:
     """The real Sim Hours world answers every tool as {"ok", "data", "error", "grade"} (16 Dec: view, helpdesk_*,
     payments_*, teamchat_*, mark_build_complete). Returns (data, None) when ok, (None, error text) when not.
     Anything else (our fake world, other servers) is returned as it is."""
-    if isinstance(data, dict) and "ok" in data and set(data) <= ENVELOPE_KEYS and ("data" in data or "error" in data):
+    # extra keys do not matter (18 Dec: Sim Hours added "scoring"); "ok" with "data" or "error" is the envelope
+    if isinstance(data, dict) and isinstance(data.get("ok"), bool) and ("data" in data or "error" in data):
         if data.get("ok") is False:
             e = data.get("error")
             if isinstance(e, dict):
