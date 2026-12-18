@@ -112,3 +112,23 @@ def test_the_real_agent_can_be_loaded_inside_the_app(tmp_path):
     assert p.stdout.strip() == "None", p.stderr[-800:]
     from harness.factory import smoke
     assert '"APP_BACKUP": "0"' in open(smoke.__file__).read()
+
+
+def test_a_crash_on_an_approval_that_changed_nothing_is_not_saved_as_done(server, monkeypatch):
+    """18 Dec: the crash was saved as the approval's answer, so the webhook's second copy could not try again."""
+    tries = []
+
+    async def handle(ctx):
+        tries.append(1)
+        if len(tries) == 1:
+            raise KeyError("ticket_number")                       # crashes before changing anything
+        return ctx.result("handled", "refund made")
+    srv, _ = server(handle)
+    monkeypatch.setattr(srv, "_backup", lambda: None)             # no backup agent to rescue it
+    dec = {"kind": "approval.decided", "virtual_now": "2026-12-14T11:00:00Z",
+           "payload": {"approval_id": "ap-3", "decision": "approved"}}
+    first = asyncio.run(srv.handle_delivery({"request_id": "wh:1", **dec}))
+    second = asyncio.run(srv.handle_delivery({"request_id": "poll:ap-3", **dec}))
+    assert first["status"] == "rejected" and second["status"] == "handled" and len(tries) == 2
+    third = asyncio.run(srv.handle_delivery({"request_id": "wh:2", **dec}))
+    assert "already handled" in third["summary"] and len(tries) == 2

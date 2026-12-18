@@ -110,6 +110,7 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
         await _load_tools()
     ctx = Ctx(product_id=PRODUCT, version=VERSION, delivery=body, mold=MOLD, world=WORLD, state=STATE,
               reader_models=READER)
+    crashed = False
     try:
         res = await handlers.handle(ctx)
         if not isinstance(res, dict) or res.get("status") not in ("handled", "deferred", "rejected"):
@@ -122,16 +123,20 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
                "retryable": e.transient}
         _issue("world", body, str(e))
         if not e.transient:   # the world refused a call the app made wrongly: the same as a crash
+            crashed = True
             res = await _rescue(body, ctx, res)
     except Exception as e:
         res = {"status": "rejected", "summary": f"app error ({type(e).__name__}); not handled"}
         _issue("error", body, traceback.format_exc()[-2000:])
+        crashed = True
         res = await _rescue(body, ctx, res)
     records.append(f"deliveries/app-{PRODUCT}.jsonl", {"at": records.now_iso(), "version": VERSION,
                                                        "request_id": body.get("request_id"),
                                                        "kind": body.get("kind"), "result": res,
                                                        "effects": ctx.effects})
-    if aid and not res.get("retryable"):
+    # a crash that changed nothing and was not rescued is not the approval's answer: another copy may try again
+    unanswered = crashed and not ctx.effects and res.get("status") == "rejected"
+    if aid and not res.get("retryable") and not unanswered:
         STATE.put(f"approval-done:{aid}", res)
     return res
 
