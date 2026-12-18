@@ -324,6 +324,17 @@ async def _ship_best(order: dict[str, Any], product_id: str, best_ship: tuple[in
     return None
 
 
+async def _salvage(order: dict[str, Any], product_id: str, keep: dict[str, Any], info: dict[str, Any], brief: str,
+                   samples: dict[str, Any] | None, mold: dict[str, Any]) -> tuple[Path | None, dict[str, Any]]:
+    """After a failure in the build loop: the best safe build of an earlier round, if it still passes the practice run,
+    instead of the general app. (None, info) when there is none."""
+    if keep.get("best_ship"):
+        shipped = await _ship_best(order, product_id, keep["best_ship"], info, brief, samples, mold)
+        if shipped:
+            return shipped
+    return None, info
+
+
 def _runs_built_app(version_dir: Path) -> bool:
     """What a version runs is what its app.json says, not which files it holds: after a runtime fallback the
     repo still keeps the last built app's files, but the version runs the generic runtime."""
@@ -567,6 +578,8 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     issues: list[dict[str, Any]] = []
     staging: Path | None = None
     info: dict[str, Any] = {}
+    keep: dict[str, Any] = {}       # the best safe build so far, kept even if a later round fails
+    shapes: dict[str, Any] = {}
     try:
         if is_contract_check(view):   # the check asks for a stub release: no plan, checks or build
             raise RuntimeError("build skipped: Sim Hours' contract check asks for a stub release")
@@ -605,11 +618,12 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
         # implement + gate
         staging, info = await _build_and_gate(order, product_id, mold, tools, issues, None, checks_sha, repo,
                                               repeat_money=3, rounds=BUILD_ROUNDS, samples=shapes, brief=brief,
-                                              sample_sources=_sources(samples, shapes))
+                                              sample_sources=_sources(samples, shapes), keep=keep)
     except Exception as e:   # a model outage must not keep the run from reaching the shift
         info = {"error": f"{type(e).__name__}: {e}"[:300]}
         records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "build_pipeline_failed",
                                                "order_id": order["order_id"], "error": traceback.format_exc()[-3000:]})
+        staging, info = await _salvage(order, product_id, keep, info, brief, shapes, mold)
     if staging is None and ON_GATE_FAIL != "runtime":
         raise RuntimeError(f"no build passed the gate ({info.get('gate') or info.get('error')})")
     title = "Initial release" if staging else \

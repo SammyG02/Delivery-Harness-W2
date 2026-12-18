@@ -74,3 +74,20 @@ def test_the_contract_check_scenario_is_told_apart_from_a_real_client():
     assert not orders.is_contract_check({"scenario": {"id": "larkspur-pantry", "title": "Larkspur Pantry box desk"}})
     assert not orders.is_contract_check({"scenario": {"id": "halden-trail"}})
     assert not orders.is_contract_check({}) and not orders.is_contract_check(None)
+
+
+def test_a_safe_build_made_before_a_failure_is_shipped_instead_of_the_general_app(monkeypatch, tmp_path):
+    """A model outage or the request cap in a later round used to lose the best safe build of an earlier one: the
+    error left the build loop, and the general app went out (no gate, close to the no-app agent)."""
+    import asyncio
+    shipped = []
+
+    async def ship_best(order, product_id, best_ship, info, brief, samples, mold):
+        shipped.append(best_ship[0])
+        return best_ship[1], {**info, "shipped_best": True}
+    monkeypatch.setattr(orders, "_ship_best", ship_best)
+    keep = {"best_ship": (38, tmp_path / "b1", {"gate": "38/41"})}
+    staging, info = asyncio.run(orders._salvage({"order_id": "o1"}, "p", keep, {"error": "BudgetStop"}, "", {}, {}))
+    assert staging == tmp_path / "b1" and info["shipped_best"] and shipped == [38]
+    staging, info = asyncio.run(orders._salvage({"order_id": "o1"}, "p", {}, {"error": "x"}, "", {}, {}))
+    assert staging is None and info == {"error": "x"}                                          # nothing safe: as before
