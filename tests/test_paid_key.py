@@ -1,0 +1,78 @@
+"""Two OpenRouter keys: the old one for free calls, a second one (OPENROUTER_PAID_API_KEY, 10 Academy's $3/week key)
+for paid calls. No real model is called: OpenRouter is a stand-in server on this machine."""
+import asyncio
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+from harness.models import llm
+
+OK = {"choices": [{"message": {"role": "assistant", "content": "hi"}, "finish_reason": "stop"}],
+      "usage": {"prompt_tokens": 10, "completion_tokens": 2, "cost": 0.0001}}
+DAY_LIMIT = {"error": {"message": "Rate limit exceeded: free-models-per-day"}}
+
+
+@pytest.fixture
+def router(monkeypatch, tmp_path):
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+            H.seen.append((self.headers["Authorization"], body["model"]))
+            code, out = H.replies.pop(0)
+            data = json.dumps(out).encode()
+            self.send_response(code)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
+    H.seen, H.replies = [], []
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setenv("HARNESS_MODEL_PROFILE", "free")
+    monkeypatch.setenv("OPENROUTER_PAID_API_KEY", "paid-key")
+    monkeypatch.setattr(llm.config, "DATA", tmp_path)
+    monkeypatch.setattr(llm, "PAID_FALLBACK_USD", 2.8)
+    monkeypatch.setattr(llm, "PAID_FROM_START", False)
+    monkeypatch.setattr(llm, "take_request", lambda *a, **k: 1)
+    monkeypatch.setattr(llm, "_cooldown", {})
+    monkeypatch.setattr(llm, "_gates", {})
+    H.endpoint = llm.Endpoint("openrouter", f"http://127.0.0.1:{srv.server_port}", "old-key", free_only=True, rpm=600)
+    yield H
+    srv.shutdown()
+
+
+def ask(router):
+    return asyncio.run(llm.chat([{"role": "user", "content": "go"}], purpose="runtime.deliver",
+                                models=["m/x:free"], timeout_s=20, endpoint=router.endpoint))
+
+
+def test_free_calls_use_the_old_key(router):
+    router.replies += [(200, OK)]
+    ask(router)
+    assert router.seen == [("Bearer old-key", "m/x:free")]
+
+
+def test_paid_calls_use_the_paid_key(router, monkeypatch):
+    monkeypatch.setattr(llm, "PAID_FROM_START", True)
+    router.replies += [(200, OK)]
+    ask(router)
+    assert router.seen == [("Bearer paid-key", "m/x")]
+
+
+def test_after_the_free_day_limit_the_switch_uses_the_paid_key(router):
+    router.replies += [(429, DAY_LIMIT), (200, OK)]
+    ask(router)
+    assert router.seen == [("Bearer old-key", "m/x:free"), ("Bearer paid-key", "m/x")]
+
+
+def test_without_a_paid_key_paid_calls_keep_the_old_key(router, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_PAID_API_KEY")
+    monkeypatch.setattr(llm, "PAID_FROM_START", True)
+    router.replies += [(200, OK)]
+    ask(router)
+    assert router.seen == [("Bearer old-key", "m/x")]

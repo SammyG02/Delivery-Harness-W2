@@ -326,6 +326,14 @@ def _paid_update(on: bool = False, add: float = 0.0) -> float:
         con.close()
 
 
+def _key_for(ep: Endpoint, paid: bool) -> str:
+    """Paid OpenRouter calls go out with OPENROUTER_PAID_API_KEY when it is set (10 Academy's $3/week key, 18 Dec), so
+    the old key keeps its free daily allowance for free calls. Without it, every call uses the endpoint's own key."""
+    if paid and ep.name == "openrouter":
+        return config.env("OPENROUTER_PAID_API_KEY") or ep.api_key
+    return ep.api_key
+
+
 def paid_models(models: list[str]) -> list[str]:
     out: list[str] = []
     for m in models:
@@ -435,7 +443,8 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                     else:
                         resp = await client.post(
                             f"{ep.base_url}/chat/completions",
-                            headers={"Authorization": f"Bearer {ep.api_key}", "Content-Type": "application/json",
+                            headers={"Authorization": f"Bearer {_key_for(ep, paid)}",
+                                     "Content-Type": "application/json",
                                      "X-Title": config.NAME},
                             json={**body_base, "model": model}, timeout=max(1.0, remaining))
                     status = resp.status_code
