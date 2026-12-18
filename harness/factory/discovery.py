@@ -376,6 +376,15 @@ def _money_values(x: Any, out: list[Any], key: str = "") -> list[Any]:
     return out
 
 
+_CENTS = re.compile(r"\b(in (us |usd |eur |gbp )?cents|minor units|amounts? (are )?(in|as) cents)\b", re.I)
+_DENIED = re.compile(r"(\b(not|never|rather than|instead of)|n't)\W*(\w+\W+)?$", re.I)
+
+
+def _says_cents(text: str) -> bool:
+    """The text says amounts are in cents; "in dollars, not in cents" says the opposite."""
+    return any(not _DENIED.search(text[max(0, m.start() - 30):m.start()]) for m in _CENTS.finditer(text))
+
+
 def settle_money(mold: dict[str, Any], brief: str, samples: dict[str, Any],
                  tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Decide how the world's tools count money, from evidence, in code: Halden Trail's world counts US cents
@@ -384,10 +393,9 @@ def settle_money(mold: dict[str, Any], brief: str, samples: dict[str, Any],
     mold's own answer stays, else "currency" as a marked default."""
     m = dict(mold.get("money") or {}) if isinstance(mold.get("money"), dict) else {}
     vals = _money_values(samples, [])
-    pattern = r"\b(in (us |usd |eur |gbp )?cents|minor units|amounts? (are )?(in|as) cents)\b"
-    says_cents = re.search(pattern, brief or "", re.I)
+    says_cents = _says_cents(brief or "")
     # the Halden world says it in the payments component itself ("... return labels, in minor units")
-    tool_says = next((t["name"] for t in tools or [] if re.search(pattern, t.get("description") or "", re.I)), None)
+    tool_says = next((t["name"] for t in tools or [] if _says_cents(t.get("description") or "")), None)
     if says_cents:
         m.update(unit="cents", source="brief", default=False, reason="the world's brief says amounts are in cents")
     elif tool_says:
