@@ -111,6 +111,13 @@ def time_left_s(product_id: str, now: float | None = None) -> float | None:
     return t.timestamp() - (time.time() if now is None else now)
 
 
+def is_contract_check(view: Any) -> bool:
+    """Sim Hours' contract check: it tests the front door and asks for a stub release ("call mark_build_complete with a
+    stub release"); a build there only spends the day's requests and risks its 1-hour phase (18 Dec: score 0)."""
+    scenario = (view or {}).get("scenario") if isinstance(view, dict) else None
+    return isinstance(scenario, dict) and scenario.get("id") == "factory-contract-check"
+
+
 def phase_ends_at(view: Any, started: str) -> str | None:
     """When Sim Hours closes the order phase (ISO, UTC): the time the order arrived plus the phase's real limit, which
     the world's view gives as run.phase.real_limit_s (contract check 3,600 s, Halden 21,600 s). The release must come
@@ -561,6 +568,8 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     staging: Path | None = None
     info: dict[str, Any] = {}
     try:
+        if is_contract_check(view):   # the check asks for a stub release: no plan, checks or build
+            raise RuntimeError("build skipped: Sim Hours' contract check asks for a stub release")
         if config.env("HARNESS_SKIP_BUILD") == "1":
             # test runs (Sim Hours' factory-contract-check): the whole contract path runs, but no plan, checks or
             # build, so a 5-minute check does not spend an hour and hundreds of the day's model requests

@@ -65,3 +65,10 @@ def test_writing_the_checks_leaves_time_for_a_round_and_the_gate(monkeypatch):
     assert abs(orders.examine_time_s("p") - (left - orders.MIN_BUILD_ROUND_S - orders.GATE_S)) < 5
     _product(monkeypatch, {})
     assert orders.examine_time_s("p") is None
+
+
+def test_the_contract_check_scenario_is_told_apart_from_a_real_client():
+    assert orders.is_contract_check({"scenario": {"id": "factory-contract-check", "title": "Factory contract check"}})
+    assert not orders.is_contract_check({"scenario": {"id": "larkspur-pantry", "title": "Larkspur Pantry box desk"}})
+    assert not orders.is_contract_check({"scenario": {"id": "halden-trail"}})
+    assert not orders.is_contract_check({}) and not orders.is_contract_check(None)
