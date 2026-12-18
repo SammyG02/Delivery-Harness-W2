@@ -189,6 +189,7 @@ async def write_checks(product_id: str, product_repo: str, mold: dict[str, Any],
     sem = asyncio.Semaphore(CONCURRENCY)
     specs = payload_specs(mold)
     changing = {t["name"] for t in tools if "idempotency_key" in ((t.get("inputSchema") or {}).get("properties") or {})}
+    money_tools = set((mold.get("guards") or {}).get("money_tools") or [])
 
     async def examine(rule: dict[str, Any], retry: bool) -> list[dict[str, Any]]:
         rid = rule.get("id")
@@ -215,6 +216,7 @@ Interview transcript (what the people said):
 {"Your previous checks for this rule were rejected: " + "; ".join(notes.get(rid, [])[:4]) + ". Fix that." if notes.get(rid) else ""}
 
 {review.REASONING_RULES}
+{review.deductions_text(mold)}
 - Fill "working" first, with every rule that applies (fees included); then write the expected result from it.
 - Delivery statuses. {review.STATUS_MEANING}
 
@@ -245,7 +247,10 @@ Reply with JSON only, in this shape:
                     continue
                 problems = format_problems(c) + fixture_shape_problems(c, samples) + payload_problems(c, specs) + \
                     money_unit_problems(c, mold) + tool_problems(c, {t["name"] for t in tools}) + \
-                    approval_fixture_problems(c, changing)   # adds a missing approval answer; names a wrong one
+                    approval_fixture_problems(c, changing) + \
+                    review.deduction_problems(c, mold, money_tools)
+                # approval_fixture_problems adds a missing approval answer and names a wrong one;
+                # deduction_problems: a whole amount paid must say why no fee or deduction applies
                 if problems and not retry:
                     notes.setdefault(rule.get("id"), []).extend(problems)
                     continue        # rejected: retried once in the second pass with the problems named

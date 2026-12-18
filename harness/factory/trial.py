@@ -70,7 +70,8 @@ class _Stub:
 
     def wrap(self, ctx: Any, seen: dict[str, Any] | None = None) -> None:   # a stub never fails: nothing to flag
         async def read(text: str, fields: dict[str, Any], instructions: str = "") -> dict[str, Any] | None:
-            return self.returns
+            from harness.apphost.reading import fit_reading
+            return fit_reading(self.returns, fields)   # fitted as the live reader fits it
         ctx.read = read
 
 

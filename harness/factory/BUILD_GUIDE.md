@@ -66,6 +66,9 @@ Four small modules, so that no rule is lost and every case ends properly:
    which remedy is due, the amount (price basis, deductions, fees, bonuses, caps), and last whether the FINAL
    amount needs an approval. The decision lists the ids of every rule it used: not only the main one, also
    those for a fee, a deduction or an approval.
+   Use the record the ticket links to (its order, account or booking) as given. Check identification, or
+   match customer ids or emails, only when a rule asks for it: an extra check no rule names turns away
+   cases the client wants handled.
 3. `app/act.py`: carries a decision out (the calls below), and finishes a case after an approval.
 4. `app/handlers.py`: only dispatches by `ctx.kind`.
 

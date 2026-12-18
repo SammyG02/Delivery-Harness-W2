@@ -30,6 +30,7 @@ from typing import Any
 import yaml
 
 from harness.apphost.context import GuardError
+from harness.apphost.reading import fit_reading
 from harness.apphost.replay import ReplayWorld
 from harness.apphost.state import State
 from harness.apphost.testing import make_ctx
@@ -227,8 +228,8 @@ class ReaderCache:
         async def cached(text: str, fields: dict[str, Any], instructions: str = "") -> Any:
             k = hashlib.sha256(json.dumps([text, fields, instructions], sort_keys=True, default=str)
                                .encode()).hexdigest()[:32]
-            if k in self.data:
-                return self.data[k]
+            if k in self.data:   # a reading cached before fitting existed is fitted the same way as live
+                return fit_reading(self.data[k], fields)
             out = None
             for attempt in range(1 + READER_RETRIES):   # 17 Dec: 46 of 56 gate readings failed on network errors
                 if attempt:

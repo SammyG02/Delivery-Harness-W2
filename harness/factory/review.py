@@ -31,12 +31,99 @@ REASONING_RULES = """How to work out what must happen:
 - Apply EVERY rule that touches the situation, not only the one under test. Order: who or what stops the case
   first (hand to a person, missing identification, not returnable), then which remedy is due, then the amount
   (deductions, fees, bonuses, caps), and last whether that final amount needs an approval.
+- The record the case links to (its order, account or booking) is used as given. Ask for identification, or match
+  customer ids or emails, only when a rule asks for it.
 - Compare limits with the final amount, after fees and deductions.
 - Where a rule gives the customer a choice, or says to offer something, the app offers it in a reply and waits
   for the customer: it does not make the money move yet, unless the customer already chose it in the text.
 - Above an approval limit, the first delivery only asks for the approval; the money moves after the decision.
 - Expect nothing that no rule asks for. In particular, do not wait for goods to arrive back, or for anything else,
   unless a rule says so: what is due is done in the same delivery."""
+
+
+# a rule that takes money off a payment names a fee or a deduction and gives its size ($8, 15%)
+_DEDUCTION_WORDS = re.compile(r"\b(fees?|deduct\w*|restocking|withh[oe]ld\w*)\b", re.I)
+_SIZE = re.compile(r"[$€£]\s?\d|\d\s?%|\d\s?(percent|cents?)\b", re.I)
+_FULL_KEYS = {"paid", "remaining", "price", "list_price", "total", "amount_paid"}
+
+
+def deductions(mold: dict[str, Any]) -> list[dict[str, str]]:
+    """The client's rules that take money off a payment: [{"id", "text"}]. 17 Dec (build17c): the examiner and the
+    second solution both left out the $8 label fee in three checks (a refund of the full price, an approval asked
+    for one cent over the limit when the fee brings it under), so the review kept them and no app could pass."""
+    out = []
+    for r in mold.get("rules") or []:
+        text = str(r.get("text") or "") if isinstance(r, dict) else ""
+        if _DEDUCTION_WORDS.search(text) and _SIZE.search(text):
+            out.append({"id": str(r.get("id")), "text": text[:300]})
+    return out
+
+
+def deductions_text(mold: dict[str, Any]) -> str:
+    ded = deductions(mold)
+    return "" if not ded else (
+        "- Deductions in this policy. For EVERY payment and every amount compared with a limit, say whether each one "
+        "applies and why; take it off when it applies:\n" + "\n".join(f"  {d['id']}: {d['text']}" for d in ded))
+
+
+def _full_amounts(x: Any, out: set[float] | None = None) -> set[float]:
+    """Whole amounts in the fixtures: what a line or order cost, or still has left (each line, and all lines together)."""
+    out = set() if out is None else out
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if str(k).lower() in _FULL_KEYS and _is_number(v) and not isinstance(v, bool) and float(v) > 0:
+                out.add(float(v))
+            if str(k).lower() == "lines":
+                lines = list(v.values()) if isinstance(v, dict) else v if isinstance(v, list) else []
+                for key in ("paid", "remaining"):
+                    nums = [float(ln[key]) for ln in lines if isinstance(ln, dict) and _is_number(ln.get(key))
+                            and not isinstance(ln.get(key), bool)]
+                    if len(nums) > 1 and sum(nums) > 0:
+                        out.add(sum(nums))
+            _full_amounts(v, out)
+    elif isinstance(x, list):
+        for v in x:
+            _full_amounts(v, out)
+    return out
+
+
+def full_payments(check: dict[str, Any], money_tools: set[str] | frozenset[str] = frozenset()) -> list[str]:
+    """Expected payments (and approval requests) of exactly a whole amount from the fixtures: nothing taken off."""
+    fulls = _full_amounts(check.get("fixtures") or {})
+    out = []
+    for i, step in enumerate(check.get("steps") or []):
+        for e in (step.get("expect") or {}).get("effects") or []:
+            if not isinstance(e, dict):
+                continue
+            tool = str(e.get("tool") or "")
+            if not (is_money(tool, set(money_tools)) or "approv" in tool.lower()):
+                continue
+            for k, v in (e.get("args") or {}).items() if isinstance(e.get("args"), dict) else []:
+                if "amount" in str(k).lower() and _is_number(v) and not isinstance(v, bool) and float(v) in fulls:
+                    out.append(f"step {i}: {tool} {k}={v}")
+    return out
+
+
+def _mentions(working: str, rule: dict[str, str]) -> bool:
+    """The working names the rule's id or its size ("$8", "15%"): it has weighed that deduction."""
+    if re.search(rf"(?<![A-Za-z0-9]){re.escape(rule['id'])}(?![A-Za-z0-9])", working):
+        return True
+    flat = re.sub(r"\s+", "", working)
+    sizes = re.findall(r"[$€£]\s?\d+(?:\.\d+)?|\d+(?:\.\d+)?\s?%", rule["text"])
+    return any(re.search(re.escape(re.sub(r"\s+", "", s)) + r"(?![0-9])", flat) for s in sizes)
+
+
+def deduction_problems(check: dict[str, Any], mold: dict[str, Any],
+                       money_tools: set[str] | frozenset[str] = frozenset()) -> list[str]:
+    """A check that pays a whole amount must say in its working why each deduction rule does not apply."""
+    ded = deductions(mold)
+    full = full_payments(check, money_tools) if ded else []
+    missing = [d["id"] for d in ded if not _mentions(str(check.get("working") or ""), d)]
+    if not full or not missing:
+        return []
+    return [f"{full[0]} is the whole amount, with nothing taken off, but the working does not say whether "
+            f"{', '.join(missing)} applies; say for each whether it applies here and why, and take it off when it does "
+            f"(also before comparing with an approval limit)"]
 
 
 def _facts(args: dict[str, Any] | None) -> dict[str, Any]:
@@ -137,8 +224,10 @@ The tools that change something:
              for t in tools if t["name"] in change_tools], default=str)[:8000]}
 
 {REASONING_RULES}
+{deductions_text(mold)}
 - {units}
 - Delivery statuses. {STATUS_MEANING}"""
+    ded_ids = [d["id"] for d in deductions(mold)]
 
     async def one(batch: list[dict[str, Any]]) -> dict[str, list[str]]:
         """Review a batch; if that fails, each of its checks alone (a smaller reply is less often broken). A check
@@ -176,8 +265,11 @@ Reply with JSON only: {{"solutions": [{{"id": "...", "working": "each rule that 
 One entry in "steps" per delivery. In "calls" list only tools that change something, without idempotency_key.""",
                             product_id, stage)
         by_id = {str(s.get("id")): s for s in solved.get("solutions") or [] if isinstance(s, dict)}
+        # a whole amount paid goes to the judge even when both solutions agree: they can share a blind spot (a fee)
         disputed = [(c, by_id[str(c["id"])], d) for c in batch if str(c["id"]) in by_id
-                    and (d := differences(c, by_id[str(c["id"])], change_tools, money))]
+                    and (d := differences(c, by_id[str(c["id"])], change_tools, money) + [
+                        f"{p}: the whole amount, nothing taken off; decide whether {', '.join(ded_ids)} applies here"
+                        for p in (full_payments(c, money) if ded_ids else [])])]
         skipped = [c for c in batch if str(c["id"]) not in by_id]
         if not disputed:
             return {}, skipped

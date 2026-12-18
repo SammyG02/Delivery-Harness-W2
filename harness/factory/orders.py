@@ -25,7 +25,7 @@ from harness.core import config, records, store
 from harness.factory import builder, discovery, examiner, explorer, gate, planner, smoke
 from harness.forge import make_forge, slug
 from harness.models import routing
-from harness.world import World
+from harness.world import World, WorldError
 
 FORGE = make_forge()   # GitHub (the harness's App) when configured, else local git
 APPHOST = {"cmd": ["{python}", "-m", "harness.apphost.server"], "kind": "built-app"}
@@ -40,6 +40,12 @@ ON_GATE_FAIL = config.env("HARNESS_ON_GATE_FAIL", "runtime")
 # Halden run (16 Dec): the change took 27 min and the run ended 14 s into its deploy. When the time is up, the
 # live code ships with the change's new policy values (apps read ctx.policy at run time), disclosed as ungated.
 CHANGE_CAP_S = float(config.env("HARNESS_CHANGE_CAP_S", "840"))
+# The calls that tell Sim Hours a version is live (mark_build_complete, report_change_live) keep trying through a
+# platform outage: a peer harness saw seven 502s and then "internal ... try again" at go-live, past a one-minute retry.
+# Without this call the release does not count, so waiting is never worse than giving up.
+GO_LIVE_RETRY_S = float(config.env("HARNESS_GO_LIVE_RETRY_S", "600"))
+GO_LIVE_MAX_WAIT_S = 30.0
+_ALREADY = ("complete", "live", "reported", "marked")
 SHIP_AT_CAP_S = 120   # at the cap, the practice run of the best kept build still gets this long
 
 
@@ -174,6 +180,33 @@ def out_of_time(product_id: str) -> bool:
 def _next_version(product_id: str) -> str:
     released = [v for v in store.versions_of(product_id) if v.get("commit_sha")]
     return f"1.{len(released)}.0"
+
+
+async def _go_live(factory: World, tool: str, args: dict[str, Any], order_id: str) -> Any:
+    """`factory.call` for a go-live call, retried for up to GO_LIVE_RETRY_S on a temporary error (the world client's
+    own list, plus "internal"), waiting at most GO_LIVE_MAX_WAIT_S between tries. An answer saying it is already
+    done (an earlier try went through but its reply was lost) counts as success. Any other error is raised at once."""
+    deadline = time.monotonic() + GO_LIVE_RETRY_S
+    wait = 2.0
+    tries = 0
+    while True:
+        tries += 1
+        try:
+            return await factory.call(tool, args)
+        except WorldError as e:
+            msg = e.message.lower()
+            if "already" in msg and any(w in msg for w in _ALREADY):
+                records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "go_live_already_done",
+                                                       "order_id": order_id, "tool": tool, "tries": tries,
+                                                       "error": e.message[:300]})
+                return None
+            if not (e.transient or "internal" in msg) or time.monotonic() + wait > deadline:
+                raise
+            records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "go_live_retry",
+                                                   "order_id": order_id, "tool": tool, "tries": tries,
+                                                   "wait_s": wait, "error": e.message[:300]})
+            await asyncio.sleep(wait)
+            wait = min(wait * 2, GO_LIVE_MAX_WAIT_S)
 
 
 def _factory_world(order: dict[str, Any], product_id: str) -> World:
@@ -637,7 +670,8 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
                              f"{'built app' if staging else 'generic runtime fallback'}; "
                              f"gate {info.get('gate') or info.get('error')}; "
                              f"{len(conv.log)} questions; mold v{mold.get('mold_version')}")
-    await factory.call("mark_build_complete", {"order_id": order["order_id"], "release": release})
+    await _go_live(factory, "mark_build_complete", {"order_id": order["order_id"], "release": release},
+                   order["order_id"])
     _record_release(order, release)
     _set(_key(order), "live", "live", "build complete; shift may start", release=release)
 
@@ -814,7 +848,7 @@ async def _change(order: dict[str, Any], product_id: str) -> None:
     live_report = {"order_id": order["order_id"], "version": version, "commit_sha": sha}
     if release.get("endpoints"):
         live_report["endpoints"] = release["endpoints"]
-    await factory.call("report_change_live", live_report)
+    await _go_live(factory, "report_change_live", live_report, order["order_id"])
     _ledger_stage(product_id, order, "switch", t0, "ok", commit=sha, note=f"{old} -> {version}")
     _record_release(order, release)
     _set(_key(order), "live", "live", f"change live as {version}", release=release)

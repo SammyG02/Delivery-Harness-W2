@@ -25,8 +25,10 @@ stages:
     models: [z-ai/glm-5.3:free, nvidia/nemotron-3.5-super-vl:free, google/gemma-4-31b-it:free]
   review:
     harness: delivery-harness examiner (second solution of every check)
-    # not the model that writes most checks (super-vl, while GLM is rate-limited)
-    models: [nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free]
+    # 18 Dec: a family different from the builder (ultra) and from the usual check writer (super-vl), so the two
+    # do not share a blind spot (build17c: both left out the $8 fee). GLM answered 45 of 77 calls since 16 Dec; a
+    # rate-limited model is cooled down and the chain falls back to nemotron. gemma: 0 of 23, left out.
+    models: [z-ai/glm-5.3:free, nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free]
   reader:
     harness: apphost reader
     models: [nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3.5-super-vl:free]
