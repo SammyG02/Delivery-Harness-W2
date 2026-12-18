@@ -139,3 +139,26 @@ def test_the_backup_approval_check_tries_again_after_a_failed_try(tmp_path):
     assert approval_poll.claim(state, "ap-1", now=1000)
     assert not approval_poll.claim(state, "ap-1", now=1010)              # someone is on it right now
     assert approval_poll.claim(state, "ap-1", now=1000 + approval_poll.RETRY_S + 1)   # that try failed: again
+
+
+def test_one_broken_product_does_not_stop_the_others_coming_back(monkeypatch):
+    import asyncio
+
+    from harness import deploy
+    products = [{"product_id": p, "live_version": "1.0.0", "data": {"world_url": "u", "app_token": "t"}}
+                for p in ("broken", "fine")]
+    monkeypatch.setattr(deploy.store, "all_products", lambda: products)
+    monkeypatch.setattr(deploy.store, "get_version", lambda p, v: {"port": 1, "app_dir": f"/nowhere/{p}"})
+    started = []
+
+    def start(pid, ver, app_dir, world_url, token):
+        if pid == "broken":
+            raise FileNotFoundError(app_dir)
+        started.append(pid)
+
+    async def wait_healthy(pid, ver):
+        return True
+    monkeypatch.setattr(deploy, "start", start)
+    monkeypatch.setattr(deploy, "wait_healthy", wait_healthy)
+    asyncio.run(deploy.restore())
+    assert started == ["fine"]

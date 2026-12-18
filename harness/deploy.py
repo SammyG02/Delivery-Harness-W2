@@ -161,8 +161,13 @@ async def restore() -> None:
                     continue
         except httpx.HTTPError:
             pass
-        start(p["product_id"], ver, Path(v["app_dir"]), data["world_url"], data["app_token"])
-        await wait_healthy(p["product_id"], ver)
+        try:   # one broken product must not keep the others from coming back
+            start(p["product_id"], ver, Path(v["app_dir"]), data["world_url"], data["app_token"])
+            await wait_healthy(p["product_id"], ver)
+        except Exception as e:
+            records.append("ledger/deployments.jsonl", {"at": records.now_iso(), "product": p["product_id"],
+                                                        "version": ver, "event": "restore_failed",
+                                                        "error": f"{type(e).__name__}: {e}"[:300]})
 
 
 def stop_all() -> None:
