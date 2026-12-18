@@ -86,7 +86,30 @@ def stated_approval_limit(text: str) -> float | None:
         lead = re.search(_MONEY.pattern + r"\s+$", text[:m.start()])
         limit = _limit_in(text, m.end(), end, lead.group(1) if lead else None)
         found = found if limit is None else limit
-    return found
+    return found if found is not None else _needs_approval_over(text)
+
+
+_NEEDS_APPROVAL = re.compile(r"\b(?:needs?|require[sd]?|must (?:get|have|be)|go(?:es)? to)\b[^.;\n]*\bapprov", re.I)
+_NOT = re.compile(r"\b(?:no longer|not|never|without)\b|n't\b", re.I)
+_OVER = re.compile(r"\b(?:over|above|more than|exceeding|greater than|in excess of)\s+$", re.I)
+_OR_MORE = re.compile(r"^\s*(?:or more|or above|and up|and above)\b", re.I)
+
+
+def _needs_approval_over(text: str) -> float | None:
+    """A limit said without the words "approval limit": "any refund over $150 now needs approval". Amounts that are
+    not a threshold ("the label fee goes up to $10") never count; "$150 or more" means $150 itself needs it too.
+    A sentence that says approval is no longer needed gives none; two thresholds give the lower one."""
+    found = []
+    for part in re.split(_SENTENCE_END, text or ""):
+        if not _NEEDS_APPROVAL.search(part) or _NOT.search(part):
+            continue
+        for m in _MONEY.finditer(part):
+            value = float(m.group(1).replace(",", ""))
+            if _OVER.search(part[:m.start()]):
+                found.append(value)
+            elif _OR_MORE.search(part[m.end():]):
+                found.append(round(value - 0.01, 2))
+    return min(found) if found else None
 
 
 def notices(state_dir: Path, mold: dict[str, Any]) -> list[dict[str, Any]]:

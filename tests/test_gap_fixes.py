@@ -9,7 +9,8 @@ from harness.apphost import change_rules
     ("Any refund over $150 now needs approval.", 150),
     ("From today, refunds above $150 require a manager's approval.", 150),
     ("Credits of more than $120 must get approval first.", 120),
-    ("Refunds of $150 or more need approval.", 150),
+    ("Refunds of $150 or more need approval.", 149.99),            # $150 itself needs it too: above 149.99
+    ("Refunds over $150 no longer need approval.", None),
     ("Any refund over $150 is fine, as always.", None),            # no approval said: no limit
     ("Refunds over $150 need approval and the label fee goes up to $10.", 150)])
 def test_a_limit_said_without_the_words_approval_limit(text, limit):
