@@ -8,7 +8,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY harness/ harness/
 COPY routing.yaml .
-RUN useradd --uid 10001 --create-home harness && mkdir -p /work && chown harness /work
+# /opt/harness too (not its code): without a work folder set, the harness writes var/ and its records there
+RUN useradd --uid 10001 --create-home harness && mkdir -p /work && chown harness /work /opt/harness
 USER harness
 ENV PORT=8080 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/harness
 EXPOSE 8080

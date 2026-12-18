@@ -175,3 +175,12 @@ def test_the_relay_ignores_an_extra_field_in_a_call():
     assert err is None
     _, err = asyncio.run(relay.handle({"kind": "call", "tool": "order_status", "arguments": {"trace_id": "t-1"}}))
     assert err == {"code": "bad_arguments"}                        # a missing required field is still refused
+
+
+def test_the_container_can_write_its_default_folders():
+    """Without a work folder set, the harness writes under /opt/harness (var/ and the records): the user it runs as
+    must own that folder, or it stops at once with permission denied."""
+    lines = (Path(__file__).parent.parent / "docker" / "Dockerfile").read_text().splitlines()
+    user_at = next(i for i, x in enumerate(lines) if x.startswith("USER harness"))
+    owns = [x for x in lines[:user_at] if "chown" in x and "/opt/harness" in x]
+    assert owns, "the harness user cannot write /opt/harness"
