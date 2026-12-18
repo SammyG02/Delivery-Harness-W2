@@ -116,3 +116,13 @@ def test_coverage_counts_only_checks_the_gate_runs(monkeypatch, tmp_path):
     cov = (tmp_path / "checks" / "repo-checks" / "COVERAGE.md").read_text()
     assert "- R1: 0 checks" in cov and "- R2: 0 checks" in cov and "- R3: 0 checks" in cov and "- R4: 1 checks" in cov
     assert "['R1', 'R2', 'R3']" in cov
+
+
+def test_a_second_line_keyed_by_its_id_is_not_an_unknown_field():
+    from harness.factory.explorer import shape_problems
+    sample = {"order_id": "HO-1", "lines": {"L1": {"sku": "TENT", "price": 172}}}
+    fixture = {"order_id": "HO-2", "lines": {"L1": {"sku": "MAT", "price": 40}, "L2": {"sku": "TENT", "price": 172}}}
+    assert shape_problems(fixture, sample) == []
+    wrong = {"order_id": "HO-2", "lines": {"L2": {"sku": "TENT", "colour": "red"}}}
+    assert any("colour" in p for p in shape_problems(wrong, sample))      # inside a line, names still count
+    assert shape_problems({"order_id": "x", "refund": 1}, sample)            # a made-up field is still caught

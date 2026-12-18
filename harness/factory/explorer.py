@@ -205,11 +205,24 @@ Reply with JSON only: {{"calls": [{{"tool": "...", "args": {{}}}}]}} (at most {M
     return samples
 
 
+_ID_KEY = re.compile(r"^[A-Za-z]{0,6}[-_]?\d+$")
+
+
+def _keyed_by_id(d: dict[str, Any]) -> bool:
+    """{"L1": {...}, "L2": {...}}: every key an id, every value a record."""
+    return bool(d) and all(_ID_KEY.match(str(k)) and isinstance(v, dict) for k, v in d.items())
+
+
 def shape_problems(fixture: Any, sample: Any, path: str = "") -> list[str]:
     """Field names in an examiner fixture that the real sample does not have (lenient: missing fields are
     fine, extra unknown ones are not). Looks one level into lists of objects."""
     probs: list[str] = []
-    if isinstance(fixture, dict) and isinstance(sample, dict):
+    if isinstance(fixture, dict) and isinstance(sample, dict) and _keyed_by_id(sample) and _keyed_by_id(fixture):
+        # records keyed by their own ids ({"L1": {...}}): another id (L2) is another record, not an unknown field
+        model = next(iter(sample.values()))
+        for k, v in fixture.items():
+            probs += shape_problems(v, sample.get(k, model), f"{path}.{k}" if path else k)
+    elif isinstance(fixture, dict) and isinstance(sample, dict):
         unknown = sorted(set(fixture) - set(sample))
         if unknown:
             probs.append(f"{path or 'response'} has fields the real data does not: {unknown} "
