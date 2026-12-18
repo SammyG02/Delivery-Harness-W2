@@ -108,6 +108,22 @@ def time_left_s(product_id: str, now: float | None = None) -> float | None:
     return t.timestamp() - (time.time() if now is None else now)
 
 
+def phase_ends_at(view: Any, started: str) -> str | None:
+    """When Sim Hours closes the order phase (ISO, UTC): the time the order arrived plus the phase's real limit, which
+    the world's view gives as run.phase.real_limit_s (contract check 3,600 s, Halden 21,600 s). The release must come
+    before it: on 18 Dec the contract check closed at 07:35 while the harness built on until 08:30 (score 0)."""
+    phase = ((view or {}).get("run") or {}).get("phase") if isinstance(view, dict) else None
+    if not isinstance(phase, dict) or phase.get("id") != "order" or not phase.get("real_limit_s") or not started:
+        return None
+    try:
+        t = datetime.fromisoformat(str(started).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=timezone.utc)
+        return datetime.fromtimestamp(t.timestamp() + float(phase["real_limit_s"]), timezone.utc).isoformat()
+    except (TypeError, ValueError):
+        return None
+
+
 def out_of_time(product_id: str) -> bool:
     """True when building on would leave too little time for the shift: release what we have instead."""
     left = time_left_s(product_id)
@@ -476,6 +492,12 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
     t0 = time.time()
     _set(_key(order), "discovering", "analyse")
     view = unwrap_view(await factory.call("view"))
+    ends = phase_ends_at(view, order.get("received_at") or records.now_iso())
+    if ends:   # every stage works to it (build_left_s)
+        store.update_product_data(product_id, phase_ends_at=ends)
+        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "order_phase_limit",
+                                               "order_id": order["order_id"], "product": product_id,
+                                               "phase_ends_at": ends})
     tools = await factory.list_tools()
     # what the world offers, kept as evidence and for the builder/examiner (shapes, schemas, the scenario brief)
     resources = await factory.list_resources()
