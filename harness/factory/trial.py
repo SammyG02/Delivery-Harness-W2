@@ -68,7 +68,7 @@ class _Stub:
     def __init__(self, returns: dict[str, Any] | None):
         self.returns = returns
 
-    def wrap(self, ctx: Any) -> None:
+    def wrap(self, ctx: Any, seen: dict[str, Any] | None = None) -> None:   # a stub never fails: nothing to flag
         async def read(text: str, fields: dict[str, Any], instructions: str = "") -> dict[str, Any] | None:
             return self.returns
         ctx.read = read

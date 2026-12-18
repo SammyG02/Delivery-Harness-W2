@@ -6,7 +6,9 @@ where the policy says to offer one). A wrong check can never be passed by a righ
 Per batch: (1) a model that did not write the checks gets only the situations (fixtures and deliveries) and the
 rules, and works out what the app must do; (2) code compares that with the expected result: tools, amounts, ids,
 statuses, never wording; (3) where they differ, the model sees both and says whether the check is right. A check
-that cannot be defended is dropped. If the review itself fails, the checks stay as they were (and that is logged).
+that cannot be defended is dropped. A batch whose review fails (or that the second solution partly leaves out) is
+reviewed again one check at a time; a check that still cannot be reviewed is marked "unreviewed" (logged): the gate
+runs it, but it cannot block a release on its own.
 """
 from __future__ import annotations
 
@@ -97,15 +99,26 @@ def _situation(check: dict[str, Any]) -> dict[str, Any]:
             "steps": [{"delivery": s.get("delivery")} for s in check.get("steps") or []]}
 
 
+ASK_TRIES = 2   # a long reply can be cut off or malformed: ask once more (the examiner does the same)
+
+
 async def _ask(prompt: str, product_id: str, stage: str) -> dict[str, Any]:
-    r = await llm.chat([{"role": "system", "content": "You apply written rules exactly. JSON only."},
-                        {"role": "user", "content": prompt}],
-                       purpose="examiner.review", product=product_id, stage=stage, max_tokens=16000,
-                       timeout_s=420, models=routing.route("review")["models"])
-    out = llm.parse_json(r.text)
-    if not isinstance(out, dict):
-        raise ValueError("review reply is not a JSON object")
-    return out
+    last: Exception | None = None
+    for _ in range(ASK_TRIES):
+        r = await llm.chat([{"role": "system", "content": "You apply written rules exactly. JSON only."},
+                            {"role": "user", "content": prompt}],
+                           purpose="examiner.review", product=product_id, stage=stage, max_tokens=16000,
+                           timeout_s=420, models=routing.route("review")["models"])
+        try:
+            if getattr(r, "finish_reason", None) == "length":
+                raise ValueError("review reply cut off at max_tokens")
+            out = llm.parse_json(r.text)
+            if not isinstance(out, dict):
+                raise ValueError("review reply is not a JSON object")
+            return out
+        except (ValueError, AttributeError, TypeError) as e:
+            last = e
+    raise last or ValueError("no review reply")
 
 
 async def review(checks: list[dict[str, Any]], mold: dict[str, Any], tools: list[dict[str, Any]], units: str,
@@ -128,9 +141,31 @@ The tools that change something:
 - Delivery statuses. {STATUS_MEANING}"""
 
     async def one(batch: list[dict[str, Any]]) -> dict[str, list[str]]:
+        """Review a batch; if that fails, each of its checks alone (a smaller reply is less often broken). A check
+        that still cannot be reviewed is marked "unreviewed": it is run, but it cannot block a release alone (gate.py).
+        17 Dec: two failed batches let four wrong money checks into the gate, and no build could ever pass."""
         async with sem:
             try:
-                solved = await _ask(f"""For each situation below, work out from the rules what the client's app must do.
+                bad, left = await judge(batch)
+                why = "the second solution left this check out"
+            except llm.BudgetStop:
+                raise
+            except Exception as e:   # noqa: BLE001
+                records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "checks_review_failed",
+                                                       "product": product_id, "checks": [c.get("id") for c in batch],
+                                                       "error": f"{type(e).__name__}: {e}"[:300]})
+                bad, left, why = {}, batch, f"review failed: {type(e).__name__}"
+        if len(batch) > 1:   # outside the semaphore: each single review takes its own slot
+            for part in await asyncio.gather(*(one([c]) for c in left)):
+                bad.update(part)
+        else:
+            for c in left:
+                c["unreviewed"] = why
+        return bad
+
+    async def judge(batch: list[dict[str, Any]]) -> tuple[dict[str, list[str]], list[dict[str, Any]]]:
+        """({check id: why it is wrong}, the checks the second solution left out: those were not reviewed)."""
+        solved = await _ask(f"""For each situation below, work out from the rules what the client's app must do.
 {context}
 
 Situations (a read tool without a fixture gives an unremarkable answer):
@@ -139,13 +174,14 @@ Situations (a read tool without a fixture gives an unremarkable answer):
 Reply with JSON only: {{"solutions": [{{"id": "...", "working": "each rule that applies and the amount, step by step",
  "steps": [{{"delivery_status": "handled", "calls": [{{"tool": "...", "args": {{}}}}]}}]}}]}}
 One entry in "steps" per delivery. In "calls" list only tools that change something, without idempotency_key.""",
-                                    product_id, stage)
-                by_id = {str(s.get("id")): s for s in solved.get("solutions") or [] if isinstance(s, dict)}
-                disputed = [(c, by_id[str(c["id"])], d) for c in batch if str(c["id"]) in by_id
-                            and (d := differences(c, by_id[str(c["id"])], change_tools, money))]
-                if not disputed:
-                    return {}
-                verdicts = await _ask(f"""Two people worked out what the client's app must do in the same situation and disagree.
+                            product_id, stage)
+        by_id = {str(s.get("id")): s for s in solved.get("solutions") or [] if isinstance(s, dict)}
+        disputed = [(c, by_id[str(c["id"])], d) for c in batch if str(c["id"]) in by_id
+                    and (d := differences(c, by_id[str(c["id"])], change_tools, money))]
+        skipped = [c for c in batch if str(c["id"]) not in by_id]
+        if not disputed:
+            return {}, skipped
+        verdicts = await _ask(f"""Two people worked out what the client's app must do in the same situation and disagree.
 Work each case out again from the rules, carefully, and say whether the CHECK's expected result is right.
 A check is a PART of the result: "effects" are calls that must be among those made, "forbid" are calls that must not
 be made. It is WRONG only when a listed call would not happen as written (another tool, amount, id or status), when a
@@ -160,24 +196,18 @@ Cases:
 
 Reply with JSON only: {{"verdicts": [{{"id": "...", "working": "the rules that apply and the amount, step by step",
  "check_is_right": true, "why": "one sentence; if the check is wrong, the right result"}}]}}""", product_id, stage)
-                ruled = {str(v.get("id")): v for v in verdicts.get("verdicts") or [] if isinstance(v, dict)}
-                bad: dict[str, list[str]] = {}
-                for c, _, d in disputed:
-                    v = ruled.get(str(c["id"])) or {}
-                    if v.get("check_is_right") is not True:
-                        bad[str(c["id"])] = [f"expected result judged wrong: {str(v.get('why') or 'no defence')[:300]}",
-                                             *d[:2]]
-                records.append("ledger/events.jsonl", {
-                    "at": records.now_iso(), "event": "checks_reviewed", "product": product_id,
-                    "checks": len(batch), "disputed": len(disputed), "dropped": sorted(bad)})
-                return bad
-            except llm.BudgetStop:
-                raise
-            except Exception as e:   # a review that fails drops nothing: the checks stay, unreviewed, and it is said
-                records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "checks_review_failed",
-                                                       "product": product_id, "checks": [c.get("id") for c in batch],
-                                                       "error": f"{type(e).__name__}: {e}"[:300]})
-                return {}
+        ruled = {str(v.get("id")): v for v in verdicts.get("verdicts") or [] if isinstance(v, dict)}
+        bad: dict[str, list[str]] = {}
+        for c, _, d in disputed:
+            v = ruled.get(str(c["id"])) or {}
+            if v.get("check_is_right") is not True:
+                bad[str(c["id"])] = [f"expected result judged wrong: {str(v.get('why') or 'no defence')[:300]}",
+                                     *d[:2]]
+        records.append("ledger/events.jsonl", {
+            "at": records.now_iso(), "event": "checks_reviewed", "product": product_id,
+            "checks": len(batch), "disputed": len(disputed), "dropped": sorted(bad),
+            "left_out": [c.get("id") for c in skipped]})
+        return bad, skipped
 
     out: dict[str, list[str]] = {}
     for part in await asyncio.gather(*(one(checks[i:i + BATCH]) for i in range(0, len(checks), BATCH))):

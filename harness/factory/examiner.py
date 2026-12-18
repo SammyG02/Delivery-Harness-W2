@@ -21,6 +21,7 @@ from typing import Any
 
 from harness.core import config, records
 from harness.factory import review
+from harness.factory.checkrun import approval_fixture_problems
 from harness.models import llm, routing
 from harness.forge import LocalForge, make_forge  # noqa: F401 (tests use LocalForge)
 
@@ -187,6 +188,7 @@ async def write_checks(product_id: str, product_repo: str, mold: dict[str, Any],
     notes: dict[str, list[str]] = {}   # rule id -> why its earlier checks were rejected
     sem = asyncio.Semaphore(CONCURRENCY)
     specs = payload_specs(mold)
+    changing = {t["name"] for t in tools if "idempotency_key" in ((t.get("inputSchema") or {}).get("properties") or {})}
 
     async def examine(rule: dict[str, Any], retry: bool) -> list[dict[str, Any]]:
         rid = rule.get("id")
@@ -242,7 +244,8 @@ Reply with JSON only, in this shape:
                 if not isinstance(c, dict) or not c.get("steps"):
                     continue
                 problems = format_problems(c) + fixture_shape_problems(c, samples) + payload_problems(c, specs) + \
-                    money_unit_problems(c, mold) + tool_problems(c, {t["name"] for t in tools})
+                    money_unit_problems(c, mold) + tool_problems(c, {t["name"] for t in tools}) + \
+                    approval_fixture_problems(c, changing)   # adds a missing approval answer; names a wrong one
                 if problems and not retry:
                     notes.setdefault(rule.get("id"), []).extend(problems)
                     continue        # rejected: retried once in the second pass with the problems named
@@ -390,7 +393,10 @@ def mark_practice(checks: list[dict[str, Any]]) -> None:
         if _in_use(c) and c.get("rules"):
             by_rule.setdefault(str(c["rules"][0]), []).append(c)
     for own in [v for v in by_rule.values() if len(v) >= 2][:PRACTICE_MAX]:
-        own[0]["practice"] = True
+        # a solved case teaches the builder its answer: never one the review could not look at
+        reviewed = [c for c in own if not c.get("unreviewed")]
+        if reviewed:
+            reviewed[0]["practice"] = True
 
 
 def practice(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -434,6 +440,8 @@ def save(product_repo: str, checks: list[dict[str, Any]], mold: dict[str, Any]) 
         f"\n\nRules without a check: {[r for r in all_rules if r not in covered]}\n"
         f"\nChecks set aside (wrong data shape or format; not run by the gate): "
         f"{[c['id'] for c in checks if c.get('shape_mismatch') or c.get('set_aside')]}\n"
+        f"\nChecks the review could not look at (run, but they cannot block a release on their own): "
+        f"{[c['id'] for c in checks if c.get('unreviewed')]}\n"
         f"\nOpen practice cases (shown to the builder; never counted by the gate): "
         f"{[c['id'] for c in checks if c.get('practice')]}\n"
         f"\nRules judged not checkable from outside (no check written; reason): "

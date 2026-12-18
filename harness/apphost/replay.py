@@ -40,7 +40,9 @@ class ReplayWorld:
             return self._keys[key]
         out = self._match(tool, args)
         if isinstance(out, dict) and "error" in out and len(out) == 1:
-            raise WorldError(tool, str(out["error"]), transient="503" in str(out["error"]))
+            err = WorldError(tool, str(out["error"]), transient="503" in str(out["error"]))
+            err.scripted = True   # the world itself answered with this error (not a wrong call by the app)
+            raise err
         if key:
             self._keys[key] = out
             self.effects.append({"tool": tool, "args": args})

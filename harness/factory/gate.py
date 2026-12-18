@@ -77,8 +77,11 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
     except (FileNotFoundError, json.JSONDecodeError) as e:
         data = {"import_error": f"check run failed: {type(e).__name__} ({mode}) {iso.output[-300:]}", "results": []}
     results = data.get("results", [])
-    money = [r for r in results if r["money"]]
-    other = [r for r in results if not r["money"]]
+    # a money check the second-solution review could not look at (its review failed) does not block on its own:
+    # 17 Dec, two failed review batches let four wrong money checks through and no build could pass. It still
+    # counts in the share of other checks.
+    money = [r for r in results if r["money"] and not r.get("unreviewed")]
+    other = [r for r in results if not (r["money"] and not r.get("unreviewed"))]
     money_failed = [r["id"] for r in money if not r["ok"]]
     other_rate = (sum(r["ok"] for r in other) / len(other)) if other else 1.0
     not_run = sum(1 for r in results if r.get("not_run"))
@@ -92,6 +95,8 @@ def run(product_id: str, version: str, app_dir: Path, checks_file: Path, tools_f
         "money_checks": len(money), "money_failed": money_failed, "other_pass_rate": round(other_rate, 3),
         "repeat_money": repeat_money, "import_error": data.get("import_error"), "isolation": mode,
         "complete": complete, "not_run": not_run, "reader_calls": data.get("reader_calls"),
+        "reader_failures": data.get("reader_failures"),
+        "unreviewed_failed": [r["id"] for r in results if r.get("unreviewed") and not r["ok"]],
         "failed": [{"id": r["id"], "rules": r["rules"], "problems": r["problems"][:3]} for r in results if not r["ok"]]})
     failed = [r for r in results if not r["ok"]]
     ship_best_ok = (bool(results) and complete and not data.get("import_error")
@@ -121,12 +126,16 @@ def _feedback(results: list[dict[str, Any]], import_error: str | None) -> str:
             if p not in groups.setdefault(rules, []) and len(groups[rules]) < FEEDBACK_PER_RULE:
                 groups[rules].append(p)
     passed = sum(1 for r in results if r["ok"])
-    not_run = sum(1 for r in results if r.get("not_run"))
+    unjudged = sum(1 for r in results if r.get("not_run") and r.get("reader_down"))
+    not_run = sum(1 for r in results if r.get("not_run")) - unjudged
     lines = ["# Gate findings", "", (f"{passed} of {len(results)} checks passed. These behaviours did not match "
                                       "the client's rules (most failures first):"), ""]
     if not_run:
         lines[2] += (f" ({not_run} checks could not be run in time: make each delivery finish quickly and call "
                      f"ctx.read at most once per delivery.)")
+    if unjudged:
+        lines[2] += (f" ({unjudged} checks could not be judged because the reader model was unavailable; that is "
+                     f"not a fault of the app, which correctly took its model-down path.)")
     for rules in sorted(groups, key=lambda k: -failed[k]):
         lines.append(f"## {rules} ({failed[rules]} failing)")
         lines += [f"- {p[:600]}" for p in groups[rules]]
