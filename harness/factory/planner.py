@@ -127,7 +127,9 @@ async def plan_change(product_id: str, mold: dict[str, Any], change_text: str, e
                       ) -> dict[str, Any]:
     """Decide how to ship a change. Returns {"kind": "params" | "logic", "params": {...changed values...},
     "new_params": {...}, "rules_changed": [...], "issue": {"title", "body"}}."""
-    current = ((mold.get("policy") or {}).get("versions") or [{}])[-1].get("params", {})
+    current: dict[str, Any] = {}   # every version in order: a change stores only what it changed
+    for v in (mold.get("policy") or {}).get("versions") or []:
+        current.update((v or {}).get("params") or {})
     prompt = f"""A client sent a change order for a live app. Current policy values (code reads these by name):
 {json.dumps(current, ensure_ascii=False)}
 

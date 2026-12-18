@@ -42,3 +42,27 @@ def test_written_clauses_leave_room_for_follow_up_questions(monkeypatch, tmp_pat
     follow_ups = [q for _, q in w.asked if q.startswith("Follow-up")]
     assert clause_qs, "clauses are still asked"
     assert len(follow_ups) >= discovery.FOLLOW_UP_RESERVE - 5, (len(clause_qs), len(follow_ups))
+
+
+def _plan_change_prompt(monkeypatch, mold, reply='{"kind": "params", "params": {}}', finish="stop"):
+    import asyncio
+
+    from harness.factory import planner
+    seen = []
+
+    async def chat(messages, **k):
+        seen.append(messages[-1]["content"])
+        return type("R", (), {"text": reply, "finish_reason": finish})()
+    monkeypatch.setattr(planner.llm, "chat", chat)
+    out = asyncio.run(planner.plan_change("p", mold, "Raise the fee to $10.", "2026-12-16T00:00:00Z"))
+    return seen, out
+
+
+def test_a_second_change_sees_the_whole_policy(monkeypatch):
+    import json
+    mold = {"rules": [], "policy": {"versions": [
+        {"effective_from": None, "params": {"window_days": 30, "approval_limit": 250, "fee": 8}},
+        {"effective_from": "2026-12-15T00:00:00Z", "params": {"approval_limit": 150}}]}}
+    seen, _ = _plan_change_prompt(monkeypatch, mold)
+    line = seen[0].split("\n")[1]
+    assert json.loads(line) == {"window_days": 30, "approval_limit": 150, "fee": 8}
