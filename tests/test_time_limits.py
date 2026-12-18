@@ -14,3 +14,29 @@ def test_the_order_phase_closing_time_is_read_from_the_view():
     assert orders.phase_ends_at({"run": {"phase": {"id": "acceptance", "real_limit_s": 600}}},
                                 "2026-12-18T06:34:51Z") is None                                    # another phase
     assert orders.phase_ends_at(_view(3600), "") is None
+
+
+def _product(monkeypatch, data, released=False):
+    monkeypatch.setattr(orders.store, "get_product", lambda pid: {"data": data})
+    monkeypatch.setattr(orders.store, "versions_of", lambda pid: [{"commit_sha": "abc"}] if released else [])
+
+
+def test_building_works_to_the_phase_limit_when_it_comes_first(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    iso = lambda m: (now + timedelta(minutes=m)).isoformat()                                   # noqa: E731
+    # the contract check: tokens for 120 minutes, but the phase closes after 60
+    _product(monkeypatch, {"expires_at": iso(120), "phase_ends_at": iso(60)})
+    left = orders.build_left_s("p")
+    assert abs(left - (60 * 60 - orders.PHASE_MARGIN_S)) < 5
+    assert orders.round_time_s("p") <= left - orders.GATE_S + 1
+    _product(monkeypatch, {"expires_at": iso(120), "phase_ends_at": iso(5)})
+    assert orders.out_of_time("p")                                                             # 5 minutes left
+    # Halden-like: a 6-hour phase but 2-hour tokens: the tokens decide
+    _product(monkeypatch, {"expires_at": iso(120), "phase_ends_at": iso(360)})
+    assert abs(orders.build_left_s("p") - (120 * 60 - orders.EXPIRY_MARGIN_S)) < 5
+    # after the first release the order phase is over: a change order is not held to it
+    _product(monkeypatch, {"expires_at": iso(120), "phase_ends_at": iso(-30)}, released=True)
+    assert not orders.out_of_time("p")
+    _product(monkeypatch, {})
+    assert orders.build_left_s("p") is None and not orders.out_of_time("p")

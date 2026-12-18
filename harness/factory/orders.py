@@ -85,13 +85,14 @@ EXPIRY_MARGIN_S = float(config.env("HARNESS_EXPIRY_MARGIN_S", "2400"))
 ROUND_S = 2400.0      # a build round's own limit
 GATE_S = 300.0        # kept after a round for the gate and the release
 MIN_ROUND_S = 120.0   # less than this left for a round: start none
+PHASE_MARGIN_S = 600.0   # kept before the order phase closes for the release itself (smoke run, deploy, mark complete)
 
 
 def round_time_s(product_id: str) -> float:
     """Time a build round may take: its own limit, or less when the run's tokens leave less before the shift needs
     them (18 Dec contract check: round 2 started 4 minutes before the cut-off and could run 40 minutes past it)."""
-    left = time_left_s(product_id)
-    return ROUND_S if left is None else min(ROUND_S, left - EXPIRY_MARGIN_S - GATE_S)
+    left = build_left_s(product_id)
+    return ROUND_S if left is None else min(ROUND_S, left - GATE_S)
 
 
 def time_left_s(product_id: str, now: float | None = None) -> float | None:
@@ -124,10 +125,27 @@ def phase_ends_at(view: Any, started: str) -> str | None:
         return None
 
 
-def out_of_time(product_id: str) -> bool:
-    """True when building on would leave too little time for the shift: release what we have instead."""
+def build_left_s(product_id: str) -> float | None:
+    """Seconds building may still take: until the token expiry less the time kept for the shift, or until the order
+    phase closes less the time the release needs, whichever comes first. The phase limit holds only until the first
+    release (the order phase is then over). None when neither is known."""
+    limits = []
     left = time_left_s(product_id)
-    return left is not None and left < EXPIRY_MARGIN_S
+    if left is not None:
+        limits.append(left - EXPIRY_MARGIN_S)
+    ends = ((store.get_product(product_id) or {}).get("data") or {}).get("phase_ends_at")
+    if ends and not any(v.get("commit_sha") for v in store.versions_of(product_id)):
+        try:
+            limits.append(datetime.fromisoformat(str(ends)).timestamp() - time.time() - PHASE_MARGIN_S)
+        except ValueError:
+            pass
+    return min(limits) if limits else None
+
+
+def out_of_time(product_id: str) -> bool:
+    """True when building on would leave too little time for the release or the shift: release what we have."""
+    left = build_left_s(product_id)
+    return left is not None and left < 0
 
 
 def _next_version(product_id: str) -> str:
@@ -201,8 +219,8 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
     for rnd in range(1, rounds + 1):
         round_s = round_time_s(product_id)
         if out_of_time(product_id) or round_s < MIN_ROUND_S:
-            info = {**info, "error": f"stopped before build round {rnd}: the world's tokens expire in "
-                                     f"{time_left_s(product_id) or 0:.0f} s"}
+            info = {**info, "error": f"stopped before build round {rnd}: {build_left_s(product_id) or 0:.0f} s left "
+                                     f"before the release is due"}
             records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "build_stopped_expiry",
                                                    "order_id": order["order_id"], "round": rnd})
             break
@@ -505,8 +523,8 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
         "at": records.now_iso(), "order_id": order["order_id"], "view": view, "tools": tools,
         "resources": resources})
     brief = await explorer.read_brief(factory, product_id, view, tools)
-    left = time_left_s(product_id)   # the interview gets at most a third of the time the tokens leave for building
-    cap = None if left is None else max(60.0, (left - EXPIRY_MARGIN_S) / 3)
+    left = build_left_s(product_id)   # the interview gets at most a third of the time left for building
+    cap = None if left is None else max(60.0, left / 3)
     mold, conv = await discovery.discover(factory, product_id, order["order_id"], order.get("request_text", ""),
                                           order.get("client_name", ""), view, tools, brief, time_cap_s=cap)
     samples = await explorer.sample(factory, product_id, tools, brief, view, conv.transcript())
@@ -532,7 +550,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
             # build, so a 5-minute check does not spend an hour and hundreds of the day's model requests
             raise RuntimeError("build skipped on purpose for this run (HARNESS_SKIP_BUILD=1)")
         if out_of_time(product_id):   # too little time to build: go live on the generic runtime at once
-            raise RuntimeError(f"the world's tokens expire in {time_left_s(product_id) or 0:.0f} s: no time to build")
+            raise RuntimeError(f"{build_left_s(product_id) or 0:.0f} s left before the release is due: no time to build")
         # plan: policy values as data + issues
         t0 = time.time()
         _set(_key(order), "building", "plan")
