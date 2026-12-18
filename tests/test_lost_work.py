@@ -162,3 +162,16 @@ def test_one_broken_product_does_not_stop_the_others_coming_back(monkeypatch):
     monkeypatch.setattr(deploy, "wait_healthy", wait_healthy)
     asyncio.run(deploy.restore())
     assert started == ["fine"]
+
+
+def test_the_relay_ignores_an_extra_field_in_a_call():
+    import asyncio
+
+    from harness import relay
+    out, err = asyncio.run(relay.handle({"kind": "call", "tool": "describe", "arguments": {"trace_id": "t-1"}}))
+    assert err is None and out
+    out, err = asyncio.run(relay.handle({"kind": "call", "tool": "order_status",
+                                         "arguments": {"order_id": "nope", "trace_id": "t-1"}}))
+    assert err is None
+    _, err = asyncio.run(relay.handle({"kind": "call", "tool": "order_status", "arguments": {"trace_id": "t-1"}}))
+    assert err == {"code": "bad_arguments"}                        # a missing required field is still refused

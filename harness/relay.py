@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import json
 import re
 import threading
@@ -134,6 +135,8 @@ async def handle(item: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str,
              "order_status": frontdoor.order_status, "deliver": frontdoor.deliver}
     if name not in tools:
         return None, {"code": "unknown_tool" if name else "unreadable_item"}
+    known = inspect.signature(tools[name]).parameters
+    args = {k: v for k, v in args.items() if k in known}   # a field we do not know is ignored, not refused
     try:
         out = tools[name](**args)
         if asyncio.iscoroutine(out):
