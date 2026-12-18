@@ -1,0 +1,4 @@
+{"at": "2026-12-16T17:09:22.541Z", "chars": 3745, "event": "brief", "sources": ["## view.scenario", "## tool policy_list", "## policy_read(returns)"]}
+{"args": {}, "at": "2026-12-16T17:14:56.520Z", "error": null, "event": "sample", "ok": true, "tool": "policy_list"}
+{"args": null, "at": "2026-12-16T17:14:56.563Z", "event": "skipped", "tool": "-", "why": "planning failed: BudgetStop"}
+{"at": "2026-12-16T17:14:56.564Z", "event": "samples_done", "read_only_tools": ["helpdesk_customer_returns", "helpdesk_get_ticket", "payments_find_orders", "payments_get_order", "policy_list", "policy_read", "teamchat_get_approval"], "tools_sampled": ["policy_list"], "world_calls": 1}

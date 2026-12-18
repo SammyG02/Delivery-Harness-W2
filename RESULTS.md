@@ -1,0 +1,170 @@
+# Results
+
+<!-- made by tools/report.py from the records; do not edit by hand -->
+
+"Reference cost" is what the same tokens cost at the models' paid prices; "paid" is what was charged.
+
+## Per stage
+
+Source: `ledger/stages.jsonl`.
+
+| Product | Stage | Times run | Seconds | Tokens | Reference cost (USD) | Paid (USD) |
+|---|---|---|---|---|---|---|
+| contract-check-shop-01a27d7a-e65 | analyse | 1 | 110 | 8198 | 0.0106 | 0.0000 |
+| contract-check-shop-01a27d7a-e65 | deploy | 2 | 3 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27d7a-e65 | plan | 1 | 31 | 2190 | 0.0034 | 0.0000 |
+| contract-check-shop-01a27d7a-e65 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27da3-0c0 | analyse | 1 | 159 | 11510 | 0.0157 | 0.0000 |
+| contract-check-shop-01a27da3-0c0 | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27da3-0c0 | plan | 1 | 31 | 1897 | 0.0029 | 0.0000 |
+| contract-check-shop-01a27da3-0c0 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27da3-0c0 | switch | 1 | 2 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27dac-863 | analyse | 1 | 121 | 10585 | 0.0113 | 0.0000 |
+| contract-check-shop-01a27dac-863 | deploy | 2 | 3 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27dac-863 | plan | 1 | 20 | 1259 | 0.0016 | 0.0000 |
+| contract-check-shop-01a27dac-863 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27dac-863 | switch | 1 | 1 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27dda-9ae | analyse | 1 | 180 | 11403 | 0.0128 | 0.0000 |
+| contract-check-shop-01a27dda-9ae | deploy | 2 | 3 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27dda-9ae | plan | 1 | 45 | 1636 | 0.0024 | 0.0000 |
+| contract-check-shop-01a27dda-9ae | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27dda-9ae | switch | 1 | 2 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27dee-431 | analyse | 1 | 147 | 11462 | 0.0129 | 0.0000 |
+| contract-check-shop-01a27dee-431 | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27dee-431 | plan | 1 | 33 | 3322 | 0.0020 | 0.0000 |
+| contract-check-shop-01a27dee-431 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27dee-431 | switch | 1 | 1 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27e8b-9c5 | analyse | 1 | 433 | 12745 | 0.0152 | 0.0000 |
+| contract-check-shop-01a27e8b-9c5 | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27e8b-9c5 | plan | 1 | 45 | 3467 | 0.0035 | 0.0000 |
+| contract-check-shop-01a27e8b-9c5 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f03-c6b | analyse | 1 | 480 | 35815 | 0.0117 | 0.0000 |
+| contract-check-shop-01a27f03-c6b | deploy | 2 | 6 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f03-c6b | plan | 1 | 28 | 3708 | 0.0010 | 0.0000 |
+| contract-check-shop-01a27f03-c6b | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f03-c6b | switch | 1 | 1 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27f0e-583 | analyse | 1 | 858 | 74064 | 0.0218 | 0.0000 |
+| halden-trail-01a27f0e-583 | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27f0e-583 | plan | 1 | 47 | 5315 | 0.0013 | 0.0000 |
+| halden-trail-01a27f0e-583 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27f0e-583 | switch | 1 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f53-c17 | analyse | 1 | 55 | 10212 | 0.0115 | 0.0078 |
+| contract-check-shop-01a27f53-c17 | deploy | 2 | 3 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f53-c17 | plan | 1 | 8 | 6991 | 0.0017 | 0.0016 |
+| contract-check-shop-01a27f53-c17 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f53-c17 | switch | 1 | 1 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f64-a3b | analyse | 1 | 165 | 23944 | 0.0239 | 0.0120 |
+| contract-check-shop-01a27f64-a3b | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f64-a3b | plan | 1 | 22 | 13445 | 0.0049 | 0.0045 |
+| contract-check-shop-01a27f64-a3b | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f64-a3b | switch | 1 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f6c-19b | analyse | 1 | 197 | 28030 | 0.0276 | 0.0225 |
+| contract-check-shop-01a27f6c-19b | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f6c-19b | plan | 1 | 15 | 4209 | 0.0013 | 0.0011 |
+| contract-check-shop-01a27f6c-19b | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f6c-19b | switch | 1 | 6 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27f72-cea | analyse | 1 | 463 | 38685 | 0.0426 | 0.0422 |
+| halden-trail-01a27f72-cea | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27f72-cea | plan | 1 | 45 | 11149 | 0.0035 | 0.0052 |
+| halden-trail-01a27f72-cea | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27f72-cea | switch | 1 | 5 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f96-840 | analyse | 1 | 189 | 27006 | 0.0276 | 0.0269 |
+| contract-check-shop-01a27f96-840 | deploy | 2 | 3 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f96-840 | plan | 1 | 18 | 9512 | 0.0032 | 0.0030 |
+| contract-check-shop-01a27f96-840 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f96-840 | switch | 1 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f9c-d0e | analyse | 1 | 245 | 24645 | 0.0250 | 0.0274 |
+| contract-check-shop-01a27f9c-d0e | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f9c-d0e | plan | 1 | 11 | 8811 | 0.0030 | 0.0031 |
+| contract-check-shop-01a27f9c-d0e | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27f9c-d0e | switch | 1 | 2 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fa4-86c | analyse | 1 | 512 | 37833 | 0.0376 | 0.0420 |
+| halden-trail-01a27fa4-86c | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fa4-86c | plan | 1 | 7 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fa4-86c | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fa4-86c | switch | 1 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27fcb-973 | analyse | 1 | 39 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27fcb-973 | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27fcb-973 | plan | 1 | 1 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27fcb-973 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27fcb-973 | switch | 1 | 6 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fd3-c4b | analyse | 1 | 364 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fd3-c4b | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fd3-c4b | plan | 1 | 39 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fd3-c4b | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fd3-c4b | switch | 1 | 9 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27ff1-522 | analyse | 1 | 301 | 29173 | 0.0308 | 0.0291 |
+| contract-check-shop-01a27ff1-522 | deploy | 2 | 6 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27ff1-522 | plan | 1 | 16 | 12378 | 0.0036 | 0.0040 |
+| contract-check-shop-01a27ff1-522 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27ff1-522 | switch | 1 | 2 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27ff9-8d3 | analyse | 1 | 288 | 44124 | 0.0420 | 0.0421 |
+| contract-check-shop-01a27ff9-8d3 | deploy | 2 | 6 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27ff9-8d3 | plan | 1 | 8 | 7798 | 0.0019 | 0.0020 |
+| contract-check-shop-01a27ff9-8d3 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27ff9-8d3 | switch | 1 | 5 | 0 | 0.0000 | 0.0000 |
+
+
+## Per accepted change
+
+Every stage of a change order, added up. Source: `ledger/stages.jsonl`, `ledger/orders.jsonl`.
+
+| Product | Order | Stages | Seconds | Tokens | Reference cost (USD) | Paid (USD) |
+|---|---|---|---|---|---|---|
+| contract-check-shop-01a27d7a-e65 | check-change-1 | 3 | 32 | 2190 | 0.0034 | 0.0000 |
+| contract-check-shop-01a27da3-0c0 | check-change-1 | 4 | 35 | 1897 | 0.0029 | 0.0000 |
+| contract-check-shop-01a27dac-863 | check-change-1 | 4 | 23 | 1259 | 0.0016 | 0.0000 |
+| contract-check-shop-01a27dda-9ae | check-change-1 | 4 | 49 | 1636 | 0.0024 | 0.0000 |
+| contract-check-shop-01a27dee-431 | check-change-1 | 4 | 36 | 3322 | 0.0020 | 0.0000 |
+| contract-check-shop-01a27e8b-9c5 | check-change-1 | 3 | 48 | 3467 | 0.0035 | 0.0000 |
+| contract-check-shop-01a27f03-c6b | check-change-1 | 4 | 33 | 3708 | 0.0010 | 0.0000 |
+| halden-trail-01a27f0e-583 | halden-change-1 | 4 | 52 | 5315 | 0.0013 | 0.0000 |
+| contract-check-shop-01a27f53-c17 | check-change-1 | 4 | 11 | 6991 | 0.0017 | 0.0016 |
+| contract-check-shop-01a27f64-a3b | check-change-1 | 4 | 27 | 13445 | 0.0049 | 0.0045 |
+| contract-check-shop-01a27f6c-19b | check-change-1 | 4 | 24 | 4209 | 0.0013 | 0.0011 |
+| halden-trail-01a27f72-cea | halden-change-1 | 4 | 52 | 11149 | 0.0035 | 0.0052 |
+| contract-check-shop-01a27f96-840 | check-change-1 | 4 | 23 | 9512 | 0.0032 | 0.0030 |
+| contract-check-shop-01a27f9c-d0e | check-change-1 | 4 | 15 | 8811 | 0.0030 | 0.0031 |
+| halden-trail-01a27fa4-86c | halden-change-1 | 4 | 14 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27fcb-973 | check-change-1 | 4 | 10 | 0 | 0.0000 | 0.0000 |
+| halden-trail-01a27fd3-c4b | halden-change-1 | 4 | 50 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a27ff1-522 | check-change-1 | 4 | 20 | 12378 | 0.0036 | 0.0040 |
+| contract-check-shop-01a27ff9-8d3 | check-change-1 | 4 | 16 | 7798 | 0.0019 | 0.0020 |
+
+
+## Per delivery
+
+310 deliveries. Cost is the live app's model calls divided by its deliveries. Source: `deliveries/<run>.jsonl`, `ledger/llm-calls.jsonl`.
+
+| Sim Hours run | Product | Deliveries | Versions that served | Median seconds | 95% within | Reference cost each | Paid each |
+|---|---|---|---|---|---|---|---|
+| 01a27d7a-e654-70fb-b80a-41f973cc1ef3 | contract-check-shop-01a27d7a-e65 | 3 | 1.0.0 | 71.0 | 71.0 | 0.0009 | 0.0000 |
+| 01a27da3-0c05-75f1-a31d-9109565bc68f | contract-check-shop-01a27da3-0c0 | 3 | 1.0.0 | 33.0 | 45.0 | 0.0016 | 0.0000 |
+| 01a27dac-8637-73ba-a3f6-eb68da93addb | contract-check-shop-01a27dac-863 | 3 | 1.0.0, 1.1.0 | 35.4 | 45.0 | 0.0015 | 0.0000 |
+| 01a27dda-9aea-71b2-b148-c82ea0d913e0 | contract-check-shop-01a27dda-9ae | 3 | 1.0.0 | 26.1 | 40.6 | 0.0009 | 0.0000 |
+| 01a27dee-4311-7315-aaeb-05f6c8087954 | contract-check-shop-01a27dee-431 | 3 | 1.0.0, 1.1.0 | 35.8 | 44.1 | 0.0045 | 0.0000 |
+| 01a27e8b-9c51-74bd-a526-4963051ff5f3 | contract-check-shop-01a27e8b-9c5 | 3 | 1.0.0 | 45.0 | 45.0 | 0.0086 | 0.0000 |
+| 01a27f03-c6b4-72c1-88bf-3392a9c763a2 | contract-check-shop-01a27f03-c6b | 3 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0042 | 0.0000 |
+| 01a27f0e-583b-75e3-9d4f-ab492702da69 | halden-trail-01a27f0e-583 | 73 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0082 | 0.0000 |
+| 01a27f53-c174-77ff-94a2-70b2232ddd7b | contract-check-shop-01a27f53-c17 | 3 | 1.0.0, 1.1.0 | 20.9 | 42.6 | 0.0037 | 0.0032 |
+| 01a27f64-a3ba-7459-abc3-c2b0acc5bacf | contract-check-shop-01a27f64-a3b | 3 | 1.0.0, 1.1.0 | 43.8 | 45.0 | 0.0039 | 0.0029 |
+| 01a27f6c-19b1-70fd-a94c-313e8a8f4dcb | contract-check-shop-01a27f6c-19b | 3 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0060 | 0.0047 |
+| 01a27f72-cea4-7368-bba8-7eb5ad3cf216 | halden-trail-01a27f72-cea | 66 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0080 | 0.0065 |
+| 01a27f96-840a-7466-b29a-1aca269a20b0 | contract-check-shop-01a27f96-840 | 3 | 1.0.0, 1.1.0 | 26.0 | 44.9 | 0.0037 | 0.0035 |
+| 01a27f9c-d0e3-7614-9e7f-fc9f08deea73 | contract-check-shop-01a27f9c-d0e | 3 | 1.0.0, 1.1.0 | 22.8 | 35.7 | 0.0026 | 0.0025 |
+| 01a27fa4-86c1-74d4-a90a-cdd11c8e566e | halden-trail-01a27fa4-86c | 71 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0077 | 0.0063 |
+| 01a27fcb-9731-70db-a79e-6f47c07d1199 | contract-check-shop-01a27fcb-973 | 3 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0036 | 0.0031 |
+| 01a27fd3-c4ba-7282-9432-f0dd20069d37 | halden-trail-01a27fd3-c4b | 54 | 1.0.0, 1.1.0 | 15.1 | 45.0 | 0.0033 | 0.0026 |
+| 01a27ff1-5220-7048-b3f9-66030b72dc33 | contract-check-shop-01a27ff1-522 | 3 | 1.0.0, 1.1.0 | 37.4 | 45.0 | 0.0047 | 0.0034 |
+| 01a27ff9-8d30-718a-a8b3-3f321e71106d | contract-check-shop-01a27ff9-8d3 | 3 | 1.0.0, 1.1.0 | 27.4 | 35.1 | 0.0036 | 0.0038 |
+| check-run_id | check-client-name-check-run-id | 1 | None | 0.0 | 0.0 | 0.0000 | 0.0000 |
+
+
+## Routing changes
+
+Source: `ledger/routing.jsonl`.
+
+| Time (UTC) | Stage | From | To | Reason | Evidence and effect |
+|---|---|---|---|---|---|
+| 2026-12-16T12:55:19.316Z | plan | nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free | nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3-ultra-550b-a55b:free | planner too slow on ultra for a 2-hour Halden window | rehearsal 6 (16 Dec): ultra 181-264 s per planner call, one failure after 185 s; super-vl 50 s |
+| 2026-12-17T09:10:23.132Z | runtime | nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3-ultra-550b-a55b:free | nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3.5-lightning:free | make the pair used in every graded run the default | 16 Dec Halden runs 1-4 were started with HARNESS_MODELS_RUNTIME set to this pair |

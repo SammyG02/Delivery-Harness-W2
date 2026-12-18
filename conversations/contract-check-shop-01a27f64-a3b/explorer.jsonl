@@ -1,0 +1,3 @@
+{"at": "2026-12-16T15:07:21.520Z", "chars": 530, "event": "brief", "sources": ["## view.scenario"]}
+{"at": "2026-12-16T15:09:59.298Z", "calls": [], "event": "proposed", "round": 0}
+{"at": "2026-12-16T15:09:59.299Z", "event": "samples_done", "read_only_tools": ["helpdesk_get_ticket", "helpdesk_search", "payments_get", "teamchat_get_approval"], "tools_sampled": [], "world_calls": 0}

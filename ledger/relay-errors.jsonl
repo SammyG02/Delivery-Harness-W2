@@ -1,3 +1,950 @@
 {"at": "2026-12-15T19:51:11.508Z", "error": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)", "poller": 0}
 {"at": "2026-12-15T19:51:13.594Z", "error": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)", "poller": 2}
 {"at": "2026-12-15T19:51:16.773Z", "error": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)", "poller": 1}
+{"at": "2026-12-15T20:07:13.290Z", "error": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)", "poller": 0}
+{"at": "2026-12-15T20:11:24.736Z", "error": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)", "poller": 0}
+{"at": "2026-12-15T20:19:21.827Z", "error": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)", "poller": 2}
+{"at": "2026-12-15T20:19:24.016Z", "error": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)", "poller": 1}
+{"at": "2026-12-15T20:43:46.895Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-15T20:43:46.896Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-15T20:43:49.131Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-15T20:43:49.148Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-15T20:53:55.369Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-15T20:54:12.253Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-15T20:54:14.292Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T06:10:56.159Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:10:56.160Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:10:58.564Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:08.649Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:08.650Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:10.945Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:10.946Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:13.346Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:13.350Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:27:13.351Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:27:13.360Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:27:16.335Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:27:17.126Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:17.140Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:19.499Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:21.940Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:21.941Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:27:21.941Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:27:21.945Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:27:25.013Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:27:25.345Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:25.348Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:27.370Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:27:27.680Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:27.681Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:29.991Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:29.994Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:29.995Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:27:30.000Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:27:32.911Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:27:33.367Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:35.865Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:27:35.867Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:38.243Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:27:38.244Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:38.245Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:27:38.248Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:27:41.848Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:44.225Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:46.514Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:46.516Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:27:46.516Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:27:46.520Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:27:49.999Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:50.000Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:52.259Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:52.270Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:54.606Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:27:54.607Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:27:54.607Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:27:54.610Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:27:57.984Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:27:58.396Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:27:58.397Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:00.543Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:28:00.758Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:00.758Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:03.104Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:03.105Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:28:03.105Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:28:03.113Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:28:06.388Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:28:07.016Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:07.270Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:08.649Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:28:09.265Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:09.514Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:11.533Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:11.540Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:28:11.541Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:28:11.544Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:28:15.396Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:15.397Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:17.862Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:17.863Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:20.206Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:20.207Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:20.207Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:28:20.210Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:28:24.310Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:26.607Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:28.957Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:28.958Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:28:28.959Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:28:28.963Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:28:32.429Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:32.596Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:34.959Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:37.203Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:37.210Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:28:37.210Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:28:37.213Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:28:40.406Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:28:40.969Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:40.970Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:42.734Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:28:43.295Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:43.311Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:45.559Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:45.560Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:28:45.561Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:28:45.563Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:28:48.780Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:28:49.196Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:49.250Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:51.133Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:28:51.453Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:51.516Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:53.895Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:53.903Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:28:53.903Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:28:53.907Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:28:57.388Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:57.456Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:28:59.643Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:28:59.706Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:29:01.884Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:01.885Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:29:01.886Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:29:01.889Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:29:06.033Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:08.307Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:10.545Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:10.547Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:29:10.547Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:29:10.550Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:29:14.187Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:29:14.429Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:16.478Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:29:16.672Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:18.984Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:18.986Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:29:18.986Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:29:18.989Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:29:22.053Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:22.467Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:29:22.736Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:24.337Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:24.751Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:29:25.044Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:27.278Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:27.279Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:29:27.279Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:29:27.283Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:29:30.648Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:32.925Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:29:32.926Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:33.191Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:35.239Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:29:35.577Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:35.583Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:29:35.585Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:29:38.649Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:40.086Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:41.005Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:42.536Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:43.267Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:43.268Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:29:43.271Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:29:47.320Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:49.705Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:52.060Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:29:52.061Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:29:52.062Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:29:52.066Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:29:55.158Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:55.555Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:29:57.396Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:29:57.897Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:00.400Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:00.408Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:30:00.408Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:30:00.413Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:30:04.111Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:30:04.655Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:04.713Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:06.615Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:30:07.217Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:09.436Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:09.437Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:30:09.438Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:30:09.441Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:30:12.848Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:30:13.258Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:14.067Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:15.214Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:30:16.433Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:17.459Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:30:17.466Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:30:17.469Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:30:21.024Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:21.356Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:23.295Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:23.604Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:25.534Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:25.535Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:30:25.539Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:30:29.244Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:31.690Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:33.958Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:33.960Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:30:33.960Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:30:33.963Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:30:38.162Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:38.223Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:40.505Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:40.515Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:42.814Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:42.815Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:30:42.816Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:30:42.819Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:30:45.823Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:30:46.383Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:46.544Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:48.176Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:30:48.627Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:50.945Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:50.946Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:30:50.946Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:30:50.950Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:30:54.247Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:30:54.730Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:54.800Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:56.676Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:30:57.189Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:57.189Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:59.647Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:30:59.648Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:30:59.655Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:30:59.658Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:31:03.795Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:03.796Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:06.178Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:06.179Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:08.664Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:08.666Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:31:08.666Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:31:08.669Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [BrokenResourceError(), ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:31:12.677Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:14.966Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:17.566Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:17.567Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:31:17.568Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:31:17.571Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:31:21.276Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:21.403Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:23.813Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:26.271Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:26.272Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:31:26.273Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:31:26.276Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:31:29.639Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:31:30.265Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:30.266Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:32.588Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:32.589Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:34.908Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:34.909Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:31:34.910Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:31:34.915Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:31:38.935Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:31:38.936Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:38.937Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:41.297Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:41.319Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:31:43.679Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:31:43.680Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:43.681Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:31:43.684Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:31:47.123Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:47.130Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:49.620Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:31:49.620Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:51.892Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:51.893Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:31:51.894Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:31:51.897Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:31:55.307Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:57.568Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:59.858Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:31:59.859Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:31:59.860Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:31:59.863Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:32:03.343Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:03.345Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:05.626Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:05.627Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:07.908Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:07.909Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:32:07.909Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:32:07.912Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:32:11.022Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:32:11.432Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:11.443Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:13.324Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:32:13.787Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:13.788Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:16.095Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:16.097Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:32:16.097Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:32:16.101Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:32:19.709Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:32:20.134Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:20.148Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:22.080Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:32:22.500Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:22.501Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:24.864Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:24.865Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:24.866Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:32:24.869Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:32:28.783Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:29.501Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:31.081Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:31.717Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:33.498Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:33.499Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:32:33.501Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:32:37.206Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:39.582Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:42.024Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:42.025Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:32:42.025Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:32:42.031Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:32:46.389Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:46.389Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:48.807Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:51.114Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:51.115Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:32:51.116Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:32:51.119Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:32:54.264Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:32:54.537Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:32:54.758Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:56.575Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:32:57.041Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:59.987Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:32:59.988Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:32:59.989Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:32:59.993Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:33:03.119Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:33:03.759Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:03.760Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:06.032Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:06.099Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:08.336Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:08.337Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:33:08.338Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:33:08.341Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:33:11.709Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:11.848Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:13.997Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:14.203Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:16.215Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:16.216Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:33:16.217Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:33:16.220Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:33:19.868Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:22.191Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:24.545Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:24.551Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:33:24.552Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:33:24.556Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:33:28.553Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:28.608Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:31.115Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:31.119Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:33.454Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:33.456Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:33:33.456Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:33:33.461Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:33:36.339Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:33:36.788Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:36.803Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:38.678Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:33:39.100Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:39.103Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:41.445Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:41.450Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:33:41.451Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:33:41.456Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:33:44.510Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:33:44.876Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:44.878Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:46.767Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:33:47.135Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:47.137Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:49.379Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:49.380Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:49.381Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:33:49.384Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:33:52.488Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:33:52.907Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:52.908Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:55.268Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:33:55.269Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:57.622Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:33:57.628Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:33:57.629Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:33:57.634Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:34:02.413Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:04.697Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:06.940Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:06.941Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:34:06.942Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:34:06.945Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:34:10.634Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:10.635Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:14.070Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:14.210Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:16.566Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:16.567Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:34:16.567Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:34:16.571Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:34:19.791Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:34:20.225Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:20.226Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:24.247Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:26.602Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:26.603Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:34:26.604Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:34:26.607Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:34:29.632Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:34:30.104Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:30.105Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:32.439Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:32.440Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:34.708Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:34.709Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:34:34.709Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:34:34.713Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:34:38.173Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:38.275Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:40.519Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:40.529Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:42.762Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:42.763Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:34:42.763Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:34:42.766Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:34:46.266Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:48.515Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:50.837Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:50.838Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:34:50.838Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:34:50.842Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:34:55.376Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:34:55.427Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:34:57.732Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:00.112Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:00.113Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:35:00.113Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:35:00.117Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:35:04.343Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:35:04.482Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:04.831Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:07.054Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:09.361Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:09.362Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:35:09.362Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:35:09.366Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:35:12.496Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:35:12.887Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:12.888Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:14.835Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:35:15.148Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:17.164Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:35:17.165Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:35:17.165Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:35:17.169Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:35:20.719Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:20.720Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:23.010Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:23.010Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:25.260Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:25.262Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:35:25.263Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:35:25.267Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:35:29.808Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:32.140Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:34.565Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:34.566Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:35:34.566Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:35:34.570Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:35:38.039Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:38.192Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:40.523Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:42.891Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:42.891Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:35:42.892Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:35:42.895Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:35:46.026Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:35:46.537Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:46.546Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:48.290Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:35:48.783Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:48.832Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:51.193Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:51.194Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:35:51.194Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:35:51.198Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:35:54.342Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:35:54.676Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:54.750Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:56.692Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:35:56.921Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:57.023Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:59.489Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:35:59.490Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:35:59.491Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:35:59.494Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:36:02.984Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:03.382Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:05.543Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:05.808Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:07.828Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:07.829Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:36:07.829Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:36:07.832Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:36:11.400Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:13.716Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:16.025Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:16.026Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:36:16.027Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:36:16.030Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:36:19.528Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:19.756Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:21.780Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:22.043Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:27.641Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:27.642Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:36:27.642Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:36:27.647Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:36:30.705Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:36:31.202Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:33.480Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:35.834Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:35.835Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:36:35.835Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:36:35.838Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:36:38.967Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:36:39.431Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:41.260Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:36:41.773Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:43.617Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:36:43.623Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:36:43.627Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:36:47.271Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:47.272Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:49.558Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:49.559Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:51.835Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:51.836Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:36:51.836Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:36:51.841Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:36:55.495Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:36:55.515Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:57.753Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:36:57.761Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:00.589Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:00.591Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:37:00.597Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:37:00.601Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:37:03.705Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:37:04.210Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:04.264Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:06.013Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:37:06.465Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:06.608Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:08.764Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:08.765Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:37:08.765Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:37:08.770Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:37:12.465Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:12.468Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:14.766Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:14.771Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:17.013Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:17.015Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:37:17.015Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:37:17.021Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:37:20.086Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:37:20.569Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:20.571Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:22.940Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:22.940Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:25.184Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:25.189Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:25.190Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:37:25.193Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:37:28.733Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:28.890Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:31.022Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:31.241Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:33.607Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:33.616Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:37:33.616Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:37:33.621Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:37:36.785Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:37:37.304Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:39.104Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:37:39.630Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:41.578Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:37:41.579Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:37:41.583Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:37:45.233Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:45.233Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:47.530Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:47.539Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:37:49.867Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:49.868Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:37:49.868Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:37:49.872Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:37:52.826Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:37:53.342Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:55.197Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:37:55.609Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:57.918Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:37:57.920Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:37:57.920Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:37:57.924Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:38:01.148Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:38:01.615Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:01.616Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:38:03.446Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:38:03.856Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:38:03.865Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:06.153Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:38:06.154Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:38:06.154Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-16T06:38:06.159Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:38:09.285Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:38:09.921Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:11.698Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 0}
+{"at": "2026-12-16T06:38:12.196Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:14.520Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:14.526Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:38:14.527Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:38:14.530Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:38:18.243Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:38:18.244Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:20.707Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:38:20.708Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:22.951Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:22.952Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:38:22.953Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:38:22.959Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:38:27.270Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:38:27.270Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:29.627Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:38:29.628Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:31.960Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:31.962Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-16T06:38:31.962Z", "error": "MCPError: Connection closed", "poller": 2}
+{"at": "2026-12-16T06:38:31.966Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}')])])"}
+{"at": "2026-12-16T06:38:35.646Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 1}
+{"at": "2026-12-16T06:38:35.658Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:38:37.998Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"relay_too_many_polls\", \"message\": \"at most 4 long-polls at once per endpoint\"}}", "poller": 2}
+{"at": "2026-12-16T06:46:41.256Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.'), RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-16T07:48:07.371Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.'), RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-16T07:48:09.584Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T10:21:24.627Z", "error": "MCPError: Request 'tools/call' timed out", "poller": 1}
+{"at": "2026-12-16T10:21:24.697Z", "error": "MCPError: Request 'tools/call' timed out", "poller": 0}
+{"at": "2026-12-16T16:52:44.104Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-16T16:53:07.344Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('All connection attempts failed')])"}
+{"at": "2026-12-16T16:53:30.441Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('All connection attempts failed')])"}
+{"at": "2026-12-16T20:04:19.644Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-16T20:04:42.823Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('All connection attempts failed')])"}
+{"at": "2026-12-16T20:05:05.918Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('All connection attempts failed')])"}
+{"at": "2026-12-16T20:06:10.220Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-16T20:06:33.304Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('All connection attempts failed')])"}
+{"at": "2026-12-16T20:06:56.407Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('All connection attempts failed')])"}
+{"at": "2026-12-16T20:30:08.069Z", "error": "MCPError: Request 'tools/call' timed out", "poller": 1}
+{"at": "2026-12-16T20:30:10.132Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:12.231Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:14.295Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:16.337Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:18.380Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:20.436Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:22.529Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:24.587Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:26.633Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:28.680Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:30.732Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:32.796Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:34.851Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:36.910Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:38.976Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:41.045Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:43.113Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:45.156Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:47.213Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:49.264Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:51.325Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:53.391Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:55.436Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:57.481Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:30:59.527Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:01.582Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:03.640Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:05.696Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:07.744Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:09.784Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:11.829Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:13.877Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:15.928Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:17.978Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:20.065Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:22.802Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:24.861Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:26.904Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:28.948Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:30.999Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:33.047Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:35.090Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:37.136Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:39.178Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:41.222Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:43.265Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:45.307Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:47.349Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:49.387Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:51.429Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:53.479Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:55.537Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:57.579Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:31:59.622Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:01.671Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:03.715Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:05.755Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:07.819Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:09.865Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:11.908Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:13.949Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:15.996Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:18.047Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:20.091Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:22.140Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:24.180Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:26.221Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:28.300Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:30.342Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:32.403Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:34.445Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:36.491Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:38.545Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:40.593Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:42.648Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:44.693Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:46.762Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:48.832Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:50.885Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:52.931Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:54.990Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:57.035Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:32:59.089Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:01.129Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:03.175Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:05.225Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:07.303Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:09.356Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:11.403Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:13.451Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:15.495Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:17.543Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:19.585Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:21.629Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:23.684Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:25.723Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:27.773Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:29.814Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:31.857Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:33.901Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:35.942Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:37.989Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:40.033Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:42.074Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:44.138Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:46.195Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:48.241Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:50.284Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:52.340Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:54.391Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:56.446Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:33:58.488Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:00.530Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:02.573Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:04.625Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:06.670Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:08.708Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:10.753Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:12.798Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:14.842Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:16.889Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:18.949Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:20.999Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:23.051Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:25.093Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:27.135Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:29.179Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:31.224Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:33.268Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:35.319Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:37.361Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:39.405Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:41.454Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:43.494Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:45.537Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:47.583Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:49.628Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:51.672Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:53.722Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:55.796Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:57.848Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:34:59.890Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:01.939Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:03.984Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:06.027Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:08.073Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:10.115Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:12.154Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:14.199Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:16.253Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:18.293Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:20.336Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:22.380Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:24.423Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:26.467Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:28.519Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:30.603Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:32.647Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:34.695Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:36.740Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:38.788Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:40.838Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:42.883Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:44.924Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:46.967Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:49.007Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:51.051Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:53.094Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:55.140Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:57.186Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:35:59.227Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:01.277Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:03.330Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:05.386Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:07.473Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:09.518Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:11.567Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:13.616Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:15.670Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:17.720Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:19.761Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:21.817Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:23.865Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:25.911Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:27.955Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:29.999Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:32.045Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:34.091Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:36.135Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:38.180Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:40.228Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:42.286Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:44.327Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:46.378Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:48.434Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:50.479Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:52.525Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:54.577Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:56.622Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:36:58.661Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:00.702Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:02.742Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:04.784Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:06.837Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:08.887Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:10.931Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:12.978Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:15.018Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:17.063Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:19.123Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:21.169Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:23.216Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:25.258Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:27.307Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:29.355Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:31.396Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:33.438Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:35.479Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:37.522Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:39.564Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:41.617Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:43.665Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:45.716Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:47.759Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:49.801Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:51.851Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:53.921Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:55.970Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:37:58.014Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:00.067Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:02.112Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:04.155Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:06.197Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:08.245Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:10.288Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:12.340Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:14.401Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:16.509Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:18.596Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:20.641Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:22.692Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:24.753Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:26.814Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:28.860Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:30.934Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:33.005Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:35.077Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:37.135Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:39.181Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:41.230Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:43.274Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:38:50.388Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:39:04.499Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -2] Name or service not known')])"}
+{"at": "2026-12-16T20:39:16.794Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -5] No address associated with hostname')])"}
+{"at": "2026-12-16T20:39:18.850Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('[Errno -5] No address associated with hostname')])"}
+{"at": "2026-12-16T20:48:11.143Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-16T22:20:52.623Z", "error": "MCPError: Request 'tools/call' timed out", "poller": 1}
+{"at": "2026-12-16T22:20:59.377Z", "error": "MCPError: Request 'tools/call' timed out", "poller": 0}
+{"at": "2026-12-16T22:33:02.943Z", "error": "MCPError: Request 'tools/call' timed out", "poller": 0}
+{"at": "2026-12-16T22:33:06.319Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-16T22:35:15.047Z", "error": "MCPError: Request 'tools/call' timed out", "poller": 0}
+{"at": "2026-12-16T22:35:15.052Z", "error": "MCPError: Request 'tools/call' timed out", "poller": 1}
+{"at": "2026-12-16T23:46:57.420Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-16T23:47:20.669Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('All connection attempts failed')])"}

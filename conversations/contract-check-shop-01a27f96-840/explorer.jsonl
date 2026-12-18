@@ -1,0 +1,8 @@
+{"at": "2026-12-16T16:01:51.705Z", "chars": 530, "event": "brief", "sources": ["## view.scenario"]}
+{"at": "2026-12-16T16:04:37.097Z", "calls": [{"args": {"ticket_id": "factory-contract-check"}, "tool": "helpdesk_get_ticket"}, {"args": {"query": "refund"}, "tool": "helpdesk_search"}, {"args": {"order_id": "factory-contract-check"}, "tool": "payments_get"}, {"args": {"approval_id": "sam"}, "tool": "teamchat_get_approval"}], "event": "proposed", "round": 0}
+{"args": {"ticket_id": "factory-contract-check"}, "at": "2026-12-16T16:04:39.775Z", "error": "ticket_unknown", "event": "sample", "ok": false, "tool": "helpdesk_get_ticket"}
+{"args": {"query": "refund"}, "at": "2026-12-16T16:04:44.950Z", "error": null, "event": "sample", "ok": true, "tool": "helpdesk_search"}
+{"args": {"order_id": "factory-contract-check"}, "at": "2026-12-16T16:04:48.183Z", "error": "order_unknown", "event": "sample", "ok": false, "tool": "payments_get"}
+{"args": {"approval_id": "sam"}, "at": "2026-12-16T16:04:51.642Z", "error": "approval_unknown", "event": "sample", "ok": false, "tool": "teamchat_get_approval"}
+{"at": "2026-12-16T16:04:55.142Z", "calls": [], "event": "proposed", "round": 1}
+{"at": "2026-12-16T16:04:55.142Z", "event": "samples_done", "read_only_tools": ["helpdesk_get_ticket", "helpdesk_search", "payments_get", "teamchat_get_approval"], "tools_sampled": ["helpdesk_search"], "world_calls": 4}

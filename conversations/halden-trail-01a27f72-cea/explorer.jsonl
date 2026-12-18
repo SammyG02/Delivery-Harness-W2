@@ -1,0 +1,4 @@
+{"at": "2026-12-16T15:23:56.902Z", "chars": 3745, "event": "brief", "sources": ["## view.scenario", "## tool policy_list", "## policy_read(returns)"]}
+{"args": {}, "at": "2026-12-16T15:30:41.518Z", "error": null, "event": "sample", "ok": true, "tool": "policy_list"}
+{"args": null, "at": "2026-12-16T15:30:51.703Z", "event": "skipped", "tool": "-", "why": "planning failed: JSONDecodeError"}
+{"at": "2026-12-16T15:30:51.703Z", "event": "samples_done", "read_only_tools": ["helpdesk_customer_returns", "helpdesk_get_ticket", "payments_find_orders", "payments_get_order", "policy_list", "policy_read", "teamchat_get_approval"], "tools_sampled": ["policy_list"], "world_calls": 1}
