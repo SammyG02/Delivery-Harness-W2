@@ -425,10 +425,12 @@ def save(product_repo: str, checks: list[dict[str, Any]], mold: dict[str, Any]) 
     repo = checks_repo(product_repo)
     path, _ = CHECKS_FORGE.ensure_repo(repo, "Examiner checks (holdout). Builders have no access to this repository.")
     (path / "checks.json").write_text(json.dumps(checks, indent=1, ensure_ascii=False))
-    covered = sorted({r for c in checks for r in c.get("rules", [])})
+    # only checks the gate runs: one set aside, superseded or shown as practice tests nothing
+    working = [c for c in checks if _in_use(c) and not c.get("practice")]
+    covered = sorted({r for c in working for r in c.get("rules", [])})
     all_rules = [r.get("id") for r in mold.get("rules") or []]
     (path / "COVERAGE.md").write_text("# Rule coverage\n\n" + "\n".join(
-        f"- {r}: {sum(1 for c in checks if r in c.get('rules', []))} checks" for r in all_rules) +
+        f"- {r}: {sum(1 for c in working if r in c.get('rules', []))} checks" for r in all_rules) +
         f"\n\nRules without a check: {[r for r in all_rules if r not in covered]}\n"
         f"\nChecks set aside (wrong data shape or format; not run by the gate): "
         f"{[c['id'] for c in checks if c.get('shape_mismatch') or c.get('set_aside')]}\n"
