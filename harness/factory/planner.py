@@ -148,6 +148,8 @@ JSON only."""
                         {"role": "user", "content": prompt}],
                        purpose="planner.change", product=product_id, stage="plan", max_tokens=3000,
                        timeout_s=300, models=routing.route("plan")["models"])
+    if getattr(r, "finish_reason", None) == "length":   # even if the JSON parses, part of the plan is missing
+        raise ValueError("change plan cut off at max_tokens")
     out = llm.parse_json(r.text)
     out["kind"] = "params" if out.get("kind") == "params" and not out.get("new_params") else "logic"
     out["effective_from"] = effective_from

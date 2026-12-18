@@ -66,3 +66,10 @@ def test_a_second_change_sees_the_whole_policy(monkeypatch):
     seen, _ = _plan_change_prompt(monkeypatch, mold)
     line = seen[0].split("\n")[1]
     assert json.loads(line) == {"window_days": 30, "approval_limit": 150, "fee": 8}
+
+
+def test_a_cut_off_change_plan_is_not_taken_as_complete(monkeypatch):
+    import pytest
+    with pytest.raises(ValueError, match="cut off"):
+        _plan_change_prompt(monkeypatch, {"rules": []}, reply='{"kind": "logic", "params": {"fee": 10}}',
+                            finish="length")
