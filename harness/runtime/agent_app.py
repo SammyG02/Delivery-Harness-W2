@@ -502,6 +502,8 @@ def _capture_approval(tool: str, args: dict[str, Any], result: Any, delivery: di
         return
     if tool in _schemas and "idempotency_key" not in (_schemas[tool].get("properties") or {}):
         return   # only looking an approval up: it must not overwrite the amount that was asked for
+    if tool not in _schemas and _amount(args) is None:
+        return   # the tool list is not loaded yet: a call that names no amount is no request for one
     ids: list[str] = []
     # the real world wraps the record: {status, replayed, response: {approval_id, ...}, tool}
     for part in (result, result.get("response") if isinstance(result, dict) else None):
