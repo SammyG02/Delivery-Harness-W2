@@ -286,10 +286,9 @@ def _amount(args: dict[str, Any]) -> float | None:
         if isinstance(args.get(k), (int, float)):
             return float(args[k])
         if isinstance(args.get(k), str):
-            try:
-                return float(args[k])
-            except ValueError:
-                pass
+            m = re.fullmatch(r"\s*[$€£]?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*", args[k])
+            if m:        # also "$412.00" and "1,200": the guards must see every amount the model sends
+                return float(m.group(1).replace(",", ""))
     return None
 
 
