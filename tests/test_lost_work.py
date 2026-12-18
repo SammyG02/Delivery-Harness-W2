@@ -46,3 +46,22 @@ def test_a_caller_that_goes_away_does_not_cancel_the_work():
     asyncio.run(caller())
     time.sleep(0.6)
     assert done == [True]
+
+
+def test_a_broken_model_reply_tries_the_next_model(monkeypatch, tmp_path):
+    import asyncio
+
+    from test_friend_lessons import _fake_openrouter
+    ok = {"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}], "usage": {}}
+    llm, ep, sent = _fake_openrouter(monkeypatch, tmp_path, [(200, None), (200, {"choices": [{}]}), (200, ok)])
+    real_post = llm.httpx.AsyncClient.post
+
+    async def post(self, url, json=None, **k):
+        r = await real_post(self, url, json=json, **k)
+        if r._body is None:                                       # a 200 whose body is not JSON at all
+            r.json = lambda: (_ for _ in ()).throw(ValueError("Expecting value"))
+        return r
+    monkeypatch.setattr(llm.httpx.AsyncClient, "post", post)
+    r = asyncio.run(llm.chat([{"role": "user", "content": "x"}], purpose="runtime.deliver", endpoint=ep,
+                             models=["m-a:free", "m-b:free", "m-c:free"], timeout_s=30))
+    assert r.text == "hi" and [s["model"] for s in sent] == ["m-a:free", "m-b:free", "m-c:free"]

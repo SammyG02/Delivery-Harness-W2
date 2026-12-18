@@ -502,6 +502,11 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                     outcome = "timeout" if isinstance(e, httpx.TimeoutException) else "network"
                     _cooldown[model] = time.monotonic() + 10
                     last_err = f"{model}: {type(e).__name__}"
+                except (ValueError, KeyError, IndexError, TypeError, AttributeError) as e:
+                    # a 200 that is not JSON, or JSON without a message: this model failed, the next one is tried
+                    outcome = "bad_reply"
+                    _cooldown[model] = time.monotonic() + 10
+                    last_err = f"{model}: unreadable reply ({type(e).__name__}: {e})"[:300]
                 finally:
                     if outcome != "ok" and time.monotonic() - t0 > SLOW_FAILURE_S:
                         # rehearsal 4: nemotron-ultra failed twice after ~300 s each; a 10 s cooldown sent the
