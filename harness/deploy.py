@@ -132,9 +132,27 @@ def stop(product_id: str, version: str, reason: str = "") -> None:
     if proc and proc.poll() is None:
         os.killpg(proc.pid, signal.SIGTERM)
         threading.Timer(20, _force_stop, args=(proc,)).start()   # it gets 20 s to finish, then it is killed
+    elif proc is None:
+        _stop_orphan(product_id, version)
     store.put_version(product_id, version, state="stopped")
     records.append("ledger/deployments.jsonl", {"at": records.now_iso(), "product": product_id,
                                                 "version": version, "event": "stop", "reason": reason})
+
+
+def _stop_orphan(product_id: str, version: str) -> None:
+    """A version started before the harness restarted: no handle, but its process id is saved. It is stopped only if
+    that process really is this version (its own settings say so), never another that got the same id."""
+    v = store.get_version(product_id, version) or {}
+    pid = v.get("pid")
+    try:
+        env = Path(f"/proc/{int(pid)}/environ").read_bytes().split(b"\0")
+    except (TypeError, ValueError, OSError):
+        return
+    if f"APP_PRODUCT_ID={product_id}".encode() in env and f"APP_VERSION={version}".encode() in env:
+        try:
+            os.killpg(int(pid), signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            pass
 
 
 def _force_stop(proc: subprocess.Popen) -> None:

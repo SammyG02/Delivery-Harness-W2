@@ -184,3 +184,37 @@ def test_the_container_can_write_its_default_folders():
     user_at = next(i for i, x in enumerate(lines) if x.startswith("USER harness"))
     owns = [x for x in lines[:user_at] if "chown" in x and "/opt/harness" in x]
     assert owns, "the harness user cannot write /opt/harness"
+
+
+def test_an_app_started_before_a_restart_is_really_stopped(monkeypatch):
+    import os
+    import subprocess
+    import sys
+    import time
+    import uuid
+
+    from harness import deploy
+    from harness.core import store
+    pid_name = f"rs-{uuid.uuid4().hex[:6]}"
+
+    def run(product, version):
+        env = {**os.environ, "APP_PRODUCT_ID": product, "APP_VERSION": version}
+        return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], env=env,
+                                start_new_session=True)
+    old, other = run(pid_name, "1.0.0"), run("someone-else", "1.0.0")
+    try:
+        store.put_version(pid_name, "1.0.0", pid=old.pid, state="draining")
+        store.put_version(pid_name, "0.9.0", pid=other.pid, state="draining")   # its id now belongs to another
+        monkeypatch.setattr(deploy, "_procs", {})                 # the harness restarted: no handles left
+        deploy.stop(pid_name, "1.0.0", reason="drained")
+        deploy.stop(pid_name, "0.9.0", reason="drained")
+        for _ in range(50):
+            if old.poll() is not None:
+                break
+            time.sleep(0.1)
+        assert old.poll() is not None, "still running"
+        assert other.poll() is None                               # never kill a process that is not this version
+    finally:
+        for p in (old, other):
+            if p.poll() is None:
+                p.kill()
