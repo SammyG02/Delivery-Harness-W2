@@ -40,3 +40,28 @@ def test_building_works_to_the_phase_limit_when_it_comes_first(monkeypatch):
     assert not orders.out_of_time("p")
     _product(monkeypatch, {})
     assert orders.build_left_s("p") is None and not orders.out_of_time("p")
+
+
+def test_a_short_phase_releases_at_once_instead_of_starting_a_build(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    iso = lambda m: (now + timedelta(minutes=m)).isoformat()                                   # noqa: E731
+    # the contract check after its interview: about 45 minutes to the phase end, 35 of them for building
+    _product(monkeypatch, {"expires_at": iso(120), "phase_ends_at": iso(45)})
+    assert not orders.time_to_build("p")
+    # Halden-like: hours left
+    _product(monkeypatch, {"expires_at": iso(480), "phase_ends_at": iso(360)})
+    assert orders.time_to_build("p")
+    _product(monkeypatch, {})
+    assert orders.time_to_build("p")                                                           # nothing known
+
+
+def test_writing_the_checks_leaves_time_for_a_round_and_the_gate(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    iso = lambda m: (now + timedelta(minutes=m)).isoformat()                                   # noqa: E731
+    _product(monkeypatch, {"expires_at": iso(480), "phase_ends_at": iso(100)})
+    left = orders.build_left_s("p")
+    assert abs(orders.examine_time_s("p") - (left - orders.MIN_BUILD_ROUND_S - orders.GATE_S)) < 5
+    _product(monkeypatch, {})
+    assert orders.examine_time_s("p") is None

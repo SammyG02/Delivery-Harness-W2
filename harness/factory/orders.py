@@ -85,6 +85,8 @@ EXPIRY_MARGIN_S = float(config.env("HARNESS_EXPIRY_MARGIN_S", "2400"))
 ROUND_S = 2400.0      # a build round's own limit
 GATE_S = 300.0        # kept after a round for the gate and the release
 MIN_ROUND_S = 120.0   # less than this left for a round: start none
+MIN_BUILD_S = 2400.0      # less left than this before planning: release the general app at once (no half build)
+MIN_BUILD_ROUND_S = 900.0   # the shortest build round worth starting after the checks are written
 PHASE_MARGIN_S = 600.0   # kept before the order phase closes for the release itself (smoke run, deploy, mark complete)
 
 
@@ -140,6 +142,20 @@ def build_left_s(product_id: str) -> float | None:
         except ValueError:
             pass
     return min(limits) if limits else None
+
+
+def time_to_build(product_id: str) -> bool:
+    """Enough time left for checks, one build round and the gate. The contract check's 1-hour phase is not: it then
+    releases the general app at once, as its instructions allow, instead of building past its close."""
+    left = build_left_s(product_id)
+    return left is None or left >= MIN_BUILD_S
+
+
+def examine_time_s(product_id: str) -> float | None:
+    """How long writing the checks may take: what leaves a build round worth doing and the gate (18 Dec: 23 minutes on
+    free models, with no limit at all)."""
+    left = build_left_s(product_id)
+    return None if left is None else left - MIN_BUILD_ROUND_S - GATE_S
 
 
 def out_of_time(product_id: str) -> bool:
@@ -549,7 +565,7 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
             # test runs (Sim Hours' factory-contract-check): the whole contract path runs, but no plan, checks or
             # build, so a 5-minute check does not spend an hour and hundreds of the day's model requests
             raise RuntimeError("build skipped on purpose for this run (HARNESS_SKIP_BUILD=1)")
-        if out_of_time(product_id):   # too little time to build: go live on the generic runtime at once
+        if not time_to_build(product_id):   # too little time to build: go live on the generic runtime at once
             raise RuntimeError(f"{build_left_s(product_id) or 0:.0f} s left before the release is due: no time to build")
         # plan: policy values as data + issues
         t0 = time.time()
@@ -568,8 +584,12 @@ async def _new_product(order: dict[str, Any], product_id: str) -> None:
         # one data format per read tool, shared by the builder and the shape check (real sample, else example)
         shapes = examiner.data_shapes(samples, base)
         _save_surface(product_id, brief, samples, shapes)
-        checks, checks_sha = await examiner.write_checks(product_id, repo, mold, conv.transcript(), tools, shapes,
-                                                         brief=brief)
+        try:
+            checks, checks_sha = await asyncio.wait_for(
+                examiner.write_checks(product_id, repo, mold, conv.transcript(), tools, shapes, brief=brief),
+                timeout=examine_time_s(product_id))
+        except asyncio.TimeoutError:   # no time left to build on them: the general app is released in time
+            raise RuntimeError("the checks were not written in time for a build round before the release is due")
         _ledger_stage(product_id, order, "examine", t0, "ok" if checks else "no checks",
                       commit=checks_sha, note=f"{len(checks)} checks")
 
