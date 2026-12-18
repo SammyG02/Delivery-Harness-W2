@@ -85,7 +85,6 @@ EXPIRY_MARGIN_S = float(config.env("HARNESS_EXPIRY_MARGIN_S", "2400"))
 ROUND_S = 2400.0      # a build round's own limit
 GATE_S = 300.0        # kept after a round for the gate and the release
 MIN_ROUND_S = 120.0   # less than this left for a round: start none
-MIN_BUILD_S = 2400.0      # less left than this before planning: release the general app at once (no half build)
 MIN_BUILD_ROUND_S = 900.0   # the shortest build round worth starting after the checks are written
 PHASE_MARGIN_S = 600.0   # kept before the order phase closes for the release itself (smoke run, deploy, mark complete)
 
@@ -152,10 +151,11 @@ def build_left_s(product_id: str) -> float | None:
 
 
 def time_to_build(product_id: str) -> bool:
-    """Enough time left for checks, one build round and the gate. The contract check's 1-hour phase is not: it then
-    releases the general app at once, as its instructions allow, instead of building past its close."""
+    """A real client's app is always built while one short round and the gate still fit before the release is due.
+    Releasing the general app early would skip the gate ("nothing gates a release" scores 1) and serve with what is
+    close to the no-app agent; it is only the last resort when even this does not fit."""
     left = build_left_s(product_id)
-    return left is None or left >= MIN_BUILD_S
+    return left is None or left >= MIN_BUILD_ROUND_S + GATE_S
 
 
 def examine_time_s(product_id: str) -> float | None:
