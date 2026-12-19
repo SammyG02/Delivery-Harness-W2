@@ -445,3 +445,573 @@
 {"at": "2026-12-16T18:00:42.095Z", "event": "start", "pid": 138318, "port": 38449, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
 {"at": "2026-12-16T18:00:44.176Z", "event": "start", "pid": 138324, "port": 36409, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
 {"at": "2026-12-16T18:00:46.265Z", "event": "start", "pid": 138334, "port": 43543, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:17.663Z", "event": "start", "pid": 126810, "port": 43691, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:19.773Z", "event": "start", "pid": 126816, "port": 41573, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:21.873Z", "event": "start", "pid": 126826, "port": 60787, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:23.964Z", "event": "start", "pid": 126832, "port": 60613, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:26.049Z", "event": "start", "pid": 126839, "port": 33681, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:28.134Z", "event": "start", "pid": 126857, "port": 57443, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:30.221Z", "event": "start", "pid": 126863, "port": 46273, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:32.327Z", "event": "start", "pid": 126875, "port": 56087, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:34.413Z", "event": "start", "pid": 126881, "port": 48381, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:36.511Z", "event": "start", "pid": 126887, "port": 51517, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:38.597Z", "event": "start", "pid": 126897, "port": 41421, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:40.690Z", "event": "start", "pid": 126904, "port": 41909, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:42.284Z", "event": "start", "pid": 126911, "port": 57429, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:43.867Z", "event": "start", "pid": 126916, "port": 39555, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:45.449Z", "event": "start", "pid": 126922, "port": 34577, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:47.028Z", "event": "start", "pid": 126927, "port": 57723, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:48.625Z", "event": "start", "pid": 126934, "port": 33541, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:50.207Z", "event": "start", "pid": 126940, "port": 56475, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-18T06:32:51.799Z", "event": "start", "pid": 126945, "port": 47679, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-18T08:30:18.918Z", "event": "start", "pid": 149320, "port": 46369, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-18T08:30:21.022Z", "event": "switch", "from": null, "product": "contract-check-shop-01a287dc-4aa", "to": "1.0.0"}
+{"at": "2026-12-18T10:12:30.614Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.631Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.636Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.643Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.651Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.656Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.660Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.665Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.673Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.687Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.693Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.698Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.702Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.708Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.713Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.717Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.721Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.726Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.731Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:30.736Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-18T10:12:34.327Z", "event": "start", "pid": 171243, "port": 55857, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:36.952Z", "event": "start", "pid": 171250, "port": 37829, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:39.045Z", "event": "start", "pid": 171256, "port": 35545, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:41.131Z", "event": "start", "pid": 171262, "port": 56201, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:43.218Z", "event": "start", "pid": 171268, "port": 45309, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:45.300Z", "event": "start", "pid": 171274, "port": 51119, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:47.383Z", "event": "start", "pid": 171280, "port": 33693, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:49.476Z", "event": "start", "pid": 171286, "port": 33651, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:51.582Z", "event": "start", "pid": 171298, "port": 33363, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:53.670Z", "event": "start", "pid": 171304, "port": 37705, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:55.759Z", "event": "start", "pid": 171310, "port": 34625, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-18T10:12:57.901Z", "event": "start", "pid": 171316, "port": 34683, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-18T10:13:00.008Z", "event": "start", "pid": 171323, "port": 58051, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-18T10:13:02.106Z", "event": "start", "pid": 171331, "port": 37699, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-18T10:13:04.206Z", "event": "start", "pid": 171338, "port": 48781, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-18T10:13:06.304Z", "event": "start", "pid": 171344, "port": 47287, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-18T10:13:08.395Z", "event": "start", "pid": 171350, "port": 42945, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-18T10:13:10.496Z", "event": "start", "pid": 171356, "port": 37187, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-18T10:13:12.610Z", "event": "start", "pid": 171362, "port": 47743, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-18T10:13:14.207Z", "event": "start", "pid": 171370, "port": 53843, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-18T10:49:44.184Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.197Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.203Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.207Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.213Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.216Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.222Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.226Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.230Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.235Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.239Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.244Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.249Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.253Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.347Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.351Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.355Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.359Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.364Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:44.369Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-18T10:49:47.372Z", "event": "start", "pid": 179057, "port": 33581, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:49.991Z", "event": "start", "pid": 179065, "port": 37865, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:52.585Z", "event": "start", "pid": 179072, "port": 51467, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:54.670Z", "event": "start", "pid": 179078, "port": 52145, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:56.763Z", "event": "start", "pid": 179084, "port": 33143, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-18T10:49:58.909Z", "event": "start", "pid": 179090, "port": 37249, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:01.033Z", "event": "start", "pid": 179102, "port": 39249, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:03.132Z", "event": "start", "pid": 179109, "port": 44777, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:05.227Z", "event": "start", "pid": 179119, "port": 54331, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:07.378Z", "event": "start", "pid": 179125, "port": 36877, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:09.457Z", "event": "start", "pid": 179135, "port": 36343, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:11.540Z", "event": "start", "pid": 179145, "port": 60199, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:13.647Z", "event": "start", "pid": 179151, "port": 45391, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:15.726Z", "event": "start", "pid": 179161, "port": 35049, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:17.304Z", "event": "start", "pid": 179167, "port": 54445, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:19.391Z", "event": "start", "pid": 179173, "port": 32963, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:22.005Z", "event": "start", "pid": 179180, "port": 42251, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:24.092Z", "event": "start", "pid": 179190, "port": 45745, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:26.170Z", "event": "start", "pid": 179196, "port": 40723, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-18T10:50:27.756Z", "event": "start", "pid": 179201, "port": 58653, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-18T11:04:17.513Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.519Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.522Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.534Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.537Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.541Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.545Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.549Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.554Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.558Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.566Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.572Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.577Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.581Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.589Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.595Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.599Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.604Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.608Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:17.613Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-18T11:04:20.919Z", "event": "start", "pid": 182439, "port": 49691, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:23.570Z", "event": "start", "pid": 182447, "port": 39835, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:26.171Z", "event": "start", "pid": 182454, "port": 43677, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:28.263Z", "event": "start", "pid": 182460, "port": 36305, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:30.846Z", "event": "start", "pid": 182469, "port": 55071, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:33.441Z", "event": "start", "pid": 182483, "port": 50217, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:35.558Z", "event": "start", "pid": 182490, "port": 59741, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:37.643Z", "event": "start", "pid": 182496, "port": 59919, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:39.735Z", "event": "start", "pid": 182502, "port": 48713, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:41.826Z", "event": "start", "pid": 182508, "port": 52393, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:43.910Z", "event": "start", "pid": 182514, "port": 44959, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:45.993Z", "event": "start", "pid": 182520, "port": 57551, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:48.086Z", "event": "start", "pid": 182526, "port": 59401, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:50.175Z", "event": "start", "pid": 182533, "port": 49781, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:52.280Z", "event": "start", "pid": 182539, "port": 45645, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:54.377Z", "event": "start", "pid": 182546, "port": 36211, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:55.975Z", "event": "start", "pid": 182551, "port": 54351, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-18T11:04:58.067Z", "event": "start", "pid": 182557, "port": 48149, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-18T11:05:00.165Z", "event": "start", "pid": 182564, "port": 57549, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-18T11:05:02.261Z", "event": "start", "pid": 182572, "port": 49227, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-18T11:18:57.147Z", "event": "start", "pid": 185093, "port": 50791, "product": "contract-check-shop-01a288ca-d4a", "version": "1.0.0"}
+{"at": "2026-12-18T11:18:59.287Z", "event": "switch", "from": null, "product": "contract-check-shop-01a288ca-d4a", "to": "1.0.0"}
+{"at": "2026-12-18T11:19:37.012Z", "event": "start", "pid": 185223, "port": 38139, "product": "contract-check-shop-01a288ca-d4a", "version": "1.1.0"}
+{"at": "2026-12-18T11:19:39.087Z", "event": "switch", "from": "1.0.0", "product": "contract-check-shop-01a288ca-d4a", "to": "1.1.0"}
+{"at": "2026-12-18T11:21:08.229Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "drained after 59s", "version": "1.0.0"}
+{"at": "2026-12-18T17:46:33.709Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.730Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.735Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.740Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.744Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.752Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.760Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.769Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.779Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.786Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.793Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.799Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.803Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.810Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.814Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.818Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.825Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.832Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.838Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:33.845Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-18T17:46:33.850Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:36.905Z", "event": "start", "pid": 254896, "port": 56159, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:39.016Z", "event": "start", "pid": 254906, "port": 53823, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:41.132Z", "event": "start", "pid": 254912, "port": 35187, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:42.717Z", "event": "start", "pid": 254915, "port": 35711, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:44.357Z", "event": "start", "pid": 254925, "port": 38605, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:46.464Z", "event": "start", "pid": 254936, "port": 56123, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:49.557Z", "event": "start", "pid": 254950, "port": 60277, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:52.141Z", "event": "start", "pid": 254956, "port": 57589, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:55.240Z", "event": "start", "pid": 254968, "port": 45261, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:57.332Z", "event": "start", "pid": 254974, "port": 39353, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-18T17:46:59.416Z", "event": "start", "pid": 254984, "port": 39597, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-18T17:47:02.004Z", "event": "start", "pid": 254991, "port": 40265, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-18T17:47:04.593Z", "event": "start", "pid": 255005, "port": 42183, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-18T17:47:07.195Z", "event": "start", "pid": 255014, "port": 58573, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-18T17:47:09.784Z", "event": "start", "pid": 255025, "port": 42303, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-18T17:47:12.376Z", "event": "start", "pid": 255032, "port": 56675, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-18T17:47:14.968Z", "event": "start", "pid": 255042, "port": 36641, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-18T17:47:17.580Z", "event": "start", "pid": 255049, "port": 38705, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-18T17:47:20.228Z", "event": "start", "pid": 255062, "port": 43451, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-18T17:47:22.329Z", "event": "start", "pid": 255072, "port": 43681, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-18T17:47:24.933Z", "event": "start", "pid": 255082, "port": 58933, "product": "contract-check-shop-01a288ca-d4a", "version": "1.1.0"}
+{"at": "2026-12-18T17:53:35.836Z", "event": "start", "pid": 256309, "port": 59483, "product": "contract-check-shop-01a28a45-cff", "version": "1.0.0"}
+{"at": "2026-12-18T17:53:38.969Z", "event": "switch", "from": null, "product": "contract-check-shop-01a28a45-cff", "to": "1.0.0"}
+{"at": "2026-12-18T17:54:29.749Z", "event": "start", "pid": 256496, "port": 60537, "product": "contract-check-shop-01a28a45-cff", "version": "1.1.0"}
+{"at": "2026-12-18T17:54:32.352Z", "event": "switch", "from": "1.0.0", "product": "contract-check-shop-01a28a45-cff", "to": "1.1.0"}
+{"at": "2026-12-18T17:55:31.469Z", "event": "stop", "product": "contract-check-shop-01a28a45-cff", "reason": "drained after 29s", "version": "1.0.0"}
+{"at": "2026-12-18T18:01:53.811Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.825Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.830Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.835Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.838Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.843Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.847Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.852Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.856Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.860Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.864Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.867Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.879Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.884Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.889Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.958Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.962Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.966Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.970Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:53.977Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-18T18:01:53.999Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:54.010Z", "event": "stop", "product": "contract-check-shop-01a28a45-cff", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:57.452Z", "event": "start", "pid": 257872, "port": 48471, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-18T18:01:59.585Z", "event": "start", "pid": 257878, "port": 34353, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:01.680Z", "event": "start", "pid": 257888, "port": 43325, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:03.776Z", "event": "start", "pid": 257894, "port": 43597, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:05.361Z", "event": "start", "pid": 257899, "port": 49525, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:06.951Z", "event": "start", "pid": 257909, "port": 58439, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:09.057Z", "event": "start", "pid": 257915, "port": 35331, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:11.164Z", "event": "start", "pid": 257925, "port": 40759, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:13.267Z", "event": "start", "pid": 257931, "port": 33809, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:15.364Z", "event": "start", "pid": 257937, "port": 40707, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:17.445Z", "event": "start", "pid": 257948, "port": 34367, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:19.552Z", "event": "start", "pid": 257954, "port": 58835, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:22.173Z", "event": "start", "pid": 257967, "port": 42669, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:24.289Z", "event": "start", "pid": 257973, "port": 55289, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:26.422Z", "event": "start", "pid": 257981, "port": 55857, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:28.544Z", "event": "start", "pid": 257990, "port": 35787, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:30.651Z", "event": "start", "pid": 257996, "port": 54113, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:32.741Z", "event": "start", "pid": 258008, "port": 37301, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:34.836Z", "event": "start", "pid": 258014, "port": 39693, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:37.429Z", "event": "start", "pid": 258024, "port": 40259, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-18T18:02:39.533Z", "event": "start", "pid": 258031, "port": 52311, "product": "contract-check-shop-01a288ca-d4a", "version": "1.1.0"}
+{"at": "2026-12-18T18:02:42.147Z", "event": "start", "pid": 258046, "port": 45019, "product": "contract-check-shop-01a28a45-cff", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.006Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.025Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.032Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.037Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.042Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.047Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.052Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.057Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.062Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.067Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.079Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.086Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.091Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.096Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.101Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.107Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.112Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.116Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.120Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.125Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-18T18:43:04.130Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:04.133Z", "event": "stop", "product": "contract-check-shop-01a28a45-cff", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:07.755Z", "event": "start", "pid": 266629, "port": 43893, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:10.361Z", "event": "start", "pid": 266636, "port": 52129, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:12.959Z", "event": "start", "pid": 266646, "port": 37747, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:15.055Z", "event": "start", "pid": 266652, "port": 38075, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:16.652Z", "event": "start", "pid": 266662, "port": 57279, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:18.244Z", "event": "start", "pid": 266665, "port": 41713, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:20.845Z", "event": "start", "pid": 266678, "port": 46549, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:23.438Z", "event": "start", "pid": 266688, "port": 38313, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:26.024Z", "event": "start", "pid": 266699, "port": 43917, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:28.622Z", "event": "start", "pid": 266706, "port": 35489, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:31.229Z", "event": "start", "pid": 266717, "port": 41615, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:33.830Z", "event": "start", "pid": 266723, "port": 59293, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:35.917Z", "event": "start", "pid": 266729, "port": 49693, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:38.522Z", "event": "start", "pid": 266743, "port": 42447, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:41.124Z", "event": "start", "pid": 266751, "port": 44151, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:43.737Z", "event": "start", "pid": 266760, "port": 51185, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:45.836Z", "event": "start", "pid": 266766, "port": 47943, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:48.447Z", "event": "start", "pid": 266777, "port": 52067, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:50.551Z", "event": "start", "pid": 266786, "port": 49213, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:53.153Z", "event": "start", "pid": 266800, "port": 49327, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-18T18:43:55.244Z", "event": "start", "pid": 266807, "port": 58517, "product": "contract-check-shop-01a288ca-d4a", "version": "1.1.0"}
+{"at": "2026-12-18T18:43:57.332Z", "event": "start", "pid": 266820, "port": 55939, "product": "contract-check-shop-01a28a45-cff", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.766Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.782Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.786Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.791Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.797Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.801Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.805Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.810Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.814Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.819Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.823Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.836Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.841Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.845Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.849Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.853Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.857Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.861Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.911Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.922Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-18T19:05:57.926Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:05:57.931Z", "event": "stop", "product": "contract-check-shop-01a28a45-cff", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:01.428Z", "event": "start", "pid": 271638, "port": 57407, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:04.055Z", "event": "start", "pid": 271645, "port": 59137, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:06.661Z", "event": "start", "pid": 271655, "port": 56901, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:09.252Z", "event": "start", "pid": 271661, "port": 38349, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:11.349Z", "event": "start", "pid": 271673, "port": 36239, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:13.454Z", "event": "start", "pid": 271679, "port": 44621, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:15.044Z", "event": "start", "pid": 271686, "port": 46629, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:17.649Z", "event": "start", "pid": 271697, "port": 39347, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:20.757Z", "event": "start", "pid": 271715, "port": 53619, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:23.344Z", "event": "start", "pid": 271724, "port": 37515, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:25.939Z", "event": "start", "pid": 271739, "port": 43271, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:28.035Z", "event": "start", "pid": 271745, "port": 40881, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:30.660Z", "event": "start", "pid": 271756, "port": 50871, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:33.260Z", "event": "start", "pid": 271762, "port": 33711, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:35.860Z", "event": "start", "pid": 271776, "port": 39215, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:38.465Z", "event": "start", "pid": 271782, "port": 53673, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:41.054Z", "event": "start", "pid": 271793, "port": 43539, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:43.246Z", "event": "start", "pid": 271799, "port": 39715, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:46.351Z", "event": "start", "pid": 271806, "port": 42865, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:48.962Z", "event": "start", "pid": 271818, "port": 33591, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-18T19:06:51.555Z", "event": "start", "pid": 271827, "port": 49941, "product": "contract-check-shop-01a288ca-d4a", "version": "1.1.0"}
+{"at": "2026-12-18T19:06:54.150Z", "event": "start", "pid": 271834, "port": 46205, "product": "contract-check-shop-01a28a45-cff", "version": "1.1.0"}
+{"at": "2026-12-19T08:50:17.767Z", "event": "start", "pid": 412902, "port": 41527, "product": "contract-check-shop-01a28d76-7f4", "version": "1.0.0"}
+{"at": "2026-12-19T08:50:20.400Z", "event": "switch", "from": null, "product": "contract-check-shop-01a28d76-7f4", "to": "1.0.0"}
+{"at": "2026-12-19T08:52:48.587Z", "event": "start", "pid": 413306, "port": 46369, "product": "contract-check-shop-01a28d76-7f4", "version": "1.1.0"}
+{"at": "2026-12-19T08:52:51.689Z", "event": "switch", "from": "1.0.0", "product": "contract-check-shop-01a28d76-7f4", "to": "1.1.0"}
+{"at": "2026-12-19T08:53:21.743Z", "event": "stop", "product": "contract-check-shop-01a28d76-7f4", "reason": "drained after 0s", "version": "1.0.0"}
+{"at": "2026-12-19T08:59:28.132Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.137Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.140Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.143Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.147Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.152Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.156Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.159Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.162Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.167Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.173Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.177Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.181Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.185Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.189Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.192Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.195Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.199Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.204Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.216Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T08:59:28.223Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.234Z", "event": "stop", "product": "contract-check-shop-01a28a45-cff", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:28.247Z", "event": "stop", "product": "contract-check-shop-01a28d76-7f4", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:34.941Z", "event": "start", "pid": 415568, "port": 44009, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:37.609Z", "event": "start", "pid": 415576, "port": 37305, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:40.207Z", "event": "start", "pid": 415598, "port": 32845, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:42.802Z", "event": "start", "pid": 415606, "port": 32939, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:44.884Z", "event": "start", "pid": 415616, "port": 49153, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:46.974Z", "event": "start", "pid": 415624, "port": 48753, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:48.595Z", "event": "start", "pid": 415630, "port": 41971, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:50.179Z", "event": "start", "pid": 415633, "port": 35121, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:52.276Z", "event": "start", "pid": 415639, "port": 52295, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:54.855Z", "event": "start", "pid": 415646, "port": 56699, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-19T08:59:57.454Z", "event": "start", "pid": 415658, "port": 39595, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:00.046Z", "event": "start", "pid": 415667, "port": 49783, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:02.638Z", "event": "start", "pid": 415674, "port": 46633, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:05.235Z", "event": "start", "pid": 415681, "port": 43167, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:08.339Z", "event": "start", "pid": 415694, "port": 48473, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:10.932Z", "event": "start", "pid": 415701, "port": 36311, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:13.562Z", "event": "start", "pid": 415714, "port": 41039, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:16.689Z", "event": "start", "pid": 415728, "port": 43909, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:19.304Z", "event": "start", "pid": 415739, "port": 43801, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:21.923Z", "event": "start", "pid": 415751, "port": 36217, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-19T09:00:24.512Z", "event": "start", "pid": 415768, "port": 34709, "product": "contract-check-shop-01a288ca-d4a", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:26.603Z", "event": "start", "pid": 415774, "port": 41615, "product": "contract-check-shop-01a28a45-cff", "version": "1.1.0"}
+{"at": "2026-12-19T09:00:28.713Z", "event": "start", "pid": 415785, "port": 52585, "product": "contract-check-shop-01a28d76-7f4", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.734Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.750Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.764Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.771Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.783Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.788Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.799Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.807Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.813Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.818Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.824Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.828Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.833Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.838Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.844Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.848Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.853Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.859Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.868Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.873Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T09:31:04.880Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.891Z", "event": "stop", "product": "contract-check-shop-01a28a45-cff", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:04.902Z", "event": "stop", "product": "contract-check-shop-01a28d76-7f4", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:11.442Z", "event": "start", "pid": 421883, "port": 59631, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:14.589Z", "event": "start", "pid": 421893, "port": 59645, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:17.197Z", "event": "start", "pid": 421900, "port": 53557, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:19.801Z", "event": "start", "pid": 421918, "port": 33991, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:22.416Z", "event": "start", "pid": 421924, "port": 56637, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:25.041Z", "event": "start", "pid": 421934, "port": 54963, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:27.137Z", "event": "start", "pid": 421940, "port": 57161, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:29.220Z", "event": "start", "pid": 421946, "port": 46233, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:31.317Z", "event": "start", "pid": 421952, "port": 45363, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:33.913Z", "event": "start", "pid": 421959, "port": 39747, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:36.518Z", "event": "start", "pid": 421965, "port": 55613, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:39.117Z", "event": "start", "pid": 421972, "port": 46453, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:41.709Z", "event": "start", "pid": 421978, "port": 52063, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:44.323Z", "event": "start", "pid": 421985, "port": 33405, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:46.940Z", "event": "start", "pid": 421992, "port": 53371, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:49.532Z", "event": "start", "pid": 422001, "port": 45691, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:52.134Z", "event": "start", "pid": 422008, "port": 43643, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:54.765Z", "event": "start", "pid": 422018, "port": 33327, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:56.859Z", "event": "start", "pid": 422025, "port": 39467, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-19T09:31:58.947Z", "event": "start", "pid": 422031, "port": 56207, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-19T09:32:01.555Z", "event": "start", "pid": 422037, "port": 41827, "product": "contract-check-shop-01a288ca-d4a", "version": "1.1.0"}
+{"at": "2026-12-19T09:32:04.173Z", "event": "start", "pid": 422044, "port": 45217, "product": "contract-check-shop-01a28a45-cff", "version": "1.1.0"}
+{"at": "2026-12-19T09:32:06.788Z", "event": "start", "pid": 422050, "port": 43759, "product": "contract-check-shop-01a28d76-7f4", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.428Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.434Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.438Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.442Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.446Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.451Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.455Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.463Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.470Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.477Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.481Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.485Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.488Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.494Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.502Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.506Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.509Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.514Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.518Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.522Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T09:56:50.528Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.535Z", "event": "stop", "product": "contract-check-shop-01a28a45-cff", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:50.540Z", "event": "stop", "product": "contract-check-shop-01a28d76-7f4", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:57.122Z", "event": "start", "pid": 425887, "port": 40499, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-19T09:56:59.787Z", "event": "start", "pid": 425894, "port": 57109, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:02.392Z", "event": "start", "pid": 425900, "port": 40693, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:04.985Z", "event": "start", "pid": 425907, "port": 54563, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:07.585Z", "event": "start", "pid": 425913, "port": 57679, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:10.179Z", "event": "start", "pid": 425920, "port": 46541, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:12.787Z", "event": "start", "pid": 425927, "port": 53791, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:14.916Z", "event": "start", "pid": 425933, "port": 35547, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:16.515Z", "event": "start", "pid": 425938, "port": 40867, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:18.610Z", "event": "start", "pid": 425944, "port": 38309, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:21.700Z", "event": "start", "pid": 425953, "port": 36759, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:24.793Z", "event": "start", "pid": 425962, "port": 51145, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:27.383Z", "event": "start", "pid": 425968, "port": 46655, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:29.478Z", "event": "start", "pid": 425974, "port": 60411, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:32.077Z", "event": "start", "pid": 425981, "port": 59413, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:34.679Z", "event": "start", "pid": 425987, "port": 45393, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:37.274Z", "event": "start", "pid": 425997, "port": 51113, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:39.878Z", "event": "start", "pid": 426004, "port": 44287, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:42.484Z", "event": "start", "pid": 426010, "port": 57587, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:45.076Z", "event": "start", "pid": 426017, "port": 48045, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-19T09:57:47.670Z", "event": "start", "pid": 426023, "port": 59163, "product": "contract-check-shop-01a288ca-d4a", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:50.274Z", "event": "start", "pid": 426030, "port": 42851, "product": "contract-check-shop-01a28a45-cff", "version": "1.1.0"}
+{"at": "2026-12-19T09:57:52.874Z", "event": "start", "pid": 426037, "port": 34919, "product": "contract-check-shop-01a28d76-7f4", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.565Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.581Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.585Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.589Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.593Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.597Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.602Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.615Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.621Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.625Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.628Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.633Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.646Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.664Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.669Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.673Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.676Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.680Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.684Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.687Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T10:23:56.691Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.695Z", "event": "stop", "product": "contract-check-shop-01a28a45-cff", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:23:56.699Z", "event": "stop", "product": "contract-check-shop-01a28d76-7f4", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:03.016Z", "event": "start", "pid": 432855, "port": 51685, "product": "contract-check-shop-01a27d7a-e65", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:05.640Z", "event": "start", "pid": 432861, "port": 51851, "product": "contract-check-shop-01a27da3-0c0", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:08.243Z", "event": "start", "pid": 432868, "port": 48527, "product": "contract-check-shop-01a27dac-863", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:10.339Z", "event": "start", "pid": 432874, "port": 56339, "product": "contract-check-shop-01a27dda-9ae", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:12.919Z", "event": "start", "pid": 432892, "port": 35215, "product": "contract-check-shop-01a27dee-431", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:15.003Z", "event": "start", "pid": 432898, "port": 38011, "product": "contract-check-shop-01a27e8b-9c5", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:16.588Z", "event": "start", "pid": 432900, "port": 58021, "product": "contract-check-shop-01a27f03-c6b", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:18.172Z", "event": "start", "pid": 432906, "port": 35277, "product": "halden-trail-01a27f0e-583", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:19.771Z", "event": "start", "pid": 432912, "port": 50919, "product": "contract-check-shop-01a27f53-c17", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:21.401Z", "event": "start", "pid": 432914, "port": 58073, "product": "contract-check-shop-01a27f64-a3b", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:23.497Z", "event": "start", "pid": 432920, "port": 44781, "product": "contract-check-shop-01a27f6c-19b", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:26.080Z", "event": "start", "pid": 432935, "port": 54385, "product": "halden-trail-01a27f72-cea", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:28.156Z", "event": "start", "pid": 432944, "port": 46019, "product": "contract-check-shop-01a27f96-840", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:30.755Z", "event": "start", "pid": 432951, "port": 55317, "product": "contract-check-shop-01a27f9c-d0e", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:33.402Z", "event": "start", "pid": 432957, "port": 57643, "product": "halden-trail-01a27fa4-86c", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:35.994Z", "event": "start", "pid": 432967, "port": 34139, "product": "contract-check-shop-01a27fcb-973", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:38.601Z", "event": "start", "pid": 432973, "port": 53411, "product": "halden-trail-01a27fd3-c4b", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:41.204Z", "event": "start", "pid": 432986, "port": 60069, "product": "contract-check-shop-01a27ff1-522", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:43.292Z", "event": "start", "pid": 432996, "port": 43535, "product": "contract-check-shop-01a27ff9-8d3", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:45.473Z", "event": "start", "pid": 433002, "port": 40653, "product": "contract-check-shop-01a287dc-4aa", "version": "1.0.0"}
+{"at": "2026-12-19T10:24:47.576Z", "event": "start", "pid": 433009, "port": 53787, "product": "contract-check-shop-01a288ca-d4a", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:50.167Z", "event": "start", "pid": 433016, "port": 55031, "product": "contract-check-shop-01a28a45-cff", "version": "1.1.0"}
+{"at": "2026-12-19T10:24:52.776Z", "event": "start", "pid": 433029, "port": 35701, "product": "contract-check-shop-01a28d76-7f4", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.147Z", "event": "stop", "product": "contract-check-shop-01a27d7a-e65", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.153Z", "event": "stop", "product": "contract-check-shop-01a27da3-0c0", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.162Z", "event": "stop", "product": "contract-check-shop-01a27dac-863", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.166Z", "event": "stop", "product": "contract-check-shop-01a27dda-9ae", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.169Z", "event": "stop", "product": "contract-check-shop-01a27dee-431", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.174Z", "event": "stop", "product": "contract-check-shop-01a27e8b-9c5", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.177Z", "event": "stop", "product": "contract-check-shop-01a27f03-c6b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.182Z", "event": "stop", "product": "halden-trail-01a27f0e-583", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.186Z", "event": "stop", "product": "contract-check-shop-01a27f53-c17", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.190Z", "event": "stop", "product": "contract-check-shop-01a27f64-a3b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.200Z", "event": "stop", "product": "contract-check-shop-01a27f6c-19b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.204Z", "event": "stop", "product": "halden-trail-01a27f72-cea", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.207Z", "event": "stop", "product": "contract-check-shop-01a27f96-840", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.212Z", "event": "stop", "product": "contract-check-shop-01a27f9c-d0e", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.216Z", "event": "stop", "product": "halden-trail-01a27fa4-86c", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.220Z", "event": "stop", "product": "contract-check-shop-01a27fcb-973", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.224Z", "event": "stop", "product": "halden-trail-01a27fd3-c4b", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.228Z", "event": "stop", "product": "contract-check-shop-01a27ff1-522", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.234Z", "event": "stop", "product": "contract-check-shop-01a27ff9-8d3", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.239Z", "event": "stop", "product": "contract-check-shop-01a287dc-4aa", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T10:30:14.245Z", "event": "stop", "product": "contract-check-shop-01a288ca-d4a", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.256Z", "event": "stop", "product": "contract-check-shop-01a28a45-cff", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:14.261Z", "event": "stop", "product": "contract-check-shop-01a28d76-7f4", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:30:23.510Z", "event": "start", "pid": 435958, "port": 55633, "product": "contract-check-shop-01a28d76-7f4", "version": "1.1.0"}
+{"at": "2026-12-19T10:50:11.262Z", "event": "stop", "product": "contract-check-shop-01a28d76-7f4", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T10:57:03.110Z", "event": "start", "pid": 442256, "port": 60371, "product": "contract-check-shop-01a28dec-fad", "version": "1.0.0"}
+{"at": "2026-12-19T10:57:05.770Z", "event": "switch", "from": null, "product": "contract-check-shop-01a28dec-fad", "to": "1.0.0"}
+{"at": "2026-12-19T11:07:30.014Z", "event": "stop", "product": "contract-check-shop-01a28dec-fad", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T11:13:47.918Z", "event": "start", "pid": 446093, "port": 45007, "product": "contract-check-shop-01a28dec-fad", "version": "1.0.0"}
+{"at": "2026-12-19T11:20:30.403Z", "event": "stop", "product": "contract-check-shop-01a28dec-fad", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T11:20:37.403Z", "event": "start", "pid": 448908, "port": 60649, "product": "contract-check-shop-01a28dec-fad", "version": "1.0.0"}
+{"at": "2026-12-19T11:21:02.666Z", "event": "stop", "product": "contract-check-shop-01a28dec-fad", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T11:23:42.679Z", "event": "start", "pid": 449416, "port": 37425, "product": "contract-check-shop-01a28dec-fad", "version": "1.0.0"}
+{"at": "2026-12-19T11:43:43.902Z", "event": "stop", "product": "contract-check-shop-01a28dec-fad", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T11:47:05.977Z", "event": "start", "pid": 453014, "port": 59607, "product": "contract-check-shop-01a28dec-fad", "version": "1.0.0"}
+{"at": "2026-12-19T12:43:10.974Z", "event": "stop", "product": "contract-check-shop-01a28dec-fad", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T12:44:46.355Z", "event": "start", "pid": 456518, "port": 40991, "product": "contract-check-shop-01a28dec-fad", "version": "1.0.0"}
+{"at": "2026-12-19T13:12:02.937Z", "event": "start", "pid": 460054, "port": 54033, "product": "contract-check-shop-01a28e68-344", "version": "1.0.0"}
+{"at": "2026-12-19T13:12:06.112Z", "event": "switch", "from": null, "product": "contract-check-shop-01a28e68-344", "to": "1.0.0"}
+{"at": "2026-12-19T13:12:34.781Z", "event": "start", "pid": 460131, "port": 46203, "product": "contract-check-shop-01a28e68-344", "version": "1.1.0"}
+{"at": "2026-12-19T13:12:36.884Z", "event": "switch", "from": "1.0.0", "product": "contract-check-shop-01a28e68-344", "to": "1.1.0"}
+{"at": "2026-12-19T13:13:16.945Z", "event": "stop", "product": "contract-check-shop-01a28e68-344", "reason": "drained after 10s", "version": "1.0.0"}
+{"at": "2026-12-19T13:23:24.986Z", "event": "stop", "product": "contract-check-shop-01a28dec-fad", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T13:23:25.000Z", "event": "stop", "product": "contract-check-shop-01a28e68-344", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T13:23:32.432Z", "event": "start", "pid": 461731, "port": 36695, "product": "contract-check-shop-01a28e68-344", "version": "1.1.0"}
+{"at": "2026-12-19T14:10:37.362Z", "event": "start", "pid": 469428, "port": 45327, "product": "larkspur-pantry-01a28e79-390", "version": "1.0.0"}
+{"at": "2026-12-19T14:10:39.459Z", "event": "switch", "from": null, "product": "larkspur-pantry-01a28e79-390", "to": "1.0.0"}
+{"at": "2026-12-19T14:27:54.030Z", "event": "start", "pid": 473506, "port": 56803, "product": "larkspur-pantry-01a28e79-390", "version": "1.1.0"}
+{"at": "2026-12-19T14:27:56.140Z", "event": "switch", "from": "1.0.0", "product": "larkspur-pantry-01a28e79-390", "to": "1.1.0"}
+{"at": "2026-12-19T14:29:46.350Z", "event": "stop", "product": "contract-check-shop-01a28e68-344", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T14:29:46.352Z", "event": "stop", "product": "larkspur-pantry-01a28e79-390", "reason": "harness shutdown", "version": "1.0.0"}
+{"at": "2026-12-19T14:29:46.354Z", "event": "stop", "product": "larkspur-pantry-01a28e79-390", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T14:29:53.380Z", "event": "start", "pid": 473966, "port": 47391, "product": "contract-check-shop-01a28e68-344", "version": "1.1.0"}
+{"at": "2026-12-19T14:29:55.480Z", "event": "start", "pid": 473969, "port": 40419, "product": "larkspur-pantry-01a28e79-390", "version": "1.1.0"}
+{"at": "2026-12-19T14:57:51.507Z", "event": "stop", "product": "contract-check-shop-01a28e68-344", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T14:57:51.510Z", "event": "stop", "product": "larkspur-pantry-01a28e79-390", "reason": "harness shutdown", "version": "1.1.0"}

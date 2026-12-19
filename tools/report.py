@@ -32,7 +32,7 @@ def table(head: list[str], body: list[list[Any]]) -> str:
 
 def releases_md(ledger: Path) -> str:
     body = [[r["product_id"], r["version"], f"`{r['commit_sha']}`", r["at"], r["run_id"] or "-", r["order_id"],
-             r["repo_url"], r["notes"]] for r in rows(ledger / "releases.jsonl")]
+             r.get("repo_url") or "local only (not pushed)", r["notes"]] for r in rows(ledger / "releases.jsonl")]
     return (f"# Releases\n\n{MADE}\n\nSource: `ledger/releases.jsonl`. {len(body)} releases.\n\n" + table(
         ["Product", "Version", "Commit", "Time (UTC)", "Sim Hours run", "Order", "Repository", "Notes"], body) + "\n")
 

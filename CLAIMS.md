@@ -7,8 +7,9 @@ in a real Sim Hours run. Sim Hours scores are listed in `evidence/simhours-runs.
 
 | # | Claim | Evidence |
 |---|---|---|
-| 1 | The front door implements Factory contract v1 and passes Sim Hours' contract check: 9 contract-check runs scored 100, the latest on 18 Dec (01a28a45). | `harness/frontdoor.py`, `tests/test_contract_guide.py`, `evidence/simhours-runs.md` |
+| 1 | The front door implements Factory contract v1 and passes Sim Hours' contract check: 10 contract-check runs scored 100, the latest on 19 Dec (01a28e68). | `harness/frontdoor.py`, `tests/test_contract_guide.py`, `evidence/simhours-runs.md` |
 | 2 | A whole Halden Trail run went from order to close on the real Sim Hours: 40 questions, a mold, a release, a change order and the shift. Best score 83 (run 01a27f0e, marked final). The app that served it was the generic runtime, not a built app (gap G1). | `conversations/halden-trail-01a27f0e-583/`, `ledger/releases.jsonl`, `deliveries/01a27f0e-583b-75e3-9d4f-ab492702da69.jsonl`, `evidence/simhours-runs.md` |
+| 2b | A Larkspur Pantry run went from order to close (01a28e79, score 56): 22 questions, a mold, checks, a build (blocked by the gate), the generic runtime released, a change order live 28 s after it arrived; Sim Hours graded 0 unsafe side effects and 304 of 304 cases exactly once. Only 7 of 42 cases ended correct (gaps G13, G14). | `conversations/larkspur-pantry-01a28e79-390/`, `ledger/orders.jsonl`, `ledger/deployments.jsonl`, `ledger/gate.jsonl`, `deliveries/01a28e79-3908-7565-9858-7b2ec2ad277a.jsonl`, `deliveries/world-calls/larkspur-pantry-01a28e79-390.jsonl` (grade), `evidence/simhours-runs.md` |
 | 3 | Every delivery is recorded with its request id, the version that served it, its status and its time. On Halden run 01a27f0e: 31 deliveries served by 1.0.0 and 42 by 1.1.0. | `harness/traffic.py`, `deliveries/<run_id>.jsonl` |
 | 4 | A repeated request gets the first result and repeats no side effect: 19 repeated deliveries across the runs' delivery files are marked `repeat: true` with the first answer. | `harness/traffic.py`, `deliveries/`, `tests/test_contract_guide.py` |
 | 5 | A change is switched in blue-green while traffic keeps flowing. Halden run 01a27f0e: change order received 13:51:27 UTC, version 1.1.0 live at 13:52:24, the old version stopped after draining. | `harness/deploy.py`, `ledger/orders.jsonl`, `ledger/deployments.jsonl` |
@@ -21,7 +22,7 @@ in a real Sim Hours run. Sim Hours scores are listed in `evidence/simhours-runs.
 | 12 | Each stage's models and the reason for them are recorded, and each routing change is logged. | `routing.yaml`, `ledger/routing.jsonl`, `ledger/llm-calls.jsonl`, `RESULTS.md` |
 | 13 | RELEASES.md and RESULTS.md are generated from the ledger and checked against it. | `tools/report.py` (`--check`) |
 | 14 | The harness rides through Sim Hours errors: world calls retry with growing waits and honour Retry-After, the first world call keeps trying while the run has time, go-live calls are retried, and calls stop once a run has ended. | `harness/world.py`, `harness/factory/orders.py`, `tests/test_backoff.py`, `tests/test_first_view_retry.py`, `tests/test_go_live_retry.py`, `tests/test_stop_after_run.py` |
-| 15 | 357 automated tests pass, including a replay of real Halden tickets. | `tests/`, `tools/replay_halden.py` |
+| 15 | More than 360 automated tests pass, including a replay of real Halden tickets. | `tests/`, `tools/replay_halden.py` |
 
 ## Known gaps
 
@@ -39,6 +40,8 @@ in a real Sim Hours run. Sim Hours scores are listed in `evidence/simhours-runs.
 | G10 | The relay transport depends on Sim Hours' relay. During its service problems on 18-19 Dec, acknowledgements and health checks expired although the harness answered in under a second. | `ledger/relay-replies.jsonl` (`handle_s`, `reply_s`), `ledger/relay-errors.jsonl` |
 | G11 | The product and checks repositories are private in the harness's organisation; graders need access to read them. | `harness/forge/github.py` |
 | G12 | The Claude model profile has only been tested against a stand-in server. | `harness/models/claude.py`, `tests/` |
+| G13 | In the Larkspur run the generic runtime sent every ticket's world calls at once: for about 19 minutes Sim Hours answered 429 "too many requests" and no ticket finished. A cap of 4 calls in flight was added and the harness restarted mid-run; after that most calls succeeded, but the free models (about 15 s per step) handled far fewer tickets than arrived. 7 of 42 cases ended correct. The cap is not yet shown in a full run. | `deliveries/world-calls/larkspur-pantry-01a28e79-390.jsonl`, `harness/world.py`, `tests/test_world_concurrency.py`, `ledger/llm-calls.jsonl` |
+| G14 | Larkspur discovery found 4 of 7 hidden requirements: the interview stopped after 22 questions because people who repeat a stock answer were cut off. Fixed afterwards (`tests/test_interview_reach.py`); not yet shown in a run. | `conversations/larkspur-pantry-01a28e79-390/larkspur-order-1.jsonl`, `harness/factory/discovery.py` |
 
 ## Note to a client
 

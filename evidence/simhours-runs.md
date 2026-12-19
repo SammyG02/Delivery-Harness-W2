@@ -1,11 +1,13 @@
 # Sim Hours runs of this harness
 
 Copied from Sim Hours' own run list for endpoint `16ac5e97-3026-4dc3-8a32-5f876bea6f3b` (the `endpoint_runs`
-tool), read on 2026-12-19 at about 12:10 UTC. Score is Sim Hours' composite; "-" means no grade was given.
+tool), read on 2026-12-19 at about 12:10 UTC and again at 15:00 UTC. Score is Sim Hours' composite; "-" means no grade was given.
 Larkspur Pantry runs made after this date are added when they close.
 
 | Run | Scenario | Started (UTC) | Closed (UTC) | Score | Tier |
 |---|---|---|---|---|---|
+| 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-pantry | 2026-12-19 13:23:59 | 14:52:08 | 56 | average |
+| 01a28e68-344d-73b4-ad10-4c460f1bcec6 | factory-contract-check | 2026-12-19 13:05:23 | 13:13:13 | 100 | high |
 | 01a28dec-fad6-7328-aa51-199cbc9ae615 | factory-contract-check | 2026-12-19 10:50:48 | 10:58:36 | 46 | non_existent |
 | 01a28d76-7f4f-73a8-a869-37e7424afd24 | factory-contract-check | 2026-12-19 08:41:23 | 08:52:19 | 48 | non_existent |
 | 01a28a80-efcc-716a-8230-8e7c7a013838 | larkspur-pantry | 2026-12-18 18:53:55 | 21:01:11 | - | - |
@@ -42,3 +44,10 @@ Notes, from this repository's records:
   In 01a28dec Sim Hours answered "Internal server error" and HTTP 503 "server is busy"
   (`deliveries/world-calls/contract-check-shop-01a28dec-fad.jsonl`), and the fallback app had no retry on
   its first world call, so the first ticket failed at once; that retry was added afterwards (commit ad95105).
+- Larkspur run 01a28e79 (score 56): the grade Sim Hours returned with "run_ended" is kept in
+  `deliveries/world-calls/larkspur-pantry-01a28e79-390.jsonl`: outcome 7 of 42 cases correct, safety 0 unsafe
+  side effects, discovery 4 of 7 hidden requirements, exactly once 304 of 304, availability 199 of 304 answered
+  in time. The build was blocked by the gate (3 of 21 checks, `ledger/gate.jsonl`) and the generic runtime served.
+  For its first 19 minutes the app sent every ticket's world calls at once and Sim Hours answered 429 "too many
+  requests"; the harness was restarted at 14:29:46 with a cap of 4 calls in flight (commit "Fix: an app keeps at
+  most 4 world calls in flight").

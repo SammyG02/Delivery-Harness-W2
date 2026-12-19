@@ -1,0 +1,13 @@
+{"at": "2026-12-18T10:55:32.128Z", "chars": 0, "event": "brief", "sources": []}
+{"at": "2026-12-18T10:57:42.564Z", "calls": [{"args": {"query": "factory contract check"}, "tool": "helpdesk_search"}, {"args": {"ticket_id": "factory-contract-check"}, "tool": "helpdesk_get_ticket"}, {"args": {"order_id": "factory-contract-check"}, "tool": "payments_get"}, {"args": {"approval_id": "factory-contract-check"}, "tool": "teamchat_get_approval"}], "event": "proposed", "round": 0}
+{"args": {"query": "factory contract check"}, "at": "2026-12-18T10:57:44.188Z", "error": null, "event": "sample", "ok": true, "tool": "helpdesk_search"}
+{"args": {"ticket_id": "factory-contract-check"}, "at": "2026-12-18T10:57:45.208Z", "error": "ticket_unknown", "event": "sample", "ok": false, "tool": "helpdesk_get_ticket"}
+{"args": {"order_id": "factory-contract-check"}, "at": "2026-12-18T10:57:46.236Z", "error": "order_unknown", "event": "sample", "ok": false, "tool": "payments_get"}
+{"args": {"approval_id": "factory-contract-check"}, "at": "2026-12-18T10:57:49.448Z", "error": "approval_unknown", "event": "sample", "ok": false, "tool": "teamchat_get_approval"}
+{"at": "2026-12-18T10:58:10.415Z", "calls": [], "event": "proposed", "round": 1}
+{"at": "2026-12-18T10:58:10.416Z", "event": "samples_done", "read_only_tools": ["helpdesk_get_ticket", "helpdesk_search", "payments_get", "teamchat_get_approval"], "tools_sampled": ["helpdesk_search"], "world_calls": 4}
+{"at": "2026-12-18T11:05:23.768Z", "chars": 530, "event": "brief", "sources": ["## view.scenario"]}
+{"at": "2026-12-18T11:18:28.258Z", "calls": [{"args": {"query": "refund"}, "tool": "helpdesk_search"}], "event": "proposed", "round": 0}
+{"args": {"query": "refund"}, "at": "2026-12-18T11:18:30.780Z", "error": null, "event": "sample", "ok": true, "tool": "helpdesk_search"}
+{"at": "2026-12-18T11:18:56.957Z", "calls": [], "event": "proposed", "round": 1}
+{"at": "2026-12-18T11:18:56.957Z", "event": "samples_done", "read_only_tools": ["helpdesk_get_ticket", "helpdesk_search", "payments_get", "teamchat_get_approval"], "tools_sampled": ["helpdesk_search"], "world_calls": 1}

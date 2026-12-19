@@ -2,7 +2,7 @@
 
 <!-- made by tools/report.py from the records; do not edit by hand -->
 
-Source: `ledger/releases.jsonl`. 36 releases.
+Source: `ledger/releases.jsonl`. 46 releases.
 
 | Product | Version | Commit | Time (UTC) | Sim Hours run | Order | Repository | Notes |
 |---|---|---|---|---|---|---|---|
@@ -42,3 +42,13 @@ Source: `ledger/releases.jsonl`. 36 releases.
 | contract-check-shop-01a27ff1-522 | 1.1.0 | `5c34877dbe2537df86f09d3bc7a54878cf2df328` | 2026-12-16T17:47:30.502Z | 01a27ff1-5220-7048-b3f9-66030b72dc33 | check-change-1 | https://github.com/trp2-harness-samuel/contract-check-shop | change check-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
 | contract-check-shop-01a27ff9-8d3 | 1.0.0 | `b77e3dbc7003bbc1ed5ba571cfaa467f93671b62` | 2026-12-16T17:55:04.693Z | 01a27ff9-8d30-718a-a8b3-3f321e71106d | check-order-1 | https://github.com/trp2-harness-samuel/contract-check-shop | generic runtime fallback; gate RuntimeError: build skipped on purpose for this run (HARNESS_SKIP_BUILD=1); 24 questions; mold v1 |
 | contract-check-shop-01a27ff9-8d3 | 1.1.0 | `dfbb2222c4e6cf0fa74724b582d9724db82a807a` | 2026-12-16T17:55:30.773Z | 01a27ff9-8d30-718a-a8b3-3f321e71106d | check-change-1 | https://github.com/trp2-harness-samuel/contract-check-shop | change check-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
+| contract-check-shop-01a288ca-d4a | 1.0.0 | `35a5257233e5750f550bfe5a854076d86a006e62` | 2026-12-18T11:19:05.742Z | 01a288ca-d4aa-714f-931f-226c2f4172c2 | check-order-1 | local only (not pushed) | generic runtime fallback; gate RuntimeError: build skipped: Sim Hours' contract check asks for a stub release; 22 questions; mold v1 |
+| contract-check-shop-01a288ca-d4a | 1.1.0 | `fcc5de0e5615b324f0a1246aaf3fcc71312abafa` | 2026-12-18T11:19:44.818Z | 01a288ca-d4aa-714f-931f-226c2f4172c2 | check-change-1 | local only (not pushed) | change check-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
+| contract-check-shop-01a28a45-cff | 1.0.0 | `6328575f115f11e6cf656dbcfbd179cb743afb80` | 2026-12-18T17:53:40.652Z | 01a28a45-cffc-764e-9d09-24505996e72a | check-order-1 | local only (not pushed) | generic runtime fallback; gate RuntimeError: build skipped: Sim Hours' contract check asks for a stub release; 21 questions; mold v1 |
+| contract-check-shop-01a28a45-cff | 1.1.0 | `076d6e13b5608297e2d84f4e47bd704adcee1698` | 2026-12-18T17:54:33.469Z | 01a28a45-cffc-764e-9d09-24505996e72a | check-change-1 | local only (not pushed) | change check-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
+| contract-check-shop-01a28d76-7f4 | 1.0.0 | `5a91589c69b7f3d40225eafaea9a47c2161cf84d` | 2026-12-19T08:50:21.681Z | 01a28d76-7f4f-73a8-a869-37e7424afd24 | check-order-1 | local only (not pushed) | generic runtime fallback; gate RuntimeError: build skipped: Sim Hours' contract check asks for a stub release; 19 questions; mold v1 |
+| contract-check-shop-01a28dec-fad | 1.0.0 | `6dc2a5215cc35314f040d7d1a81e38caaf000841` | 2026-12-19T10:58:04.006Z | 01a28dec-fad6-7328-aa51-199cbc9ae615 | check-order-1 | local only (not pushed) | generic runtime fallback; gate RuntimeError: build skipped: Sim Hours' contract check asks for a stub release; 17 questions; mold v1 |
+| contract-check-shop-01a28e68-344 | 1.0.0 | `ace4a1cb298e329fc77cc6231d4e5edcb6490827` | 2026-12-19T13:12:10.028Z | 01a28e68-344d-73b4-ad10-4c460f1bcec6 | check-order-1 | local only (not pushed) | generic runtime fallback; gate RuntimeError: build skipped: Sim Hours' contract check asks for a stub release; 22 questions; mold v1 |
+| contract-check-shop-01a28e68-344 | 1.1.0 | `cd1d6bcc7d11d3989fc0f625f4b92b26a2df43d9` | 2026-12-19T13:12:37.894Z | 01a28e68-344d-73b4-ad10-4c460f1bcec6 | check-change-1 | local only (not pushed) | change check-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
+| larkspur-pantry-01a28e79-390 | 1.0.0 | `cedb7863ed3b5a06701496fc4fca4f2dad3cc924` | 2026-12-19T14:10:43.321Z | 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-order-1 | local only (not pushed) | generic runtime fallback; gate 3/21; 22 questions; mold v1 |
+| larkspur-pantry-01a28e79-390 | 1.1.0 | `756b83c4b6e831f34dd59b3db9ffc32914eea031` | 2026-12-19T14:27:57.975Z | 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-change-1 | local only (not pushed) | change larkspur-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |

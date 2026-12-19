@@ -103,6 +103,40 @@ Source: `ledger/stages.jsonl`.
 | contract-check-shop-01a27ff9-8d3 | plan | 1 | 8 | 7798 | 0.0019 | 0.0020 |
 | contract-check-shop-01a27ff9-8d3 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
 | contract-check-shop-01a27ff9-8d3 | switch | 1 | 5 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a287dc-4aa | analyse | 1 | 254 | 23261 | 0.0127 | 0.0000 |
+| contract-check-shop-01a287dc-4aa | plan | 1 | 155 | 11993 | 0.0041 | 0.0000 |
+| contract-check-shop-01a287dc-4aa | examine | 1 | 1392 | 369934 | 0.1973 | 0.0000 |
+| contract-check-shop-01a287dc-4aa | implement | 2 | 4876 | 2348293 | 0.7978 | 0.0000 |
+| contract-check-shop-01a287dc-4aa | gate | 2 | 249 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a287dc-4aa | deploy | 1 | 2 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a288ca-d4a | analyse | 2 | 1042 | 54588 | 0.0316 | 0.0000 |
+| contract-check-shop-01a288ca-d4a | plan | 2 | 384 | 13287 | 0.0084 | 0.0000 |
+| contract-check-shop-01a288ca-d4a | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a288ca-d4a | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a288ca-d4a | switch | 1 | 6 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28a45-cff | analyse | 1 | 173 | 32392 | 0.0172 | 0.0000 |
+| contract-check-shop-01a28a45-cff | deploy | 2 | 6 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28a45-cff | plan | 1 | 18 | 3941 | 0.0010 | 0.0000 |
+| contract-check-shop-01a28a45-cff | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28a45-cff | switch | 1 | 1 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28d76-7f4 | analyse | 1 | 390 | 25349 | 0.0144 | 0.0000 |
+| contract-check-shop-01a28d76-7f4 | deploy | 2 | 6 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28d76-7f4 | plan | 1 | 22 | 3823 | 0.0010 | 0.0000 |
+| contract-check-shop-01a28d76-7f4 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28dec-fad | analyse | 1 | 329 | 30012 | 0.0161 | 0.0000 |
+| contract-check-shop-01a28dec-fad | deploy | 1 | 3 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28e68-344 | analyse | 1 | 398 | 32723 | 0.0186 | 0.0000 |
+| contract-check-shop-01a28e68-344 | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28e68-344 | plan | 1 | 17 | 4095 | 0.0010 | 0.0000 |
+| contract-check-shop-01a28e68-344 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28e68-344 | switch | 1 | 1 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a28e79-390 | analyse | 1 | 472 | 47257 | 0.0266 | 0.0000 |
+| larkspur-pantry-01a28e79-390 | plan | 2 | 117 | 20613 | 0.0063 | 0.0000 |
+| larkspur-pantry-01a28e79-390 | examine | 2 | 1184 | 712732 | 0.2865 | 0.0000 |
+| larkspur-pantry-01a28e79-390 | implement | 1 | 963 | 1532174 | 0.4926 | 0.0000 |
+| larkspur-pantry-01a28e79-390 | gate | 1 | 77 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a28e79-390 | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a28e79-390 | switch | 1 | 2 | 0 | 0.0000 | 0.0000 |
 
 
 ## Per accepted change
@@ -130,11 +164,16 @@ Every stage of a change order, added up. Source: `ledger/stages.jsonl`, `ledger/
 | halden-trail-01a27fd3-c4b | halden-change-1 | 4 | 50 | 0 | 0.0000 | 0.0000 |
 | contract-check-shop-01a27ff1-522 | check-change-1 | 4 | 20 | 12378 | 0.0036 | 0.0040 |
 | contract-check-shop-01a27ff9-8d3 | check-change-1 | 4 | 16 | 7798 | 0.0019 | 0.0020 |
+| contract-check-shop-01a288ca-d4a | check-change-1 | 4 | 29 | 3773 | 0.0010 | 0.0000 |
+| contract-check-shop-01a28a45-cff | check-change-1 | 4 | 21 | 3941 | 0.0010 | 0.0000 |
+| contract-check-shop-01a28d76-7f4 | check-change-1 | 3 | 25 | 3823 | 0.0010 | 0.0000 |
+| contract-check-shop-01a28e68-344 | check-change-1 | 4 | 21 | 4095 | 0.0010 | 0.0000 |
+| larkspur-pantry-01a28e79-390 | larkspur-change-1 | 4 | 21 | 4674 | 0.0011 | 0.0000 |
 
 
 ## Per delivery
 
-310 deliveries. Cost is the live app's model calls divided by its deliveries. Source: `deliveries/<run>.jsonl`, `ledger/llm-calls.jsonl`.
+586 deliveries. Cost is the live app's model calls divided by its deliveries. Source: `deliveries/<run>.jsonl`, `ledger/llm-calls.jsonl`.
 
 | Sim Hours run | Product | Deliveries | Versions that served | Median seconds | 95% within | Reference cost each | Paid each |
 |---|---|---|---|---|---|---|---|
@@ -157,6 +196,12 @@ Every stage of a change order, added up. Source: `ledger/stages.jsonl`, `ledger/
 | 01a27fd3-c4ba-7282-9432-f0dd20069d37 | halden-trail-01a27fd3-c4b | 54 | 1.0.0, 1.1.0 | 15.1 | 45.0 | 0.0033 | 0.0026 |
 | 01a27ff1-5220-7048-b3f9-66030b72dc33 | contract-check-shop-01a27ff1-522 | 3 | 1.0.0, 1.1.0 | 37.4 | 45.0 | 0.0047 | 0.0034 |
 | 01a27ff9-8d30-718a-a8b3-3f321e71106d | contract-check-shop-01a27ff9-8d3 | 3 | 1.0.0, 1.1.0 | 27.4 | 35.1 | 0.0036 | 0.0038 |
+| 01a288ca-d4aa-714f-931f-226c2f4172c2 | contract-check-shop-01a288ca-d4a | 3 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0050 | 0.0000 |
+| 01a28a45-cffc-764e-9d09-24505996e72a | contract-check-shop-01a28a45-cff | 3 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0033 | 0.0000 |
+| 01a28d76-7f4f-73a8-a869-37e7424afd24 | contract-check-shop-01a28d76-7f4 | 3 | 1.0.0 | 1.8 | 14.6 | 0.0000 | 0.0000 |
+| 01a28dec-fad6-7328-aa51-199cbc9ae615 | contract-check-shop-01a28dec-fad | 3 | 1.0.0 | 39.4 | 45.0 | 0.0026 | 0.0000 |
+| 01a28e68-344d-73b4-ad10-4c460f1bcec6 | contract-check-shop-01a28e68-344 | 3 | 1.0.0, 1.1.0 | 35.8 | 45.0 | 0.0035 | 0.0000 |
+| 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-pantry-01a28e79-390 | 261 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0037 | 0.0000 |
 | check-run_id | check-client-name-check-run-id | 1 | None | 0.0 | 0.0 | 0.0000 | 0.0000 |
 
 
@@ -168,3 +213,4 @@ Source: `ledger/routing.jsonl`.
 |---|---|---|---|---|---|
 | 2026-12-16T12:55:19.316Z | plan | nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free | nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3-ultra-550b-a55b:free | planner too slow on ultra for a 2-hour Halden window | rehearsal 6 (16 Dec): ultra 181-264 s per planner call, one failure after 185 s; super-vl 50 s |
 | 2026-12-17T09:10:23.132Z | runtime | nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3-ultra-550b-a55b:free | nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3.5-lightning:free | make the pair used in every graded run the default | 16 Dec Halden runs 1-4 were started with HARNESS_MODELS_RUNTIME set to this pair |
+| 2026-12-18T16:18:37.637Z | review | nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free | z-ai/glm-5.3:free, nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free | second solution on a different model family from the builder and the usual check writer | ledger/llm-calls since 16 Dec: glm-5.3 45 ok of 77; gemma-4-31b 0 of 23; review ran on the builder's model |

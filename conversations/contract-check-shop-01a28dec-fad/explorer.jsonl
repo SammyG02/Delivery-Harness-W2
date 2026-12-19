@@ -1,0 +1,5 @@
+{"at": "2026-12-19T10:51:41.015Z", "chars": 530, "event": "brief", "sources": ["## view.scenario"]}
+{"at": "2026-12-19T10:55:40.321Z", "calls": [{"args": {"query": "factory-contract-check"}, "tool": "helpdesk_search"}], "event": "proposed", "round": 0}
+{"args": {"query": "factory-contract-check"}, "at": "2026-12-19T10:56:54.276Z", "error": null, "event": "sample", "ok": true, "tool": "helpdesk_search"}
+{"at": "2026-12-19T10:57:02.855Z", "calls": [], "event": "proposed", "round": 1}
+{"at": "2026-12-19T10:57:02.856Z", "event": "samples_done", "read_only_tools": ["helpdesk_get_ticket", "helpdesk_search", "payments_get", "teamchat_get_approval"], "tools_sampled": ["helpdesk_search"], "world_calls": 1}
