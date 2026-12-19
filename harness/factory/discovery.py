@@ -271,11 +271,21 @@ def _topic_phrases(text: str) -> list[str]:
     return out
 
 
+# A timed stock line ("At 09:00: Refunds and store credit both went up this month") is a hint. Larkspur try 2: Aoife's
+# "Refunds of 300.00 or more need my approval in #accounts" came only from following hers up ("What exactly happens at
+# 09:00 each day? Are there approvals...?"); tries 3 to 5 never followed it up and never heard the rule.
+STOCK = re.compile(r"^\s*At \d{1,2}:\d{2}:\s*(.{10,200}?)\s*$")
+STOCK_Q = 'You said: "{}" What rule, limit or approval in your area applies to that, and what must the software do?'
+
+
 def offered_followups(conv: "Conversation", ids: set[str], limit: int, per_person_cap: int
                       ) -> list[dict[str, str]]:
-    """One follow-up for each topic a person offered ("ask me about X"); never the same one twice."""
+    """One follow-up for each topic a person offered ("ask me about X") and each timed stock line; never twice."""
     qs = []
     for e in conv.log:
+        m = STOCK.match(e.get("answer") or "")
+        if m:
+            qs.append({"persona_id": e["persona_id"], "question": STOCK_Q.format(m.group(1))})
         for m in list(OFFER.finditer(e.get("answer") or "")) + list(HINT.finditer(e.get("answer") or "")):
             # one short question per offered topic: people answer by keyword, and a combined question got
             # only one of four rules on Halden attempt 1 ("approvals, limits, fees or repeat refunds")
@@ -476,7 +486,11 @@ Plan the next {ask_n} questions. Priorities:
 How these people answer: they give a rule when the question names its topic with the words they use (for example
 "packing cutoff", "store credit", "approval in #accounts"). An off-topic or reworded question gets the same filler
 line again. When someone answered with filler, do not reword the question to them: ask for the exact fact with
-different key words that name the thing itself, or ask the person whose area it is.{skipped}
+different key words that name the thing itself, or ask the person whose area it is.
+Name each action together with what it touches: for every world tool that changes something, ask its owner one
+question that combines the action with the record fields involved (for example meal swaps and the subscription's
+allergens, refunds and the approval limit and channel, skips and the cutoff). Rules are often disclosed only when
+those words come together.{skipped}
 Set "done" to true only if nothing important is left to learn.{nudge}
 Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first else ''}"questions": [{{"persona_id": "...", "question": "..."}}], "done": false}}"""
         out = await _plan_round_retrying(prompt, product_id)

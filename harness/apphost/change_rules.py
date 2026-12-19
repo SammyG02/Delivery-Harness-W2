@@ -176,6 +176,12 @@ def validate(rule: dict[str, Any], schemas: dict[str, dict[str, Any]]) -> str | 
     props = (schemas[t] or {}).get("properties") or {}
     if "idempotency_key" not in props:
         return f"{t} is not an action"
+    if "approval" in str(t).lower():
+        # Larkspur try 5: "missing-item refunds over 20 need Aoife's approval" became "after every refund, request
+        # approval": no condition, and the approval after the money. Sim Hours refused all 115 (invalid_args). An
+        # approval comes before the money and depends on the amount; the app's model handles it from the change
+        # notice (it asked first for LK-21's 37.50 refund).
+        return f"{t} asks for approval: it must come before the money, not run after {w}"
     missing = [a for a in (schemas[t] or {}).get("required") or [] if a != "idempotency_key"
                and a not in (rule.get("then_args") or {})]
     if missing:

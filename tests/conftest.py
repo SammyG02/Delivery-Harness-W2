@@ -3,6 +3,8 @@ import os
 import pytest
 
 os.environ["HARNESS_FORGE"] = "local"   # tests never touch the real GitHub organisation
+# the tests never read the developer's .env (its paid models, caps and keys made 4 tests fail when it was loaded)
+os.environ["HARNESS_NO_DOTENV"] = "1"
 
 from harness.core import config
 

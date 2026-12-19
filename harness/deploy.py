@@ -184,6 +184,20 @@ def _run_ended(expires_at: Any) -> bool:
     return t.timestamp() < time.time()
 
 
+def _closed(product_id: str) -> bool:
+    """Sim Hours answered "run_ended" to this product's app: the run is closed although its token has not expired.
+    Larkspur try 5 closed at 22:09 with its token valid until 23:38; each harness restart in between brought its app
+    back, and the app's catch-up sent Sim Hours more calls for a run that was over."""
+    path = config.RECORDS / f"deliveries/world-calls/{product_id}.jsonl"
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 400_000))
+            return b"run_ended" in f.read()
+    except OSError:
+        return False
+
+
 async def restore() -> None:
     """After a harness restart, bring each product's live version back if it is not answering."""
     for p in store.all_products():
@@ -194,7 +208,7 @@ async def restore() -> None:
         data: dict[str, Any] = p.get("data") or {}
         if not v or not data.get("world_url"):
             continue
-        if _run_ended(data.get("expires_at")):
+        if _run_ended(data.get("expires_at")) or _closed(p["product_id"]):
             continue   # its run is over: the app would only call Sim Hours with an expired token (19 Dec advice)
         try:
             async with httpx.AsyncClient(timeout=2) as c:

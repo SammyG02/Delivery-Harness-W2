@@ -117,9 +117,13 @@ class Ctx:
                  if str(r.get("order_id")) not in own]
         for rule, then_tool, then_args in change_rules.followups(rules, tool, args, res, when, at):
             key = f"change:{rule.get('id')}:{args.get('idempotency_key', '')}"
+            if self.state.get(f"extra-refused:{key}"):
+                continue   # the world refused it for good: the catch-up does not send it again
             try:
                 await self.call(then_tool, then_args, key=key, _extra=True)
             except (WorldError, ValueError, GuardError) as e:
+                if not getattr(e, "transient", False):
+                    self.state.put_if_absent(f"extra-refused:{key}", str(e)[:300])
                 if self.state.put_if_absent(f"extra-failed:{key}", str(e)[:300]):   # said once; catch_up tries again
                     records.append(f"deliveries/problems-{self.product_id}.jsonl", {
                         "at": records.now_iso(), "version": self.version, "kind": "extra action failed",

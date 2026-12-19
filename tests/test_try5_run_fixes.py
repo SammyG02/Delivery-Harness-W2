@@ -32,12 +32,12 @@ def test_a_refund_for_part_of_the_order_is_not_asked_about(app):  # noqa: F811
     assert app.whole_order_refund("helpdesk_reply", {"order_id": "LKO-8"}, PAY, asked) is None
 
 
-def test_a_second_refund_on_an_order_another_ticket_refunded_is_asked_once(app):  # noqa: F811
+def test_a_second_refund_on_an_order_another_ticket_refunded_is_refused(app):  # noqa: F811
     pays = {"LKO-15": {"order_id": "LKO-15", "paid": 3700, "refunded": 1250, "remaining": 2450}}
     asked: set[str] = set()
     args = {"order_id": "LKO-15", "amount": 1250, "reason": "Missing meal refund"}
-    assert "already has 1250 refunded" in app.already_refunded("payments_refund", args, pays, [], asked)
-    assert app.already_refunded("payments_refund", args, pays, [], asked) is None      # asked once
+    assert "REFUSED" in app.already_refunded("payments_refund", args, pays, [], asked)
+    assert "REFUSED" in app.already_refunded("payments_refund", args, pays, [], asked)  # a hard stop, every time
     # nothing refunded yet, or the earlier refund was this case's own: not asked
     assert app.already_refunded("payments_refund", args, {"LKO-15": {**pays["LKO-15"], "refunded": 0}}, [], set()) is None
     own = [{"tool": "payments_refund", "args": {"order_id": "LKO-15", "amount": 1250}}]
@@ -142,3 +142,83 @@ def test_repeats_do_not_count_as_useful_and_twelve_repeats_mean_saturated():
     assert d.useful_answers(conv) == 5
     assert d.saturated(conv) and not d.saturated(_Conv(log[:-1] + [_e("r", "new", "fact 9")]))
     assert not d.saturated(_Conv(log[:8]))       # too few answers to judge
+
+
+# ---------- the change order that became a broken rule (try 5: 115 refused approval requests, 21:47-23:06)
+
+SCHEMAS5 = {"payments_refund": {"properties": {"order_id": {}, "amount": {}, "idempotency_key": {}},
+                                "required": ["order_id", "amount"]},
+            "teamchat_request_approval": {"properties": {"channel": {}, "amount": {}, "subject": {}, "reason": {},
+                                                         "idempotency_key": {}},
+                                          "required": ["channel", "amount", "subject", "reason"]},
+            "teamchat_post": {"properties": {"channel": {}, "text": {}, "idempotency_key": {}},
+                              "required": ["channel", "text"]}}
+
+
+def test_an_approval_request_is_never_accepted_as_an_action_after_another():
+    from harness.apphost import change_rules
+    bad = {"when_tool": "payments_refund", "then_tool": "teamchat_request_approval",
+           "then_args": {"amount": "{amount}", "channel": "accounts", "reason": "over 20", "subject": "{order_id}"}}
+    assert "before the money" in change_rules.validate(bad, SCHEMAS5)
+    ok = {"when_tool": "payments_refund", "then_tool": "teamchat_post",
+          "then_args": {"channel": "approvals", "text": "refund {amount} on {order_id}"}}
+    assert change_rules.validate(ok, SCHEMAS5) is None          # "post every refund in #approvals" still works
+
+
+def test_a_follow_up_the_world_refused_for_good_is_not_sent_again(app, monkeypatch):  # noqa: F811
+    import asyncio
+    from harness.world import WorldError
+    rule = {"when_tool": "payments_refund", "then_tool": "teamchat_post", "id": "c-0", "order_id": "c",
+            "then_args": {"channel": "approvals", "text": "refund {amount}"}, "effective_from": ""}
+    monkeypatch.setattr(app.change_rules, "load", lambda _d: [rule])
+    monkeypatch.setattr(app, "_schemas", SCHEMAS5)
+    sent = []
+
+    class W:
+        async def call(self, tool, args):
+            sent.append(tool)
+            raise WorldError(tool, "invalid_args", transient=False)
+    monkeypatch.setattr(app, "WORLD", W())
+    args = {"order_id": "LKO-1", "amount": 1250, "idempotency_key": "k1"}
+    for _ in range(3):   # the catch-up runs every 10 s
+        asyncio.run(app.apply_change_rules("payments_refund", args, {"ok": True}, ""))
+    assert sent == ["teamchat_post"]
+
+
+def test_a_temporary_failure_is_still_tried_again(app, monkeypatch):  # noqa: F811
+    import asyncio
+    from harness.world import WorldError
+    rule = {"when_tool": "payments_refund", "then_tool": "teamchat_post", "id": "c-0", "order_id": "c",
+            "then_args": {"channel": "approvals", "text": "refund {amount}"}, "effective_from": ""}
+    monkeypatch.setattr(app.change_rules, "load", lambda _d: [rule])
+    monkeypatch.setattr(app, "_schemas", SCHEMAS5)
+    sent = []
+
+    class W:
+        async def call(self, tool, args):
+            sent.append(tool)
+            raise WorldError(tool, "503 busy", transient=True)
+    monkeypatch.setattr(app, "WORLD", W())
+    args = {"order_id": "LKO-1", "amount": 1250, "idempotency_key": "k1"}
+    for _ in range(2):
+        asyncio.run(app.apply_change_rules("payments_refund", args, {"ok": True}, ""))
+    assert sent == ["teamchat_post", "teamchat_post"]
+
+
+def test_restore_skips_a_run_that_sim_hours_has_ended(tmp_path, monkeypatch):
+    from harness import deploy
+    from harness.core import config
+    monkeypatch.setattr(config, "RECORDS", tmp_path)
+    (tmp_path / "deliveries" / "world-calls").mkdir(parents=True)
+    (tmp_path / "deliveries" / "world-calls" / "p-open.jsonl").write_text('{"tool": "x", "error": null}\n')
+    (tmp_path / "deliveries" / "world-calls" / "p-done.jsonl").write_text(
+        '{"tool": "x", "error": "{\\"code\\":\\"run_ended\\",\\"message\\":\\"the run has ended\\"}"}\n')
+    assert deploy._closed("p-done") and not deploy._closed("p-open") and not deploy._closed("p-none")
+
+
+def test_a_timed_stock_line_is_followed_up_once_with_rule_limit_and_approval():
+    from harness.factory import discovery as d
+    stock = "At 09:00: Refunds and store credit both went up this month in the accounts."
+    conv = _Conv([_e("aoife", "q1", stock), _e("aoife", "q2", stock)])
+    qs = d.offered_followups(conv, {"aoife"}, 10, 10)
+    assert len(qs) == 1 and "approval" in qs[0]["question"] and "store credit both went up" in qs[0]["question"]

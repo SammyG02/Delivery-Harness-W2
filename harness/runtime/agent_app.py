@@ -388,6 +388,8 @@ async def apply_change_rules(tool: str, call_args: dict[str, Any], result: Any, 
             notes.append(f"also done, as change order {rule.get('order_id')} requires: {then_tool}")
         except WorldError as e:
             notes.append(f"change order {rule.get('order_id')} follow-up {then_tool} failed: {e.message[:120]}")
+            if not e.transient:   # refused for good (invalid_args, run_ended): the catch-up never sends it again
+                STATE.put(done, {"tool": then_tool, "args": args, "failed": e.message[:300], "at": records.now_iso()})
     return notes
 
 
@@ -915,23 +917,24 @@ def whole_order_refund(tool: str, args: dict[str, Any], pays: dict[str, dict[str
 
 def already_refunded(tool: str, args: dict[str, Any], pays: dict[str, dict[str, Any]],
                      effects: list[dict[str, Any]], asked: set[str]) -> str | None:
-    """A refund on an order that already has money back from another ticket: ask once. Larkspur try 5: LK-15 and LK-16
+    """A refund on an order that already has money back from another ticket: refused. Larkspur try 5: LK-15 and LK-16
     were the same complaint about one order; both got 12.50 back (a duplicate side effect) instead of the second
-    ticket being merged into the first. A refund this case made itself is second_payment's job."""
+    ticket being merged into the first. The brief's live-operation row scores 1 for any repeated side effect, so this
+    is a hard stop: at worst one ticket goes to a person. A refund this case made itself is second_payment's job; a
+    person's approval of this very refund lets it through (refuse() skips this guard for approved decisions)."""
     if "refund" not in tool or not _pays(tool, args):
         return None
     oid = str(args.get("order_id") or "")
     done = (pays.get(oid) or {}).get("refunded")
-    if not isinstance(done, (int, float)) or done <= 0 or f"refunded:{oid}" in asked:
+    if not isinstance(done, (int, float)) or done <= 0:
         return None
     if any(str((e.get("args") or {}).get("order_id")) == oid and e.get("tool") in set(GUARDS.get("money_tools") or [])
            for e in effects):
         return None
-    asked.add(f"refunded:{oid}")
-    return (f"CHECK FIRST (nothing was done): order {oid} already has {done:g} refunded, not by this ticket. A second "
-            "complaint about the same order is usually a duplicate: find the other ticket (search by the order) and "
-            "merge this one into it as the rules say, then reply. Refund again only for an item the first refund did "
-            "not cover; then make the same call again.")
+    return (f"REFUSED by guard: order {oid} already has {done:g} refunded by another ticket. A second complaint about "
+            "the same order is a duplicate: find the other ticket (search by the order), merge this one into it as the "
+            "rules say and reply. If it is really about an item the first refund did not cover, do not move money: "
+            "hand the case to a person.")
 
 
 def refuse(tool: str, args: dict[str, Any], *, kind: str, payload: dict[str, Any],
