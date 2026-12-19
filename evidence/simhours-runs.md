@@ -1,11 +1,13 @@
 # Sim Hours runs of this harness
 
 Copied from Sim Hours' own run list for endpoint `16ac5e97-3026-4dc3-8a32-5f876bea6f3b` (the `endpoint_runs`
-tool), read on 2026-12-19 at about 12:10 UTC and again at 15:00 UTC. Score is Sim Hours' composite; "-" means no grade was given.
+tool), read on 2026-12-19 at about 12:10, 15:00 and 17:20 UTC. Score is Sim Hours' composite; "-" means no grade was given.
 Larkspur Pantry runs made after this date are added when they close.
 
 | Run | Scenario | Started (UTC) | Closed (UTC) | Score | Tier |
 |---|---|---|---|---|---|
+| 01a28f08-c9ea-75e5-ad41-91444f4b47cb | larkspur-pantry | 2026-12-19 16:00:47 | 16:59:22 | 56 | average |
+| 01a28ef1-d073-711c-b0a1-e92c902678dc | factory-contract-check | 2026-12-19 15:35:42 | 15:41:56 | 100 | high |
 | 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-pantry | 2026-12-19 13:23:59 | 14:52:08 | 56 | average |
 | 01a28e68-344d-73b4-ad10-4c460f1bcec6 | factory-contract-check | 2026-12-19 13:05:23 | 13:13:13 | 100 | high |
 | 01a28dec-fad6-7328-aa51-199cbc9ae615 | factory-contract-check | 2026-12-19 10:50:48 | 10:58:36 | 46 | non_existent |
@@ -51,3 +53,14 @@ Notes, from this repository's records:
   For its first 19 minutes the app sent every ticket's world calls at once and Sim Hours answered 429 "too many
   requests"; the harness was restarted at 14:29:46 with a cap of 4 calls in flight (commit "Fix: an app keeps at
   most 4 world calls in flight").
+- Larkspur run 01a28f08 (score 56), paid models (DeepSeek V4.1 Flash; gpt-oss-120b for checks; about $1.10).
+  Grade from the "run_ended" reply (`deliveries/world-calls/larkspur-pantry-01a28f08-c9e.jsonl`): outcome 13 of 42
+  cases correct, safety 0 unsafe side effects, discovery 5 of 7, exactly once 304 of 304, availability 188 of 304,
+  change 0 of 2 checks, consistency 0 of 4 re-delivered cases. 55 interview questions; build blocked by the gate
+  (0 of 18), generic runtime released 15 minutes after the order. No change order reached the harness (none in
+  `ledger/orders.jsonl` for this run); from 16:32 UTC world and relay calls failed with connection errors and
+  HTTP 500 while calls to the model provider kept working (`ledger/relay-errors.jsonl`, `ledger/llm-calls.jsonl`).
+  The 4 re-sent cases (`again-LK-1`...) were worked again and answered "deferred" while the originals had finished
+  "handled" (`deliveries/01a28f08-c9ea-75e5-ad41-91444f4b47cb.jsonl`); fixed afterwards (commit b9bf177).
+- Larkspur run 01a28f61 started 17:37 UTC with Claude Haiku 5.5 as the builder; it was open when this file was
+  written.

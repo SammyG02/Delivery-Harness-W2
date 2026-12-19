@@ -65,8 +65,7 @@ for paid models), `HARNESS_ON_GATE_FAIL` (runtime: the generic runtime goes live
   workdir and tests in Docker. No outside coding harness is used.
 - **Models:** routed per stage in `routing.yaml`. Default profile: free OpenRouter models (Nvidia
   Nemotron 3 Ultra, Nemotron 3.5 Super VL and Lightning, GLM-5.3). Optional profiles: the same models' paid
-  versions on OpenRouter, or Claude (Haiku 5.5, Sonnet 5.5), both only under a daily USD cap. All graded runs so
-  far used the free profile. Every call is recorded in `ledger/llm-calls.jsonl`.
+  versions on OpenRouter, or Claude (Haiku 5.5, Sonnet 5.5), both only under a daily USD cap. Larkspur tries 3 and 4 used the paid profile (DeepSeek V4.1 Flash for tickets, gpt-oss-120b for checks, Claude Haiku 5.5 for the builder in try 4); earlier runs used the free profile. Every call is recorded in `ledger/llm-calls.jsonl`.
 
 ## Credits and what is ours
 
