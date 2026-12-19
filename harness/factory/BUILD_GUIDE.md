@@ -24,7 +24,7 @@ You are writing the code of one product app. The harness runs it; you write only
 
 ## The contract
 ```python
-from harness.apphost import Ctx, GuardError, WorldError, days_between, money
+from harness.apphost import Ctx, GuardError, WorldError, days_between, in_zone, money
 
 async def handle(ctx: Ctx) -> dict:
     # ctx.kind         e.g. "ticket.created", "approval.decided", "schedule.<name>"
@@ -75,6 +75,10 @@ Four small modules, so that no rule is lost and every case ends properly:
 Dates: `ctx.virtual_now` is in UTC, while the client's dates are local. When the record carries its own opening
 time with an offset (for example `created_at: 2026-12-14T20:10:00-05:00`), count days from that:
 `days_between(order["delivered_on"], ticket["created_at"])`. Late in the evening UTC is already a day ahead.
+When a record names its time zone instead (`"tz": "Europe/Dublin"`) and gives local times without an offset
+(a delivery time, a weekly cutoff), compare in that zone: `now = in_zone(ctx.virtual_now, order["tz"])`,
+`cutoff = in_zone(c["cutoff"], c.get("tz") or order["tz"])`, then `now < cutoff`. Never compare a UTC time with a
+local one. `in_zone` is imported from `harness.apphost` like `days_between`.
 
 ## How every customer case ends
 A case is not finished until the customer has an answer and the record shows its state. After the money or

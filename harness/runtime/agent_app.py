@@ -18,7 +18,7 @@ import re
 import sqlite3
 import threading
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +29,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from harness.apphost.money import zone
 from harness.models import llm, routing
 from harness.core import records
 from harness.world import World, WorldError
@@ -639,6 +640,12 @@ def _client_offset(looked_up: list[dict[str, Any]]) -> Any:
     """The client's clock, from a record's opening time; None when none shows one. A UTC time says nothing about where
     the client is (many systems store UTC), so a time with a real offset wins wherever it is."""
     utc = None
+    for item in looked_up or []:     # a named zone on a record ("tz": "Europe/Dublin") says it outright
+        for path, v in _walk(item.get("result")):
+            if path.rsplit(".", 1)[-1].lower() in ("tz", "timezone", "time_zone") and isinstance(v, str):
+                z = zone(v)
+                if z is not timezone.utc or v.strip().upper() in ("UTC", "ETC/UTC", "Z"):
+                    return z
     for item in looked_up or []:
         for path, v in _walk(item.get("result")):
             if path.rsplit(".", 1)[-1] == "created_at" and isinstance(v, str):

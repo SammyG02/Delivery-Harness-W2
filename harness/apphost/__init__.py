@@ -10,8 +10,8 @@ Ctx gives the delivery, the effective policy values, world calls with idempotenc
 approval tracking across versions, a one-call model "reader" for customer text, and exact date/money helpers.
 """
 from harness.apphost.context import Ctx, GuardError
-from harness.apphost.money import days_between, money
+from harness.apphost.money import days_between, in_zone, money
 from harness.world import WorldError
 from harness.apphost.shapes import lines_field, order_line, order_lines, order_record, record
 
-__all__ = ["Ctx", "GuardError", "WorldError", "days_between", "money", "lines_field", "order_line", "order_lines", "order_record", "record"]
+__all__ = ["Ctx", "GuardError", "WorldError", "days_between", "in_zone", "money", "lines_field", "order_line", "order_lines", "order_record", "record"]

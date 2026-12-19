@@ -1,7 +1,7 @@
 """Exact money and date helpers (no floats in decisions)."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
 
@@ -19,6 +19,26 @@ def to_date(s: str | date | datetime) -> date:
     if "T" in s or " " in s:
         return datetime.fromisoformat(s.replace("Z", "+00:00")).date()
     return date.fromisoformat(s[:10])
+
+
+def zone(name: object):
+    """A time zone from its name ("Europe/Dublin"); UTC when the name is empty or unknown."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    if isinstance(name, str) and name.strip():
+        try:
+            return ZoneInfo(name.strip())
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    return timezone.utc
+
+
+def in_zone(when: str | datetime, tz: object) -> datetime:
+    """A moment on the clock of the zone named `tz`. A time with an offset or Z (ctx.virtual_now) is converted;
+    a time without one (a local cutoff or delivery time) is taken as already local there.
+    in_zone("2026-03-10T02:30:00Z", "America/New_York") -> 2026-03-09 22:30-04:00; compare both sides in one zone."""
+    z = zone(tz)
+    at = when if isinstance(when, datetime) else datetime.fromisoformat(str(when).strip().replace("Z", "+00:00"))
+    return at.replace(tzinfo=z) if at.tzinfo is None else at.astimezone(z)
 
 
 def days_between(start: str | date | datetime, end: str | date | datetime) -> int:
