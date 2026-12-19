@@ -57,10 +57,10 @@ Larkspur tries 3 and 4 ran the paid profile, set per stage with `HARNESS_MODELS_
 ## 4. Checks, review and the gate: where the checks live and how builders are kept from them
 
 - **Where:** the examiner writes checks as data (`checks.json`: fixtures, deliveries, expected effects and
-  forbidden effects) into a separate private repository, `<product repository>-checks`, in the harness's
+  forbidden effects) into a separate repository, `<product repository>-checks`, in the harness's
   GitHub organisation `trp2-harness-samuel` (`harness/factory/examiner.py`, `checks_repo` and
-  `CHECKS_FORGE`, private; `harness/forge/github.py`). The working copy is under `var/checks-repos/`,
-  outside this repository.
+  `CHECKS_FORGE`; `harness/forge/github.py`). It was private during every build and was made public on
+  19 Dec only for grading. The working copy is under `var/checks-repos/`, outside this repository.
 - **Review:** a second model gets only the situations and the rules, works out what the app must do, and
   code compares it with each check; a check that cannot be defended is dropped (`harness/factory/review.py`).
 - **Kept from the builders:** the builder's workdir holds only `mold.yaml`, `world_tools.json`,

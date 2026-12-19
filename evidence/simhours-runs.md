@@ -62,7 +62,11 @@ Notes, from this repository's records:
   HTTP 500 while calls to the model provider kept working (`ledger/relay-errors.jsonl`, `ledger/llm-calls.jsonl`).
   The 4 re-sent cases (`again-LK-1`...) were worked again and answered "deferred" while the originals had finished
   "handled" (`deliveries/01a28f08-c9ea-75e5-ad41-91444f4b47cb.jsonl`); fixed afterwards (commit b9bf177).
-- Larkspur run 01a28f61 started 17:37 UTC with Claude Haiku 5.5 as the builder; it was open when this file was
-  written.
+- Larkspur run 01a28f61 (try 4) started 17:37 UTC with Claude Haiku 5.5 as the builder. Its token expires at
+  20:07 UTC, after the submission deadline, so it was still open when the final records were committed and has no
+  grade here. The build was blocked by the gate (0 of 18 in all three rounds, `ledger/gate.jsonl`): the run started
+  at 17:37, before the builder fix of 18:01 (commit 97a69f3), and Haiku also left `app/handlers.py` as the
+  placeholder. The generic runtime was released at 17:58:52. The change order arrived at 18:26:26 and version 1.1.0
+  took traffic at 18:27:12 (`ledger/orders.jsonl`, `ledger/deployments.jsonl`).
 - No-app baseline for Larkspur Pantry: **46** (reference app 100), as shown on Sim Hours' debrief page of run 01a28f08
-  ("No-app baseline: 46 · you 10 above it · reference app 100"), read on 19 Dec from the Sim Hours web page.
+  ("No-app baseline: 46 · you 10 above it · reference app 100"), read on 19 Dec from the Sim Hours web page; a screenshot of that page is attached on the submission page.
