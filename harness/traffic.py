@@ -50,6 +50,21 @@ def answer_budget(product_id: str, request_id: str) -> float:
     return max(MIN_BUDGET_S, b)
 
 
+# 19 Dec, Larkspur try 3 (consistency 0 of 4): Sim Hours re-sends a case under a new request id ("again-LK-1"). A case
+# that already has a final result (handled or rejected; same kind and same payload) gets that result at once.
+FINAL = ("handled", "rejected")
+_cases: dict[str, str] = {}   # request_id -> its case key, until a late result is stored
+
+
+def _case_key(product_id: str, kind: str, payload: dict[str, Any] | None) -> str | None:
+    if not payload or str(kind).startswith("schedule."):
+        return None
+    import hashlib
+    import json
+    digest = hashlib.sha256(json.dumps([kind, payload], sort_keys=True, default=str).encode()).hexdigest()[:24]
+    return f"{product_id}:case:{digest}"
+
+
 _last_vnow: dict[str, str] = {}   # product -> the latest virtual time a delivery carried (for webhooks)
 
 
@@ -97,6 +112,18 @@ async def deliver(product_id: str, request_id: str, kind: str, virtual_now: str,
                 return res
             # the first copy failed: its answer is not this one's; this copy gets its own try below
 
+    ckey = _case_key(product_id, kind, payload)
+    earlier = store.get_delivery(ckey) if ckey else None
+    if earlier and (earlier.get("result") or {}).get("status") in FINAL:
+        prior = earlier["result"]
+        res = {**prior, "request_id": request_id,
+               "summary": f"same case as an earlier delivery; its result: {prior.get('summary', '')}"[:2000]}
+        store.put_delivery(key, product_id, request_id, res, res.get("served_by_version"))
+        _log(product_id, request_id, kind, virtual_now, res, 0.0, repeat=True)
+        return res
+    if ckey:
+        _cases[request_id] = ckey
+
     _payloads[request_id] = payload
     fut: asyncio.Future = asyncio.get_running_loop().create_future()
     _inflight[key] = fut
@@ -119,6 +146,9 @@ async def deliver(product_id: str, request_id: str, kind: str, virtual_now: str,
         store.put_delivery(key, product_id, request_id, res, res.get("served_by_version"))
         if eid:
             store.put_delivery(f"{product_id}:event:{eid}", product_id, request_id, res, res.get("served_by_version"))
+        if ckey and res.get("status") in FINAL:
+            store.put_delivery(ckey, product_id, request_id, res, res.get("served_by_version"))
+            _cases.pop(request_id, None)
     fut.set_result(res)
     _inflight.pop(key, None)
     if eid:
@@ -179,6 +209,10 @@ async def _post(port: int, body: dict[str, Any]) -> dict[str, Any]:
 
 def _late(product_id: str, request_id: str, version: str, task: asyncio.Task) -> None:
     out = {"error": repr(task.exception())} if task.exception() else task.result()
+    ckey = _cases.pop(request_id, None)
+    if ckey and isinstance(out, dict) and out.get("status") in FINAL and not out.get("retryable"):
+        store.put_delivery(ckey, product_id, request_id, {**out, "request_id": request_id,
+                                                          "served_by_version": version}, version)
     records.append(_path(product_id), {"at": records.now_iso(), "event": "finished_after_deferred",
                                        "product_id": product_id, "request_id": request_id,
                                        "served_by_version": version, "app_result": out})
