@@ -89,7 +89,14 @@ class SharedGate:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def _try(self, lane: str) -> float:
-        """Take a slot now (returns 0) or return how long to wait."""
+        """Take a slot now (returns 0) or return how long to wait. A busy window file means: wait a moment and try
+        again (try 5: 22 deliveries crashed with "database is locked" here while 300 tickets waited for slots)."""
+        try:
+            return self._try_once(lane)
+        except sqlite3.OperationalError:
+            return 0.5
+
+    def _try_once(self, lane: str) -> float:
         now = time.time()
         con = sqlite3.connect(self.path, timeout=30, isolation_level=None)
         try:
@@ -138,8 +145,19 @@ _attempts_this_process = 0
 # it counted per process, so each app process could spend its own cap on top of the harness's.
 REQUEST_CAP = int(config.env("HARNESS_REQUEST_CAP", "400"))
 SLOW_FAILURE_S = 60.0
-UPSTREAM_COOLDOWN_S = float(config.env("HARNESS_UPSTREAM_COOLDOWN_S", "300"))
-SLOW_FAILURE_COOLDOWN_S = float(config.env("HARNESS_SLOW_FAILURE_COOLDOWN_S", "600"))
+# The limits below were set for the free models (about 20 requests a minute, saturated providers). With paid models
+# they starved the shift: Larkspur try 5 (19 Dec) sent exactly 18 requests a minute and 114 tickets ended "model
+# unavailable" waiting for a slot. Paid models get their own defaults; the free profile keeps the old ones.
+def _paid_profile() -> bool:
+    return (config.env("HARNESS_MODEL_PROFILE") or "free").strip().lower() == "paid"
+
+
+def _default(free: str, paid: str) -> str:
+    return paid if _paid_profile() else free
+
+
+UPSTREAM_COOLDOWN_S = float(config.env("HARNESS_UPSTREAM_COOLDOWN_S", _default("300", "60")))
+SLOW_FAILURE_COOLDOWN_S = float(config.env("HARNESS_SLOW_FAILURE_COOLDOWN_S", _default("600", "120")))
 # Reasoning models may spend the whole token budget thinking (rehearsal 4: the mold reply used 8000 of 8000
 # tokens on reasoning and had no answer). OpenRouter's "reasoning.max_tokens" caps the thinking; the rest of
 # max_tokens is left for the answer. Share of max_tokens thinking may use:
@@ -223,7 +241,7 @@ def default_endpoint() -> Endpoint:
                         config.env("ANTHROPIC_API_KEY"), free_only=False, rpm=int(config.env("HARNESS_RPM", "40")))
     return Endpoint("openrouter", OPENROUTER_BASE, config.env("OPENROUTER_API_KEY"),
                     free_only=config.env("HARNESS_FREE_ONLY", "1") == "1",
-                    rpm=int(config.env("HARNESS_RPM", "18")))
+                    rpm=int(config.env("HARNESS_RPM", _default("18", "120"))))
 
 
 def chain() -> list[str]:
@@ -389,7 +407,7 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
         bad = [m for m in models if not m.endswith(":free")]
         if bad:
             raise LLMError(f"free-only guard refused paid models: {bad}")
-    gate = _gates.setdefault(ep.name, SharedGate(ep.name, ep.rpm, int(config.env("HARNESS_BUILD_RPM", "12"))))
+    gate = _gates.setdefault(ep.name, SharedGate(ep.name, ep.rpm, int(config.env("HARNESS_BUILD_RPM", _default("12", "40")))))
     lane = lane_for(purpose)
     deadline = time.monotonic() + timeout_s
     call_id = uuid.uuid4().hex[:12]
