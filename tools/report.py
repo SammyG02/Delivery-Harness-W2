@@ -31,8 +31,16 @@ def table(head: list[str], body: list[list[Any]]) -> str:
 
 
 def releases_md(ledger: Path) -> str:
+    # commits released while only the local forge was on, pushed afterwards (ledger/release-pushes.jsonl)
+    later = {p["commit_sha"]: p for p in rows(ledger / "release-pushes.jsonl")} if (ledger / "release-pushes.jsonl").exists() else {}
+
+    def repo(r: dict[str, Any]) -> str:
+        if r.get("repo_url"):
+            return r["repo_url"]
+        p = later.get(r["commit_sha"])
+        return f"{p['repo_url']} (branch {p['branch']}, pushed after the run)" if p else "local only (not pushed)"
     body = [[r["product_id"], r["version"], f"`{r['commit_sha']}`", r["at"], r["run_id"] or "-", r["order_id"],
-             r.get("repo_url") or "local only (not pushed)", r["notes"]] for r in rows(ledger / "releases.jsonl")]
+             repo(r), r["notes"]] for r in rows(ledger / "releases.jsonl")]
     return (f"# Releases\n\n{MADE}\n\nSource: `ledger/releases.jsonl`. {len(body)} releases.\n\n" + table(
         ["Product", "Version", "Commit", "Time (UTC)", "Sim Hours run", "Order", "Repository", "Notes"], body) + "\n")
 
