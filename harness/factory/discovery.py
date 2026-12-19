@@ -136,10 +136,25 @@ def _topics(text: str) -> list[str]:
     out = []
     for t in re.split(r",|\bor\b|\band\b|/", text):
         t = re.sub(r"^(?:our|the|any|my|your)\s+", "", t.strip(" .;:'\"").lower())
+        # "what goes in a box" -> "box" (Larkspur 19 Dec: the whole phrase was too long and the topic was lost)
+        t = re.sub(r"^what (?:goes|is|comes|gets) in(?:to)? (?:a |an |the |each |every )?", "", t)
+        if t.split()[:1] and t.split()[0] in GENERIC_FIRST:
+            continue   # "anything specific", "anything else": no topic (Larkspur 19 Dec, Roisin was never asked again)
         t = re.sub(r"\s+(?:most|mostly|often|usually|lately|right now|these days|at this time|this time)\b.*$", "", t)
         if 2 < len(t) <= 30 and len(t.split()) <= 3 and "'" not in t and "\u2019" not in t and t not in GENERIC:
             out.append(t)
     return out
+
+
+GENERIC_FIRST = {"anything", "everything", "something", "whatever", "any"}
+# words a topic and a question share that say nothing about the topic
+TOPIC_FILLER = {"the", "and", "for", "our", "you", "how", "are", "can", "what", "goes", "box's"} | set()
+
+
+def _stems(text: str) -> set[str]:
+    """Content words, plural 's' removed: 'cutoffs or a box' -> {'cutoff', 'box'}."""
+    return {w.rstrip("s") for w in re.findall(r"[a-z]+", text.lower()) if len(w) >= 3 and w not in STOP
+            and w not in TOPIC_FILLER}
 
 
 def _stale_people(conv: "Conversation") -> dict[str, list[str]]:
@@ -156,7 +171,8 @@ def _stale_people(conv: "Conversation") -> dict[str, list[str]]:
             offered.setdefault(e["persona_id"], []).extend(_topics(m.group(1)))
     out: dict[str, list[str]] = {}
     for pid, counts in answers.items():
-        if any(n >= 2 for n in counts.values()):
+        # a person who repeats an answer but named no usable topic is not limited: there is nothing to limit to
+        if any(n >= 2 for n in counts.values()) and offered.get(pid):
             out[pid] = [t.rstrip("s") for t in offered.get(pid, [])]   # "fees" also matches "fee"
     return out
 
@@ -184,7 +200,9 @@ def accept(proposed: list[Any], conv: "Conversation", ids: set[str], limit: int,
         if any(_overlap(w, old) >= NEAR_REPEAT for old in words.get(pid, [])):
             continue
         # a person who gave the same answer to different questions only answers what they offered to discuss
-        if stale.get(pid) and not any(t in text.lower() for t in stale[pid]):
+        # (a word of a topic is enough: "box" lets "Which meals go in the same box?" through)
+        if stale.get(pid) and not any(t in text.lower() for t in stale[pid]) and \
+                not (_stems(" ".join(stale[pid])) & _stems(text)):
             continue
         words.setdefault(pid, []).append(w)
         seen.add((pid, _norm(text)))
@@ -232,6 +250,35 @@ def offered_followups(conv: "Conversation", ids: set[str], limit: int, per_perso
             # only one of four rules on Halden attempt 1 ("approvals, limits, fees or repeat refunds")
             for topic in _topics(m.group(1)):
                 qs.append({"persona_id": e["persona_id"], "question": f"What is the exact rule on {topic}?"})
+    return accept(qs, conv, ids, limit, per_person_cap)
+
+
+# The world's own tools are not client topics; reads only show data.
+TOOL_SKIP = {"view", "ask_person", "mark_build_complete", "report_change_live", "practice_reset"}
+
+
+def tool_topics(tools: list[dict[str, Any]]) -> list[str]:
+    """Topics from the world tools that change things: 'orders_subscription_skip' -> 'subscription skip'.
+    Every such action has rules the client's people hold (Larkspur 19 Dec: skips, pauses, swaps, address
+    changes and merges were never asked about)."""
+    out: list[str] = []
+    for t in tools or []:
+        n = str((t or {}).get("name") or "")
+        parts = n.split("_")
+        if n in TOOL_SKIP or len(parts) < 2 or parts[-1] in ("get", "search", "list", "read") or "get" in parts:
+            continue
+        topic = " ".join(parts[1:])
+        if topic and topic not in out:
+            out.append(topic)
+    return out
+
+
+def topic_questions(tools: list[dict[str, Any]], conv: "Conversation", ids: set[str], limit: int,
+                    per_person_cap: int) -> list[dict[str, str]]:
+    """One short question per world topic for each person it can reach (a person limited to their own topics
+    only gets the matching ones). Used when every planned question was filtered out, so the interview goes on."""
+    qs = [{"persona_id": pid, "question": f"What is the exact rule on {t}?"} for t in tool_topics(tools)
+          for pid in sorted(ids)]
     return accept(qs, conv, ids, limit, per_person_cap)
 
 
@@ -356,6 +403,8 @@ Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first 
             agenda = out["agenda"]
             records.append(agenda_file, {"at": records.now_iso(), "agenda": agenda})
         qs = accept(out.get("questions") or [], conv, ids, ask_n, per_person_cap)
+        if not qs and not out.get("done"):   # every planned question was filtered out: ask the world's topics
+            qs = topic_questions(tools, conv, ids, min(ask_n, left), per_person_cap)
         if not qs and first:   # planning failed: one broad question per person, so discovery never stops empty
             qs = accept([{"persona_id": i, "question": "For the software we are building for this request: what "
                           "exact rules, numbers, limits, exceptions and edge cases in your area must it follow, and "
