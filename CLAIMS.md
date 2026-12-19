@@ -42,6 +42,7 @@ in a real Sim Hours run. Sim Hours scores are listed in `evidence/simhours-runs.
 | G12 | The Claude model profile has only been tested against a stand-in server. | `harness/models/claude.py`, `tests/` |
 | G13 | In the Larkspur run the generic runtime sent every ticket's world calls at once: for about 19 minutes Sim Hours answered 429 "too many requests" and no ticket finished. A cap of 4 calls in flight was added and the harness restarted mid-run; after that most calls succeeded, but the free models (about 15 s per step) handled far fewer tickets than arrived. 7 of 42 cases ended correct. The cap is not yet shown in a full run. | `deliveries/world-calls/larkspur-pantry-01a28e79-390.jsonl`, `harness/world.py`, `tests/test_world_concurrency.py`, `ledger/llm-calls.jsonl` |
 | G14 | Larkspur discovery found 4 of 7 hidden requirements: the interview stopped after 22 questions because people who repeat a stock answer were cut off. Fixed afterwards (`tests/test_interview_reach.py`); not yet shown in a run. | `conversations/larkspur-pantry-01a28e79-390/larkspur-order-1.jsonl`, `harness/factory/discovery.py` |
+| G15 | Larkspur's tools give no subscription id for a ticket, so the generic runtime works it out from the order id's number and confirms only that the subscription exists: the record does not name its customer, so ownership is not verified. | `deliveries/world-calls/larkspur-pantry-01a28f08-c9e.jsonl` (`orders_get_subscription`), `harness/runtime/agent_app.py` |
 
 ## Note to a client
 
