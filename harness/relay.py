@@ -33,6 +33,18 @@ from harness.world import World, WorldError, _result_data
 # reconnect. 2 pollers leave room for the old session's polls to expire.
 POLLERS = 2
 WAIT_S = 20
+
+
+def _wait_s() -> int:
+    """HARNESS_RELAY_WAIT_S overrides the long-poll wait (19 Dec: 20 s polls failed at their timeout)."""
+    try:
+        v = int(config.env("HARNESS_RELAY_WAIT_S") or WAIT_S)
+    except ValueError:
+        return WAIT_S
+    return v if 1 <= v <= 60 else WAIT_S
+
+
+WAIT_S = _wait_s()
 SECRET_KEYS = re.compile(r"(token|secret|key|password|authorization)", re.I)
 _replied: dict[str, dict[str, Any]] = {}   # message_id -> what we replied (a repeat gets the same reply)
 _lock = threading.Lock()
