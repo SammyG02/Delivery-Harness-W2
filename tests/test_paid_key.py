@@ -76,3 +76,23 @@ def test_without_a_paid_key_paid_calls_keep_the_old_key(router, monkeypatch):
     router.replies += [(200, OK)]
     ask(router)
     assert router.seen == [("Bearer old-key", "m/x")]
+
+
+def test_when_the_paid_key_runs_out_the_old_key_takes_over(router, monkeypatch):
+    """19 Dec: 10 Academy's $3 key cannot be topped up; the user's own (old) key can. A 402 on the paid key moves
+    paid calls to the old key instead of stopping every model call."""
+    monkeypatch.setattr(llm, "PAID_FROM_START", True)
+    monkeypatch.setattr(llm, "_paid_key_spent", False)
+    router.replies += [(402, {"error": {"message": "Insufficient credits"}}), (200, OK), (200, OK)]
+    ask(router)
+    ask(router)
+    assert [a for a, _ in router.seen] == ["Bearer paid-key", "Bearer old-key", "Bearer old-key"]
+
+
+def test_when_both_keys_are_out_it_stops(router, monkeypatch):
+    monkeypatch.setattr(llm, "PAID_FROM_START", True)
+    monkeypatch.setattr(llm, "_paid_key_spent", False)
+    router.replies += [(402, {"error": {}}), (402, {"error": {}})]
+    with pytest.raises(llm.BudgetStop):
+        ask(router)
+    assert len(router.seen) == 2

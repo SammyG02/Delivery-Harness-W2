@@ -328,8 +328,13 @@ def _key_for(ep: Endpoint, paid: bool) -> str:
     """Paid OpenRouter calls go out with OPENROUTER_PAID_API_KEY when it is set (10 Academy's $3/week key, 18 Dec), so
     the old key keeps its free daily allowance for free calls. Without it, every call uses the endpoint's own key."""
     if paid and ep.name == "openrouter":
+        if _paid_key_spent:   # the paid key ran out (402): the user's own key carries on
+            return ep.api_key
         return config.env("OPENROUTER_PAID_API_KEY") or ep.api_key
     return ep.api_key
+
+
+_paid_key_spent = False   # set when OPENROUTER_PAID_API_KEY answers 402 (19 Dec: that key cannot be topped up)
 
 
 def paid_models(models: list[str]) -> list[str]:
@@ -474,6 +479,16 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                                              reference_cost(model, usage), time.monotonic() - t0, attempts, call_id,
                                              finish)
                                 return res
+                    elif resp.status_code == 402 and paid and ep.name == "openrouter" and not _paid_key_spent \
+                            and config.env("OPENROUTER_PAID_API_KEY") and \
+                            config.env("OPENROUTER_PAID_API_KEY") != ep.api_key:
+                        # the paid key is out of credit: the same call again on the user's own key
+                        globals()["_paid_key_spent"] = True
+                        outcome = "paid_key_spent"
+                        records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "paid_key_spent",
+                                                               "purpose": purpose, "detail": resp.text[:200]})
+                        last_err = f"{model}: paid key out of credit; switched to the user's own key"
+                        break   # the logging below still runs; the loop then starts over on the other key
                     elif resp.status_code == 402:
                         outcome = "budget"
                         raise BudgetStop(f"402 from {ep.name}: {resp.text[:200]}")
