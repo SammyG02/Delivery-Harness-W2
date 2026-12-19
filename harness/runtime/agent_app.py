@@ -1210,7 +1210,11 @@ async def handle_delivery(body: dict[str, Any]) -> dict[str, Any]:
         except llm.LLMError as e:
             # rehearsal 5: with a dozen tickets at once the free models timed out and tickets were dropped.
             # The delivery is already answered "deferred", so there is time; fixed keys make a retry safe.
-            res = {"status": "rejected", "summary": f"model unavailable ({type(e).__name__}); not handled"}
+            # Larkspur try 5: this result was kept as the case's final answer, so each re-sent copy got "rejected"
+            # again (5 of 5 inconsistent cases) and the ticket was never worked. Nothing was decided: a re-sent copy
+            # gets a real try (its keys and the case's recorded effects stop any repeat).
+            res = {"status": "rejected", "summary": f"model unavailable ({type(e).__name__}); not handled",
+                   "retryable": True}
             if attempt < tries - 1:
                 await asyncio.sleep(30)
     records.append(f"deliveries/app-{PRODUCT}.jsonl", {"at": records.now_iso(), "version": VERSION,

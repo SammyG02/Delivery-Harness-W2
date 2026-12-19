@@ -88,3 +88,16 @@ def test_a_locked_rate_window_means_wait_not_crash(tmp_path, monkeypatch):
         raise sqlite3.OperationalError("database is locked")
     monkeypatch.setattr(g, "_try_once", locked)
     assert g._try("live") == 0.5
+
+
+def test_model_unavailable_is_not_kept_as_the_cases_final_answer(app, monkeypatch):  # noqa: F811
+    import asyncio
+    from harness.models import llm
+
+    async def down(body):
+        raise llm.LLMError("all models failed")
+    monkeypatch.setattr(app, "handle", down)
+    monkeypatch.setenv("HARNESS_DELIVERY_TRIES", "1")
+    res = asyncio.run(app.handle_delivery({"kind": "ticket.created", "request_id": "LK-2",
+                                           "payload": {"ticket_id": "LK-2"}}))
+    assert res["status"] == "rejected" and res["retryable"] is True
