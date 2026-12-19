@@ -101,3 +101,44 @@ def test_model_unavailable_is_not_kept_as_the_cases_final_answer(app, monkeypatc
     res = asyncio.run(app.handle_delivery({"kind": "ticket.created", "request_id": "LK-2",
                                            "payload": {"ticket_id": "LK-2"}}))
     assert res["status"] == "rejected" and res["retryable"] is True
+
+
+# ---------- interview (try 5: discovery 4 of 7; 53 questions, 13 distinct answers, 40 ignored as near-repeats)
+
+class _Conv:
+    def __init__(self, log):
+        self.log = log
+
+
+def _e(pid, q, a, rnd=1):
+    return {"persona_id": pid, "question": q, "answer": a, "round": rnd, "error": None}
+
+
+def test_offered_topics_are_asked_plainly_in_the_persons_own_words():
+    from harness.factory import discovery as d
+    conv = _Conv([_e("declan", "Which topics?", "Ask me about the kitchen, cutoffs or what goes in a box.", 0)])
+    qs = [q["question"] for q in d.offered_followups(conv, {"declan"}, 10, 10)]
+    assert qs == ["What are your rules on kitchen?", "What are your rules on cutoffs?",
+                  "What are your rules on what goes in a box?"]
+
+
+def test_people_who_only_repeat_themselves_get_no_tool_topic_questions():
+    from harness.factory import discovery as d
+    stock = "I look after our office customers. What would you like to know?"
+    conv = _Conv([_e("tomas", "Which topics?", stock, 0),
+                  _e("tomas", "Office orders?", "Office customers are mine: refunds need my approval."),
+                  _e("tomas", "q1", stock), _e("tomas", "q2", stock), _e("tomas", "q3", stock),
+                  _e("aoife", "Which topics?", "Ask me about refunds.", 0)])
+    assert d.quiet_people(conv) == {"tomas"}
+    asked = {q["persona_id"] for q in d.topic_questions([{"name": "orders_subscription_skip"}], conv,
+                                                         {"tomas", "aoife"}, 10, 10)}
+    assert asked == {"aoife"}
+
+
+def test_repeats_do_not_count_as_useful_and_twelve_repeats_mean_saturated():
+    from harness.factory import discovery as d
+    log = [_e("r", f"q{i}", f"fact {i}") for i in range(5)] + [_e("r", f"x{i}", "fact 1") for i in range(12)]
+    conv = _Conv(log)
+    assert d.useful_answers(conv) == 5
+    assert d.saturated(conv) and not d.saturated(_Conv(log[:-1] + [_e("r", "new", "fact 9")]))
+    assert not d.saturated(_Conv(log[:8]))       # too few answers to judge

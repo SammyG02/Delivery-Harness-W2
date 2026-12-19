@@ -59,6 +59,6 @@ def test_when_every_proposal_is_filtered_the_world_topics_are_asked_instead():
     tools = [{"name": "orders_subscription_skip"}, {"name": "payments_issue_credit"}]
     qs = d.topic_questions(tools, conv, {"aoife", "roisin"}, 10, 10)
     asked = {(q["persona_id"], q["question"]) for q in qs}
-    assert ("roisin", "What is the exact rule on subscription skip?") in asked
-    assert ("aoife", "What is the exact rule on issue credit?") in asked        # "credit" is one of her topics
-    assert ("aoife", "What is the exact rule on subscription skip?") not in asked
+    assert ("roisin", "What are your rules on subscription skip?") in asked
+    assert ("aoife", "What are your rules on issue credit?") in asked        # "credit" is one of her topics
+    assert ("aoife", "What are your rules on subscription skip?") not in asked

@@ -252,6 +252,25 @@ def suggested_first(people: list[dict[str, Any]], conv: "Conversation", ids: set
     return accept(qs, conv, ids, limit, per_person_cap=limit)
 
 
+# How an offered topic is asked: plainly, in the person's own words. A friend's harness asks "What are your rules on
+# X?" and found 7 of 7 Larkspur requirements; ours asked "What is the exact rule on box?" (the phrase cut down to one
+# word) and Declan and Aoife answered all six of those with filler (Larkspur try 5, 19 Dec).
+OFFERED_Q = "What are your rules on {}?"
+
+
+def _topic_phrases(text: str) -> list[str]:
+    """The offered topics as the person said them: 'the kitchen, cutoffs or what goes in a box' ->
+    ['kitchen', 'cutoffs', 'what goes in a box'] (the same pieces _topics keeps, without cutting them down)."""
+    out = []
+    for piece in re.split(r",|\bor\b|\band\b|/", text):
+        if not _topics(piece):
+            continue
+        ph = re.sub(r"^(?:our|the|any|my|your)\s+", "", piece.strip(" .;:'\"").lower())
+        ph = re.sub(r"\s+(?:most|mostly|often|usually|lately|right now|these days|at this time|this time)\b.*$", "", ph)
+        out.append(ph if len(ph) <= 40 else _topics(piece)[0])
+    return out
+
+
 def offered_followups(conv: "Conversation", ids: set[str], limit: int, per_person_cap: int
                       ) -> list[dict[str, str]]:
     """One follow-up for each topic a person offered ("ask me about X"); never the same one twice."""
@@ -260,9 +279,48 @@ def offered_followups(conv: "Conversation", ids: set[str], limit: int, per_perso
         for m in list(OFFER.finditer(e.get("answer") or "")) + list(HINT.finditer(e.get("answer") or "")):
             # one short question per offered topic: people answer by keyword, and a combined question got
             # only one of four rules on Halden attempt 1 ("approvals, limits, fees or repeat refunds")
-            for topic in _topics(m.group(1)):
-                qs.append({"persona_id": e["persona_id"], "question": f"What is the exact rule on {topic}?"})
+            for phrase in _topic_phrases(m.group(1)):
+                qs.append({"persona_id": e["persona_id"], "question": OFFERED_Q.format(phrase)})
     return accept(qs, conv, ids, limit, per_person_cap)
+
+
+def quiet_people(conv: "Conversation") -> set[str]:
+    """People whose last three answers were all ones they had already given: they have nothing new to say to the
+    kind of question being asked. Larkspur try 5: Tomas and Roisin offered no topic, so nothing limited them, and
+    about 30 tool-topic questions got their stock lines ("I look after our office customers...")."""
+    seen: dict[str, set[str]] = {}
+    repeats: dict[str, list[bool]] = {}
+    for e in conv.log:
+        a = _norm(e.get("answer") or "")
+        if not a:
+            continue
+        pid = e["persona_id"]
+        repeats.setdefault(pid, []).append(a in seen.setdefault(pid, set()))
+        seen[pid].add(a)
+    return {pid for pid, r in repeats.items() if len(r) >= 3 and all(r[-3:])}
+
+
+def useful_answers(conv: "Conversation") -> int:
+    """Questions that got an answer the person had not already given (a repeat tells us nothing new)."""
+    seen: set[tuple[str, str]] = set()
+    n = 0
+    for e in conv.log:
+        a = _norm(e.get("answer") or "")
+        if a and (e["persona_id"], a) not in seen:
+            seen.add((e["persona_id"], a))
+            n += 1
+    return n
+
+
+def saturated(conv: "Conversation", last: int = 12) -> bool:
+    """The last `last` answers told us nothing new: everyone has gone quiet on everything asked. A friend's harness
+    stops when people only repeat filler; Larkspur try 5 asked 53 questions for 13 distinct answers, and Sim Hours
+    ignored 40 of them as near-repeats."""
+    answered = [e for e in conv.log if e.get("answer")]
+    if len(answered) < last:
+        return False
+    seen = {(e["persona_id"], _norm(e["answer"])) for e in answered[:-last]}
+    return all((e["persona_id"], _norm(e["answer"])) in seen for e in answered[-last:])
 
 
 # The world's own tools are not client topics; reads only show data.
@@ -289,8 +347,9 @@ def topic_questions(tools: list[dict[str, Any]], conv: "Conversation", ids: set[
                     per_person_cap: int) -> list[dict[str, str]]:
     """One short question per world topic for each person it can reach (a person limited to their own topics
     only gets the matching ones). Used when every planned question was filtered out, so the interview goes on."""
-    qs = [{"persona_id": pid, "question": f"What is the exact rule on {t}?"} for t in tool_topics(tools)
-          for pid in sorted(ids)]
+    quiet = quiet_people(conv)
+    qs = [{"persona_id": pid, "question": OFFERED_Q.format(t)} for t in tool_topics(tools)
+          for pid in sorted(ids - quiet)]
     return accept(qs, conv, ids, limit, per_person_cap)
 
 
@@ -359,6 +418,7 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
     t_end = time.monotonic() + min(TIME_CAP_S, time_cap_s if time_cap_s is not None else TIME_CAP_S)
     failed_once = False
     nudges, nudge = 0, ""
+    dropped: list[str] = []   # planned questions skipped as repeats, shown to the next round's planner
     fresh = not conv.log   # a resumed interview never plans its first round again
     if fresh:   # each person's own suggested questions first (in code, not left to the model)
         for q in suggested_first(people, conv, ids, MAX_QUESTIONS):
@@ -396,10 +456,13 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
             break
         first = fresh and rnd == 1
         ask_n = min(BATCH + (2 if first else 0), left)
+        skipped = (f"\nThese planned questions were not asked because they repeat earlier ones: "
+                   f"{json.dumps(dropped, ensure_ascii=False)[:1500]}. If the earlier answer did not give the exact "
+                   "fact, ask for that fact with different key words, or ask another person." if dropped else "")
         prompt = base + f"""
 We must build software for this request and get every rule exactly right, including rules the request does not
 state ("some rules matter only if you ask the right person the right question").
-{"First, write a coverage checklist: for every person, the areas they own (rules, exact numbers and limits, time windows and how days are counted, exceptions and edge cases, approvals, what goes to a person, reply style, systems, errors and retries, event kinds and scheduled jobs)." if first else "Coverage checklist: " + json.dumps(agenda, ensure_ascii=False)[:3000]}
+{"First, write a coverage checklist: for every person, the areas they own (rules, exact numbers and limits, time windows and how days are counted (which date counts, time zone), exceptions and edge cases, money (how it is computed, what was already paid or refunded), approvals (what needs one, the limit, the channel, how the decision comes back), duplicates and repeat complaints, what goes to a person, reply style, systems, errors and retries, event kinds, scheduled or batch work such as reports, and things known but not written down)." if first else "Coverage checklist: " + json.dumps(agenda, ensure_ascii=False)[:3000]}
 
 Interview so far ({len(conv.log)} of {MAX_QUESTIONS} questions used):
 {conv.transcript()[-30000:] or "(nothing asked yet)"}
@@ -410,11 +473,16 @@ Plan the next {ask_n} questions. Priorities:
 2. Then checklist items nobody has answered yet; make sure every person is asked about their own area.
 3. Never repeat a question already asked. One topic per question, under 400 characters, to the person who owns it.
 {UNWRITTEN}
+How these people answer: they give a rule when the question names its topic with the words they use (for example
+"packing cutoff", "store credit", "approval in #accounts"). An off-topic or reworded question gets the same filler
+line again. When someone answered with filler, do not reword the question to them: ask for the exact fact with
+different key words that name the thing itself, or ask the person whose area it is.{skipped}
 Set "done" to true only if nothing important is left to learn.{nudge}
 Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first else ''}"questions": [{{"persona_id": "...", "question": "..."}}], "done": false}}"""
         out = await _plan_round_retrying(prompt, product_id)
         nudge = ""
-        if out.get("done") and len(conv.log) < min(MIN_QUESTIONS, MAX_QUESTIONS) and nudges < MAX_NUDGES:
+        # the minimum counts answers that told us something new: repeats do not fill it (Larkspur try 5)
+        if out.get("done") and useful_answers(conv) < min(MIN_QUESTIONS, MAX_QUESTIONS) and nudges < MAX_NUDGES:
             nudges += 1   # "done" too early: keep going, and say what to look for next round
             out = {**out, "done": False}
             nudge = NUDGE
@@ -422,6 +490,10 @@ Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first 
             agenda = out["agenda"]
             records.append(agenda_file, {"at": records.now_iso(), "agenda": agenda})
         qs = accept(out.get("questions") or [], conv, ids, ask_n, per_person_cap)
+        kept = {(q["persona_id"], q["question"]) for q in qs}
+        dropped = [str(q.get("question"))[:200] for q in out.get("questions") or []
+                   if isinstance(q, dict) and (str(q.get("persona_id")), str(q.get("question") or "").strip()[:500])
+                   not in kept][:8]
         if not qs and not out.get("done"):   # every planned question was filtered out: ask the world's topics
             qs = topic_questions(tools, conv, ids, min(ask_n, left), per_person_cap)
         if not qs and first:   # planning failed: one broad question per person, so discovery never stops empty
@@ -438,6 +510,10 @@ Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first 
         for q in qs:
             await conv.ask(q["persona_id"], q["question"], rnd)
         if out.get("done"):
+            break
+        # past the minimum, after the planner's own rounds (try 5's good answers came in rounds 2-4, after filler),
+        # and nothing new in the last 18 answers: more questions only get filler
+        if rnd >= 4 and saturated(conv, 18) and len(conv.log) >= min(MIN_QUESTIONS, MAX_QUESTIONS):
             break
     mold = await write_mold(product_id, client_name, request_text, people, tools, conv, brief)
     return mold, conv

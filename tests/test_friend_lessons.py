@@ -52,8 +52,8 @@ def test_an_offered_topic_is_followed_up_once(monkeypatch, tmp_path):
     replies = {"What needs approval?": "Over $250. Ask me about fees or repeat refunds."}
     asked = _discover(monkeypatch, tmp_path, replies, [{"questions": [{"persona_id": "rosa", "question": "Hours?"}]},
                                                         {"questions": [{"persona_id": "rosa", "question": "Tone?"}]}])
-    follow = [q for p, q in asked if q.startswith("What is the exact rule on")]
-    assert follow == ["What is the exact rule on fees?", "What is the exact rule on repeat refunds?"]
+    follow = [q for p, q in asked if q.startswith("What are your rules on")]
+    assert follow == ["What are your rules on fees?", "What are your rules on repeat refunds?"]
     assert asked.index(("sam", follow[0])) < asked.index(("rosa", "Hours?"))
 
 
