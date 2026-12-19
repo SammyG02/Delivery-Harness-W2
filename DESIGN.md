@@ -49,6 +49,8 @@ call is in `ledger/llm-calls.jsonl` and every stage in `ledger/stages.jsonl`.
 | implement (builder) | `factory/builder.py` | ultra, super-vl | own coding-agent loop |
 | reader / runtime | `apphost/context.py`, `runtime/agent_app.py` | lightning or super-vl | one fast call per delivery |
 
+Larkspur tries 3 and 4 ran the paid profile, set per stage with `HARNESS_MODELS_<STAGE>`: DeepSeek V4.1 Flash for interview, plan and tickets; gpt-oss-120b (another family) for writing and reviewing checks; Claude Haiku 5.5 for the builder from try 4. The reasons and the measured effect of each switch are in `ledger/routing.jsonl` and RESULTS.md.
+
 `HARNESS_MODEL_PROFILE` switches to paid OpenRouter models or Claude, always under a daily USD cap
 (`harness/models/llm.py`; the cap is `HARNESS_PAID_CAP_USD`).
 
@@ -64,7 +66,7 @@ call is in `ledger/llm-calls.jsonl` and every stage in `ledger/stages.jsonl`.
 - **Kept from the builders:** the builder's workdir holds only `mold.yaml`, `world_tools.json`,
   `ISSUES.md`, `FEEDBACK.md`, `BUILD_GUIDE.md` and `app/`; its file tools are confined to it and it holds no
   credentials (`harness/factory/builder.py`). The input files and their hashes are written to
-  `ledger/builds.jsonl`. Its own tests run in a Docker container with no network
+  `ledger/builds.jsonl`. It cannot finish while `app/handlers.py` is still the placeholder. Its own tests run in a Docker container with no network
   (`harness/core/isolation.py`). Gate feedback names rule ids and what the app did, never the checks or their
   expected values (`harness/factory/gate.py`).
 - **The gate** (`harness/factory/gate.py`, `harness/factory/checkrun.py`): each check runs against a fresh

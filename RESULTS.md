@@ -148,6 +148,12 @@ Source: `ledger/stages.jsonl`.
 | larkspur-pantry-01a28f08-c9e | implement | 3 | 164 | 369194 | 0.0242 | 0.0532 |
 | larkspur-pantry-01a28f08-c9e | gate | 3 | 13 | 0 | 0.0000 | 0.0000 |
 | larkspur-pantry-01a28f08-c9e | deploy | 1 | 2 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a28f61-976 | analyse | 1 | 360 | 111163 | 0.0251 | 0.0360 |
+| larkspur-pantry-01a28f61-976 | plan | 1 | 118 | 38259 | 0.0125 | 0.0189 |
+| larkspur-pantry-01a28f61-976 | examine | 1 | 206 | 417793 | 0.0235 | 0.0421 |
+| larkspur-pantry-01a28f61-976 | implement | 3 | 148 | 1215391 | 0.1242 | 0.1242 |
+| larkspur-pantry-01a28f61-976 | gate | 3 | 11 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a28f61-976 | deploy | 1 | 2 | 0 | 0.0000 | 0.0000 |
 
 
 ## Per accepted change
@@ -185,7 +191,7 @@ Every stage of a change order, added up. Source: `ledger/stages.jsonl`, `ledger/
 
 ## Per delivery
 
-829 deliveries. Cost is the live app's model calls divided by its deliveries. Source: `deliveries/<run>.jsonl`, `ledger/llm-calls.jsonl`.
+851 deliveries. Cost is the live app's model calls divided by its deliveries. Source: `deliveries/<run>.jsonl`, `ledger/llm-calls.jsonl`.
 
 | Sim Hours run | Product | Deliveries | Versions that served | Median seconds | 95% within | Reference cost each | Paid each |
 |---|---|---|---|---|---|---|---|
@@ -216,6 +222,7 @@ Every stage of a change order, added up. Source: `ledger/stages.jsonl`, `ledger/
 | 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-pantry-01a28e79-390 | 261 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0037 | 0.0000 |
 | 01a28ef1-d073-711c-b0a1-e92c902678dc | contract-check-shop-01a28ef1-d07 | 3 | 1.0.0 | 20.9 | 23.7 | 0.0015 | 0.0024 |
 | 01a28f08-c9ea-75e5-ad41-91444f4b47cb | larkspur-pantry-01a28f08-c9e | 240 | 1.0.0 | 38.7 | 40.1 | 0.0028 | 0.0041 |
+| 01a28f61-976e-74f4-811b-210cd3ccc0a1 | larkspur-pantry-01a28f61-976 | 22 | 1.0.0 | 3.0 | 32.2 | 0.0000 | 0.0000 |
 | check-run_id | check-client-name-check-run-id | 1 | None | 0.0 | 0.0 | 0.0000 | 0.0000 |
 
 
@@ -236,3 +243,5 @@ Source: `ledger/routing.jsonl`.
 | 2026-12-19T15:16:22.580Z | reader | lightning, super-vl (free) | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b | Larkspur try 2: free models took ~15 s per step and handled far fewer tickets than arrived (7 of 42 correct); paid DeepSeek V4.1 Flash answered a ticket tool call in 2.8 s in a compatibility test | ledger/llm-calls.jsonl 14:38-14:49 (median 15 s, 17-21 calls/min); compatibility test 19 Dec 15:05 UTC |
 | 2026-12-19T15:16:22.581Z | examine | super-vl, GLM-5.3, ultra (free) | openai/gpt-oss-120b, deepseek/deepseek-v4.1-flash | paid profile for Larkspur try 3; checks written and reviewed by a different family (OpenAI gpt-oss) from the builder (DeepSeek); gpt-oss answered the tool call in 2.0 s | compatibility test 19 Dec 15:05 UTC |
 | 2026-12-19T15:16:22.581Z | review | GLM-5.3, ultra, super-vl (free) | openai/gpt-oss-120b, deepseek/deepseek-v4.1-flash | paid profile for Larkspur try 3; checks written and reviewed by a different family (OpenAI gpt-oss) from the builder (DeepSeek); gpt-oss answered the tool call in 2.0 s | compatibility test 19 Dec 15:05 UTC |
+| 2026-12-19T17:44:36.821Z | implement | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b | anthropic/claude-haiku-5.5, deepseek/deepseek-v4.1-flash | Larkspur try 3: the DeepSeek builder stopped after 3-8 steps per round and passed 0 of 18 checks; Haiku 5.5 is a stronger coder at a similar price ($0.10/$0.50 per 1M) and a different family from the check writer (gpt-oss) | ledger/stages.jsonl try 3 implement rounds; compatibility test 19 Dec 17:44 UTC: Haiku tool call in 1.6 s |
+| 2026-12-19T18:08:15.284Z | all stages (measured effect) | free profile (Larkspur try 2, 01a28e79) | paid profile (Larkspur try 3, 01a28f08) | Measured effect of the 15:16 change (no new change) | ticket step median 13.2 s -> 4.5 s; check writing median 101.5 s -> 4.8 s; release 46.7 -> 14.9 min after the order; questions 22 -> 55; cases correct 7 -> 13 of 42; discovery 4 -> 5 of 7; cost $0 -> ~$1.10 (ledger/llm-calls.jsonl, ledger/stages.jsonl, Sim Hours grades in evidence/simhours-runs.md) |
