@@ -75,6 +75,12 @@ def next_wait(delay: float, retry_after: float | None = None) -> float:
     return wait
 
 
+def _cut(text: str) -> str:
+    """An error's text for the records: 500 characters, or 6000 when it carries Sim Hours' grade (sent with
+    run_ended), so the whole grade is kept (Larkspur try 2: availability, change and consistency were cut off)."""
+    return text[:6000] if '"grade"' in text else text[:500]
+
+
 class WorldError(Exception):
     def __init__(self, tool: str, message: str, transient: bool = False):
         super().__init__(f"{tool}: {message}")
@@ -130,6 +136,8 @@ class World:
             self.refused_until = time.monotonic() + TOKEN_REFUSED_PAUSE_S
 
     def _refused(self, tool: str) -> None:
+        if self.refused_until == float("inf"):
+            raise WorldError(tool, "not called: Sim Hours said this run has ended", False)
         if time.monotonic() < self.refused_until:
             raise WorldError(tool, f"not called: Sim Hours refused this token (401) less than "
                                    f"{int(TOKEN_REFUSED_PAUSE_S)} s ago; the run is probably over", False)
@@ -138,7 +146,7 @@ class World:
         """Sim Hours said the run has ended: never worth retrying, and the token is paused like after a 401
         (Sim Hours, 19 Dec: stop calling once a run is closed)."""
         if "run_ended" in text or "the run has ended" in text:
-            self.refused_until = time.monotonic() + TOKEN_REFUSED_PAUSE_S
+            self.refused_until = float("inf")   # for good: the run is over (Larkspur try 2 called on after close)
             return True
         return False
 
@@ -233,14 +241,14 @@ class World:
                 if env_error is None:
                     data, env_error = unwrap_response(data)
                 if env_error is not None and not res.is_error:
-                    raise WorldError(tool, env_error[:500], self._transient(env_error))
+                    raise WorldError(tool, _cut(env_error), self._transient(env_error))
                 if res.is_error:
                     text = json.dumps(data) if not isinstance(data, str) else data
                     if data in (None, "", "null"):   # 16 Dec: teamchat_post failed as "null"; keep the raw reply
                         raw = [getattr(c, "text", None) or repr(c) for c in (res.content or [])]
                         text = f"no reason given (raw: {raw!r}; structured: {res.structured_content!r})"
                     transient = not self._run_over(text) and (is_transient(text) or _bare(text, tool))
-                    raise WorldError(tool, text[:500], transient)
+                    raise WorldError(tool, _cut(text), transient)
                 self._log(tool, args, data, attempt, None)
                 return data
             except WorldError as e:
