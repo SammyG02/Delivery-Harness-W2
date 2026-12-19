@@ -118,7 +118,13 @@ async def switch(product_id: str, new_version: str) -> str | None:
     return old
 
 
-async def _drain_and_stop(product_id: str, version: str, max_wait_s: float = 600) -> None:
+# A draining version is stopped once nothing is in flight, and at the latest after this: longer than the harness
+# waits for one delivery (traffic.APP_REQUEST_S), so no ticket still being worked is cut off.
+DRAIN_MAX_S = float(config.env("HARNESS_DRAIN_MAX_S", "1860"))
+
+
+async def _drain_and_stop(product_id: str, version: str, max_wait_s: float | None = None) -> None:
+    max_wait_s = DRAIN_MAX_S if max_wait_s is None else max_wait_s
     waited = 0.0
     while inflight.get((product_id, version), 0) > 0 and waited < max_wait_s:
         await asyncio.sleep(1)

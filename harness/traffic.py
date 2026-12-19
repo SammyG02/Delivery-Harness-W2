@@ -143,8 +143,14 @@ async def _forward(product_id: str, request_id: str, kind: str, virtual_now: str
                 (product_id, version), deploy.inflight[(product_id, version)] - 1))
 
 
+# How long the harness waits for the app on one delivery. While it waits, the ticket counts as in flight, so a
+# change-over does not stop the version working on it. 600 s was too short: on Halden (16 Dec) 11 slow tickets
+# passed it and the old version was stopped 5 s after the last of them acted.
+APP_REQUEST_S = float(config.env("HARNESS_APP_REQUEST_S", "1800"))
+
+
 async def _post(port: int, body: dict[str, Any]) -> dict[str, Any]:
-    async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=5)) as c:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(APP_REQUEST_S, connect=5)) as c:
         r = await c.post(f"http://127.0.0.1:{port}/deliver", json=body)
         r.raise_for_status()
         return r.json()
