@@ -196,6 +196,7 @@ class Relay:
                                                     "keys": sorted(item), "item": redact(item)})
         with _lock:
             prior = _replied.get(mid)
+        t0 = time.monotonic()
         if prior is None:
             try:
                 output, error = await handle(item)
@@ -204,12 +205,16 @@ class Relay:
             prior = {"output": output} if error is None else {"error": error}
             with _lock:
                 _replied[mid] = prior
+        handle_s = round(time.monotonic() - t0, 3)   # the harness's own time on this item
         last = ""
         for _ in range(3):
+            t1 = time.monotonic()
             try:
                 res = await self.world.call("endpoint_reply", {"message_id": mid, **prior})
                 records.append("ledger/relay-replies.jsonl", {"at": records.now_iso(), "message_id": mid,
-                                                              "status": res, "error": prior.get("error")})
+                                                              "status": res, "error": prior.get("error"),
+                                                              "handle_s": handle_s,
+                                                              "reply_s": round(time.monotonic() - t1, 3)})
                 return
             except WorldError as e:
                 last = e.message
@@ -218,7 +223,7 @@ class Relay:
                 last = f"{type(e).__name__}: {e}"
                 await asyncio.sleep(0.5)
         records.append("ledger/relay-replies.jsonl", {"at": records.now_iso(), "message_id": mid,
-                                                      "reply_failed": last[:300]})
+                                                      "reply_failed": last[:300], "handle_s": handle_s})
 
     async def _ack(self, mid: Any) -> None:
         try:
