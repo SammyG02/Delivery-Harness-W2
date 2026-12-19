@@ -122,19 +122,42 @@ class World:
             raise WorldError(tool, f"not called: Sim Hours refused this token (401) less than "
                                    f"{int(TOKEN_REFUSED_PAUSE_S)} s ago; the run is probably over", False)
 
+    def _run_over(self, text: str) -> bool:
+        """Sim Hours said the run has ended: never worth retrying, and the token is paused like after a 401
+        (Sim Hours, 19 Dec: stop calling once a run is closed)."""
+        if "run_ended" in text or "the run has ended" in text:
+            self.refused_until = time.monotonic() + TOKEN_REFUSED_PAUSE_S
+            return True
+        return False
+
+    def _transient(self, text: str) -> bool:
+        return not self._run_over(text) and is_transient(text)
+
     def _why(self, e: BaseException) -> str:
         why = describe_error(e)
         return f"{self.last_http_error} | {why}" if self.last_http_error else why
 
-    async def list_tools(self) -> list[dict[str, Any]]:
-        self._refused("list_tools")
-        self.last_http_error = None
-        try:
-            async with self._client() as c:
-                res = await c.list_tools()
-        except Exception as e:
-            self._log("list_tools", {}, None, 0, self._why(e)[:1000])
-            raise
+    async def list_tools(self, retries: int = 3, wait_out: bool = False) -> list[dict[str, Any]]:
+        """The world's tools, with a few quick retries (about 7 s). wait_out=True also waits out an outage for the
+        client's transient window: the fallback app's first step on a ticket is this list, and one Sim Hours
+        hiccup failed two tickets at once (19 Dec contract check 01a28dec). Callers with their own retry loop
+        (built apps, the smoke test's unreachable practice world) keep the short form."""
+        delay, attempt = 1.0, 0
+        until = time.monotonic() + (self.transient_window_s if wait_out else 0.0)
+        while True:
+            self._refused("list_tools")
+            self.last_http_error = None
+            try:
+                async with self._client() as c:
+                    res = await c.list_tools()
+                break
+            except Exception as e:
+                self._log("list_tools", {}, None, attempt, self._why(e)[:1000])
+                if (attempt >= retries and time.monotonic() + delay > until) or time.monotonic() < self.refused_until:
+                    raise
+            await asyncio.sleep(next_wait(delay, self.retry_after))
+            self.retry_after = None
+            delay, attempt = min(delay * 2, MAX_WAIT_S), attempt + 1
         tools = [{"name": t.name, "description": t.description or "", "inputSchema": t.input_schema,
                   "outputSchema": getattr(t, "output_schema", None)} for t in res.tools]
         self._schemas = {t["name"]: t["inputSchema"] for t in tools}
@@ -196,13 +219,13 @@ class World:
                 if env_error is None:
                     data, env_error = unwrap_response(data)
                 if env_error is not None and not res.is_error:
-                    raise WorldError(tool, env_error[:500], is_transient(env_error))
+                    raise WorldError(tool, env_error[:500], self._transient(env_error))
                 if res.is_error:
                     text = json.dumps(data) if not isinstance(data, str) else data
                     if data in (None, "", "null"):   # 16 Dec: teamchat_post failed as "null"; keep the raw reply
                         raw = [getattr(c, "text", None) or repr(c) for c in (res.content or [])]
                         text = f"no reason given (raw: {raw!r}; structured: {res.structured_content!r})"
-                    transient = is_transient(text) or _bare(text, tool)
+                    transient = not self._run_over(text) and (is_transient(text) or _bare(text, tool))
                     raise WorldError(tool, text[:500], transient)
                 self._log(tool, args, data, attempt, None)
                 return data

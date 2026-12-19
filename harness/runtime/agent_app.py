@@ -249,7 +249,7 @@ def _strip(schema: dict[str, Any]) -> dict[str, Any]:
 
 async def load_tools() -> None:
     global _tools, _schemas
-    tools = await WORLD.list_tools()
+    tools = await WORLD.list_tools(wait_out=True)   # wait out a short outage rather than fail the ticket
     _schemas = {t["name"]: t["inputSchema"] or {} for t in tools}
     _tools = [{"type": "function", "function": {"name": t["name"], "description": t["description"][:600],
                                                 "parameters": _strip(t["inputSchema"])}}
