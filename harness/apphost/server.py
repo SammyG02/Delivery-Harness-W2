@@ -38,6 +38,7 @@ MOLD: dict[str, Any] = yaml.safe_load((APP_DIR / "mold" / "mold.yaml").read_text
 STATE_FOLDER = Path(os.environ.get("APP_STATE_DIR", "."))
 STATE = State(STATE_FOLDER / "app_state.sqlite3")
 WORLD = World(os.environ.get("WORLD_MCP_URL", ""), os.environ.get("WORLD_APP_TOKEN", ""),
+              max_in_flight=int(os.environ.get("APP_WORLD_MAX_IN_FLIGHT", "4")),   # 19 Dec: 429 at ~100 calls/min
               label=f"app:{PRODUCT}:{VERSION}", log_path=f"deliveries/world-calls/{PRODUCT}.jsonl",
               transient_window_s=float(os.environ.get("APP_WORLD_RETRY_S", "150")))   # wait out short outages
 READER = [m for m in os.environ.get("HARNESS_READER_MODELS", "").split(",") if m] or routing.route("reader")["models"]

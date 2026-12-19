@@ -3,6 +3,7 @@ as a `token` argument when a tool's schema asks for one."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import random
 import re
@@ -82,7 +83,7 @@ class WorldError(Exception):
 
 class World:
     def __init__(self, mcp_url: str, token: str, label: str = "world", log_path: str | None = None,
-                 transient_window_s: float = 0.0):
+                 transient_window_s: float = 0.0, max_in_flight: int = 0):
         """transient_window_s: keep retrying temporary errors (503, network) for this long, beyond the fixed
         retries. Live apps use a long window: in rehearsal 3 a 15-second help-desk outage outlasted the
         ~15 s of fixed retries and six tickets were never handled. The front door answers "deferred" at the
@@ -92,7 +93,18 @@ class World:
         self._schemas: dict[str, dict[str, Any]] | None = None
         self.last_http_error: str | None = None   # what Sim Hours answered the last refused request with
         self.refused_until = 0.0   # after a 401 the token is not used again before this (time.monotonic())
+        # at most this many calls in flight at once (0: no cap). 19 Dec, Larkspur try 2: an app working on 112
+        # tickets at once sent ~100 calls a minute and Sim Hours answered 429 "too many requests; slow down".
+        self.max_in_flight = max(0, int(max_in_flight))
+        self._sem: asyncio.Semaphore | None = None
         self.retry_after: float | None = None   # seconds, from the last refused response's Retry-After
+
+    def _limit(self) -> Any:
+        if not self.max_in_flight:
+            return contextlib.nullcontext()
+        if self._sem is None:
+            self._sem = asyncio.Semaphore(self.max_in_flight)
+        return self._sem
 
     def _client(self) -> Client:
         http = create_mcp_http_client(headers={"Authorization": f"Bearer {self.token}"})
@@ -148,8 +160,9 @@ class World:
             self._refused("list_tools")
             self.last_http_error = None
             try:
-                async with self._client() as c:
-                    res = await c.list_tools()
+                async with self._limit():
+                    async with self._client() as c:
+                        res = await c.list_tools()
                 break
             except Exception as e:
                 self._log("list_tools", {}, None, attempt, self._why(e)[:1000])
@@ -212,8 +225,9 @@ class World:
             self._refused(tool)
             self.last_http_error = None
             try:
-                async with self._client() as c:
-                    res = await c.call_tool(tool, args)
+                async with self._limit():
+                    async with self._client() as c:
+                        res = await c.call_tool(tool, args)
                 data = _result_data(res)
                 data, env_error = unwrap_envelope(data)
                 if env_error is None:
