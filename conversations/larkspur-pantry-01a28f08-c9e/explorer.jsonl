@@ -1,0 +1,10 @@
+{"at": "2026-12-19T16:02:09.764Z", "chars": 2069, "event": "brief", "sources": ["## view.scenario", "## tool policy_list", "## policy_read(allergens)", "## policy_read(changes)"]}
+{"args": {}, "at": "2026-12-19T16:08:58.220Z", "error": null, "event": "sample", "ok": true, "tool": "kitchen_get_cutoffs"}
+{"args": {}, "at": "2026-12-19T16:08:59.213Z", "error": null, "event": "sample", "ok": true, "tool": "policy_list"}
+{"at": "2026-12-19T16:09:14.498Z", "calls": [{"args": {"page_id": "allergens"}, "tool": "policy_read"}, {"args": {"page_id": "changes"}, "tool": "policy_read"}, {"args": {"query": "refund"}, "tool": "helpdesk_search"}, {"args": {"query": "missing"}, "tool": "helpdesk_search"}], "event": "proposed", "round": 0}
+{"args": {"page_id": "allergens"}, "at": "2026-12-19T16:09:15.825Z", "error": null, "event": "sample", "ok": true, "tool": "policy_read"}
+{"args": {"page_id": "changes"}, "at": "2026-12-19T16:09:15.825Z", "event": "skipped", "tool": "policy_read", "why": "already sampled"}
+{"args": {"query": "refund"}, "at": "2026-12-19T16:09:18.496Z", "error": null, "event": "sample", "ok": true, "tool": "helpdesk_search"}
+{"args": {"query": "missing"}, "at": "2026-12-19T16:09:18.498Z", "event": "skipped", "tool": "helpdesk_search", "why": "already sampled"}
+{"at": "2026-12-19T16:09:26.325Z", "calls": [], "event": "proposed", "round": 1}
+{"at": "2026-12-19T16:09:26.325Z", "event": "samples_done", "read_only_tools": ["helpdesk_get_ticket", "helpdesk_search", "kitchen_get_cutoffs", "orders_get", "orders_get_subscription", "orders_search", "payments_get", "policy_list", "policy_read", "teamchat_get_approval"], "tools_sampled": ["helpdesk_search", "kitchen_get_cutoffs", "policy_list", "policy_read"], "world_calls": 4}

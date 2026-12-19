@@ -13500,3 +13500,106 @@
 {"at": "2026-12-19T14:56:42.855Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [WorldError('endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}')])])"}
 {"at": "2026-12-19T14:57:08.219Z", "error": "MCPError: Server returned an error response", "poller": 0}
 {"at": "2026-12-19T14:57:08.222Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T15:22:07.381Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T15:22:07.455Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T15:48:15.745Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T15:58:10.313Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T15:58:10.474Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T16:01:31.819Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T16:01:32.796Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:01:34.249Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T16:27:38.128Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T16:32:16.328Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:32:47.364Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T16:33:46.092Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T16:34:15.883Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:34:57.656Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:35:02.264Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:35:07.524Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:35:58.111Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T16:36:19.512Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T16:36:51.671Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:37:07.229Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:37:53.693Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T16:37:55.170Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T16:38:10.066Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:38:10.396Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T16:40:14.512Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:40:26.131Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T16:40:44.324Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:40:53.276Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T16:41:21.015Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:42:29.531Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:42:29.532Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T16:43:32.623Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:43:32.624Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T16:44:00.042Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:44:00.043Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T16:44:59.254Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:45:28.038Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T16:45:28.051Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 1}
+{"at": "2026-12-19T16:46:49.585Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:48:02.619Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T16:48:05.743Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:48:10.681Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T16:48:19.892Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T16:48:59.100Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T16:48:59.101Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T16:49:01.356Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T16:49:01.513Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T16:49:05.632Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T16:49:05.635Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32000, 'Connection closed', None)])])"}
+{"at": "2026-12-19T16:49:42.240Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32603, 'Server returned an error response', None)])])"}
+{"at": "2026-12-19T16:50:30.512Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T16:50:30.513Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T16:50:32.560Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T16:50:32.602Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T16:50:36.677Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T16:50:36.680Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32000, 'Connection closed', None)])])"}
+{"at": "2026-12-19T16:51:19.150Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T16:51:21.702Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T16:52:14.595Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T16:52:14.596Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T16:52:16.777Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T16:52:16.956Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T16:52:21.407Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T16:52:21.410Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32000, 'Connection closed', None)])])"}
+{"at": "2026-12-19T16:52:59.687Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:53:37.276Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T16:54:13.833Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:54:55.797Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:55:40.728Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32603, 'Server returned an error response', None)])])"}
+{"at": "2026-12-19T16:56:27.687Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:57:08.243Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T16:57:45.099Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:58:24.843Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T16:59:10.176Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T16:59:17.069Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T16:59:52.136Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:00:27.159Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:01:05.161Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:01:42.700Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:02:16.027Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:03:05.219Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:03:38.124Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:04:19.449Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:05:14.254Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.'), RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:05:58.344Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:06:40.492Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:07:30.674Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:08:02.843Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:08:52.044Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T17:08:52.045Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T17:08:54.221Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T17:08:54.249Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T17:08:58.280Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T17:08:58.282Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32000, 'Connection closed', None)])])"}
+{"at": "2026-12-19T17:09:32.691Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T17:09:55.384Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:11:09.878Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T17:11:09.879Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T17:12:35.191Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T17:12:56.338Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T17:13:22.509Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T17:13:28.003Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T17:16:11.102Z", "error": "MCPError: Server returned an error response", "poller": 0}

@@ -1015,3 +1015,18 @@
 {"at": "2026-12-19T14:29:55.480Z", "event": "start", "pid": 473969, "port": 40419, "product": "larkspur-pantry-01a28e79-390", "version": "1.1.0"}
 {"at": "2026-12-19T14:57:51.507Z", "event": "stop", "product": "contract-check-shop-01a28e68-344", "reason": "harness shutdown", "version": "1.1.0"}
 {"at": "2026-12-19T14:57:51.510Z", "event": "stop", "product": "larkspur-pantry-01a28e79-390", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T15:16:24.228Z", "event": "start", "pid": 482314, "port": 60129, "product": "larkspur-pantry-01a28e79-390", "version": "1.1.0"}
+{"at": "2026-12-19T15:33:41.177Z", "event": "stop", "product": "larkspur-pantry-01a28e79-390", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T15:33:48.276Z", "event": "start", "pid": 488106, "port": 58173, "product": "larkspur-pantry-01a28e79-390", "version": "1.1.0"}
+{"at": "2026-12-19T15:41:02.736Z", "event": "start", "pid": 489337, "port": 56187, "product": "contract-check-shop-01a28ef1-d07", "version": "1.0.0"}
+{"at": "2026-12-19T15:41:04.939Z", "event": "switch", "from": null, "product": "contract-check-shop-01a28ef1-d07", "to": "1.0.0"}
+{"at": "2026-12-19T15:41:30.979Z", "event": "start", "pid": 489446, "port": 56229, "product": "contract-check-shop-01a28ef1-d07", "version": "1.1.0"}
+{"at": "2026-12-19T15:41:33.089Z", "event": "switch", "from": "1.0.0", "product": "contract-check-shop-01a28ef1-d07", "to": "1.1.0"}
+{"at": "2026-12-19T15:42:26.192Z", "event": "stop", "product": "contract-check-shop-01a28ef1-d07", "reason": "drained after 23s", "version": "1.0.0"}
+{"at": "2026-12-19T15:56:55.647Z", "event": "stop", "product": "larkspur-pantry-01a28e79-390", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T15:56:55.670Z", "event": "stop", "product": "contract-check-shop-01a28ef1-d07", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T15:57:02.972Z", "event": "start", "pid": 492162, "port": 52829, "product": "contract-check-shop-01a28ef1-d07", "version": "1.1.0"}
+{"at": "2026-12-19T16:15:58.499Z", "event": "start", "pid": 495665, "port": 48771, "product": "larkspur-pantry-01a28f08-c9e", "version": "1.0.0"}
+{"at": "2026-12-19T16:16:00.629Z", "event": "switch", "from": null, "product": "larkspur-pantry-01a28f08-c9e", "to": "1.0.0"}
+{"at": "2026-12-19T17:17:11.944Z", "event": "stop", "product": "contract-check-shop-01a28ef1-d07", "reason": "harness shutdown", "version": "1.1.0"}
+{"at": "2026-12-19T17:17:11.954Z", "event": "stop", "product": "larkspur-pantry-01a28f08-c9e", "reason": "harness shutdown", "version": "1.0.0"}

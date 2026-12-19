@@ -2,7 +2,7 @@
 
 <!-- made by tools/report.py from the records; do not edit by hand -->
 
-Source: `ledger/releases.jsonl`. 46 releases.
+Source: `ledger/releases.jsonl`. 49 releases.
 
 | Product | Version | Commit | Time (UTC) | Sim Hours run | Order | Repository | Notes |
 |---|---|---|---|---|---|---|---|
@@ -52,3 +52,6 @@ Source: `ledger/releases.jsonl`. 46 releases.
 | contract-check-shop-01a28e68-344 | 1.1.0 | `cd1d6bcc7d11d3989fc0f625f4b92b26a2df43d9` | 2026-12-19T13:12:37.894Z | 01a28e68-344d-73b4-ad10-4c460f1bcec6 | check-change-1 | local only (not pushed) | change check-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
 | larkspur-pantry-01a28e79-390 | 1.0.0 | `cedb7863ed3b5a06701496fc4fca4f2dad3cc924` | 2026-12-19T14:10:43.321Z | 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-order-1 | local only (not pushed) | generic runtime fallback; gate 3/21; 22 questions; mold v1 |
 | larkspur-pantry-01a28e79-390 | 1.1.0 | `756b83c4b6e831f34dd59b3db9ffc32914eea031` | 2026-12-19T14:27:57.975Z | 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-change-1 | local only (not pushed) | change larkspur-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
+| contract-check-shop-01a28ef1-d07 | 1.0.0 | `0b1da61220bd54fc25cd30b80f12dc65f55bde2f` | 2026-12-19T15:41:06.850Z | 01a28ef1-d073-711c-b0a1-e92c902678dc | check-order-1 | https://github.com/trp2-harness-samuel/contract-check-shop | generic runtime fallback; gate RuntimeError: build skipped: Sim Hours' contract check asks for a stub release; 22 questions; mold v1 |
+| contract-check-shop-01a28ef1-d07 | 1.1.0 | `1b3881a22e5ab620fa0ac9e126a12f2a26b45d75` | 2026-12-19T15:41:39.112Z | 01a28ef1-d073-711c-b0a1-e92c902678dc | check-change-1 | https://github.com/trp2-harness-samuel/contract-check-shop | change check-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
+| larkspur-pantry-01a28f08-c9e | 1.0.0 | `0baa068a0d014b17d96ab3d5b77b03bf681ce6a3` | 2026-12-19T16:16:05.792Z | 01a28f08-c9ea-75e5-ad41-91444f4b47cb | larkspur-order-1 | https://github.com/trp2-harness-samuel/larkspur-pantry | generic runtime fallback; gate 0/18; 55 questions; mold v1 |

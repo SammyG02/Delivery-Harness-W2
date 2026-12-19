@@ -137,6 +137,17 @@ Source: `ledger/stages.jsonl`.
 | larkspur-pantry-01a28e79-390 | gate | 1 | 77 | 0 | 0.0000 | 0.0000 |
 | larkspur-pantry-01a28e79-390 | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
 | larkspur-pantry-01a28e79-390 | switch | 1 | 2 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28ef1-d07 | analyse | 1 | 318 | 78749 | 0.0268 | 0.0395 |
+| contract-check-shop-01a28ef1-d07 | deploy | 2 | 4 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28ef1-d07 | plan | 1 | 12 | 4774 | 0.0016 | 0.0016 |
+| contract-check-shop-01a28ef1-d07 | examine | 1 | 1 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28ef1-d07 | switch | 1 | 6 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a28f08-c9e | analyse | 1 | 493 | 101406 | 0.0209 | 0.0275 |
+| larkspur-pantry-01a28f08-c9e | plan | 1 | 53 | 17222 | 0.0049 | 0.0101 |
+| larkspur-pantry-01a28f08-c9e | examine | 1 | 160 | 342163 | 0.0192 | 0.0379 |
+| larkspur-pantry-01a28f08-c9e | implement | 3 | 164 | 369194 | 0.0242 | 0.0532 |
+| larkspur-pantry-01a28f08-c9e | gate | 3 | 13 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a28f08-c9e | deploy | 1 | 2 | 0 | 0.0000 | 0.0000 |
 
 
 ## Per accepted change
@@ -169,11 +180,12 @@ Every stage of a change order, added up. Source: `ledger/stages.jsonl`, `ledger/
 | contract-check-shop-01a28d76-7f4 | check-change-1 | 3 | 25 | 3823 | 0.0010 | 0.0000 |
 | contract-check-shop-01a28e68-344 | check-change-1 | 4 | 21 | 4095 | 0.0010 | 0.0000 |
 | larkspur-pantry-01a28e79-390 | larkspur-change-1 | 4 | 21 | 4674 | 0.0011 | 0.0000 |
+| contract-check-shop-01a28ef1-d07 | check-change-1 | 4 | 21 | 4774 | 0.0016 | 0.0016 |
 
 
 ## Per delivery
 
-586 deliveries. Cost is the live app's model calls divided by its deliveries. Source: `deliveries/<run>.jsonl`, `ledger/llm-calls.jsonl`.
+829 deliveries. Cost is the live app's model calls divided by its deliveries. Source: `deliveries/<run>.jsonl`, `ledger/llm-calls.jsonl`.
 
 | Sim Hours run | Product | Deliveries | Versions that served | Median seconds | 95% within | Reference cost each | Paid each |
 |---|---|---|---|---|---|---|---|
@@ -202,6 +214,8 @@ Every stage of a change order, added up. Source: `ledger/stages.jsonl`, `ledger/
 | 01a28dec-fad6-7328-aa51-199cbc9ae615 | contract-check-shop-01a28dec-fad | 3 | 1.0.0 | 39.4 | 45.0 | 0.0026 | 0.0000 |
 | 01a28e68-344d-73b4-ad10-4c460f1bcec6 | contract-check-shop-01a28e68-344 | 3 | 1.0.0, 1.1.0 | 35.8 | 45.0 | 0.0035 | 0.0000 |
 | 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-pantry-01a28e79-390 | 261 | 1.0.0, 1.1.0 | 45.0 | 45.0 | 0.0037 | 0.0000 |
+| 01a28ef1-d073-711c-b0a1-e92c902678dc | contract-check-shop-01a28ef1-d07 | 3 | 1.0.0 | 20.9 | 23.7 | 0.0015 | 0.0024 |
+| 01a28f08-c9ea-75e5-ad41-91444f4b47cb | larkspur-pantry-01a28f08-c9e | 240 | 1.0.0 | 38.7 | 40.1 | 0.0028 | 0.0041 |
 | check-run_id | check-client-name-check-run-id | 1 | None | 0.0 | 0.0 | 0.0000 | 0.0000 |
 
 
@@ -214,3 +228,11 @@ Source: `ledger/routing.jsonl`.
 | 2026-12-16T12:55:19.316Z | plan | nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free | nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3-ultra-550b-a55b:free | planner too slow on ultra for a 2-hour Halden window | rehearsal 6 (16 Dec): ultra 181-264 s per planner call, one failure after 185 s; super-vl 50 s |
 | 2026-12-17T09:10:23.132Z | runtime | nvidia/nemotron-3.5-lightning:free, nvidia/nemotron-3-ultra-550b-a55b:free | nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3.5-lightning:free | make the pair used in every graded run the default | 16 Dec Halden runs 1-4 were started with HARNESS_MODELS_RUNTIME set to this pair |
 | 2026-12-18T16:18:37.637Z | review | nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free | z-ai/glm-5.3:free, nvidia/nemotron-3-ultra-550b-a55b:free, nvidia/nemotron-3.5-super-vl:free | second solution on a different model family from the builder and the usual check writer | ledger/llm-calls since 16 Dec: glm-5.3 45 ok of 77; gemma-4-31b 0 of 23; review ran on the builder's model |
+| 2026-12-19T15:16:22.578Z | default | nemotron-3-ultra, super-vl, lightning (free) | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b | Larkspur try 2: free models took ~15 s per step and handled far fewer tickets than arrived (7 of 42 correct); paid DeepSeek V4.1 Flash answered a ticket tool call in 2.8 s in a compatibility test | ledger/llm-calls.jsonl 14:38-14:49 (median 15 s, 17-21 calls/min); compatibility test 19 Dec 15:05 UTC |
+| 2026-12-19T15:16:22.579Z | analyse | nemotron-3-ultra, super-vl (free) | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b | Larkspur try 2: free models took ~15 s per step and handled far fewer tickets than arrived (7 of 42 correct); paid DeepSeek V4.1 Flash answered a ticket tool call in 2.8 s in a compatibility test | ledger/llm-calls.jsonl 14:38-14:49 (median 15 s, 17-21 calls/min); compatibility test 19 Dec 15:05 UTC |
+| 2026-12-19T15:16:22.579Z | plan | super-vl, ultra (free) | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b | Larkspur try 2: free models took ~15 s per step and handled far fewer tickets than arrived (7 of 42 correct); paid DeepSeek V4.1 Flash answered a ticket tool call in 2.8 s in a compatibility test | ledger/llm-calls.jsonl 14:38-14:49 (median 15 s, 17-21 calls/min); compatibility test 19 Dec 15:05 UTC |
+| 2026-12-19T15:16:22.580Z | implement | ultra, super-vl (free) | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b | Larkspur try 2: free models took ~15 s per step and handled far fewer tickets than arrived (7 of 42 correct); paid DeepSeek V4.1 Flash answered a ticket tool call in 2.8 s in a compatibility test | ledger/llm-calls.jsonl 14:38-14:49 (median 15 s, 17-21 calls/min); compatibility test 19 Dec 15:05 UTC |
+| 2026-12-19T15:16:22.580Z | runtime | super-vl, lightning (free) | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b | Larkspur try 2: free models took ~15 s per step and handled far fewer tickets than arrived (7 of 42 correct); paid DeepSeek V4.1 Flash answered a ticket tool call in 2.8 s in a compatibility test | ledger/llm-calls.jsonl 14:38-14:49 (median 15 s, 17-21 calls/min); compatibility test 19 Dec 15:05 UTC |
+| 2026-12-19T15:16:22.580Z | reader | lightning, super-vl (free) | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b | Larkspur try 2: free models took ~15 s per step and handled far fewer tickets than arrived (7 of 42 correct); paid DeepSeek V4.1 Flash answered a ticket tool call in 2.8 s in a compatibility test | ledger/llm-calls.jsonl 14:38-14:49 (median 15 s, 17-21 calls/min); compatibility test 19 Dec 15:05 UTC |
+| 2026-12-19T15:16:22.581Z | examine | super-vl, GLM-5.3, ultra (free) | openai/gpt-oss-120b, deepseek/deepseek-v4.1-flash | paid profile for Larkspur try 3; checks written and reviewed by a different family (OpenAI gpt-oss) from the builder (DeepSeek); gpt-oss answered the tool call in 2.0 s | compatibility test 19 Dec 15:05 UTC |
+| 2026-12-19T15:16:22.581Z | review | GLM-5.3, ultra, super-vl (free) | openai/gpt-oss-120b, deepseek/deepseek-v4.1-flash | paid profile for Larkspur try 3; checks written and reviewed by a different family (OpenAI gpt-oss) from the builder (DeepSeek); gpt-oss answered the tool call in 2.0 s | compatibility test 19 Dec 15:05 UTC |
