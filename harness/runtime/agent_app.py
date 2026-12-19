@@ -440,6 +440,16 @@ def _done_by_code() -> str:
         for r in rules) + "\n")
 
 
+def known_channels() -> list[str]:
+    """Team chat channels the client's people named in the mold (#accounts -> accounts), in order of appearance.
+    Larkspur try 4: 60 team chat calls failed with channel_unknown on names the agent made up."""
+    out: list[str] = []
+    for m in re.finditer(r"#([a-z0-9][a-z0-9_-]*[a-z0-9])", _mold_text().lower()):
+        if m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
 def system_prompt(virtual_now: str, clock: str = "") -> str:
     """`virtual_now` (UTC) picks the policy version; `clock` is the same moment on the client's clock, for dates."""
     return f"""You are the live app for {MOLD.get('client', 'the client')}, version {VERSION}.
@@ -488,10 +498,16 @@ deduction for a missing part, a window, a cap), decide it yourself on the custom
 
 {change_notices()}{_done_by_code()}
 MOLD (YAML):
-{_mold_text()}"""
+{_channels_line()}{_mold_text()}"""
 
 
 MOLD_CHARS = 24000
+
+
+def _channels_line() -> str:
+    ch = known_channels()
+    return (f"Team chat channels that exist (use exactly these names, without '#'; never invent one): "
+            f"{', '.join(ch)}.\n") if ch else ""
 
 
 def _mold_text() -> str:

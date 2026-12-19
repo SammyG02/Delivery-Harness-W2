@@ -54,6 +54,8 @@ def answer_budget(product_id: str, request_id: str) -> float:
 # that already has a final result (handled or rejected; same kind and same payload) gets that result at once.
 FINAL = ("handled", "rejected")
 _cases: dict[str, str] = {}   # request_id -> its case key, until a late result is stored
+_case_req: dict[str, str] = {}   # case key -> the first request id that carried it
+_tasks: dict[str, tuple[asyncio.Task, str]] = {}   # request id -> (its app request, version), while it runs
 
 
 def _case_key(product_id: str, kind: str, payload: dict[str, Any] | None) -> str | None:
@@ -121,8 +123,26 @@ async def deliver(product_id: str, request_id: str, kind: str, virtual_now: str,
         store.put_delivery(key, product_id, request_id, res, res.get("served_by_version"))
         _log(product_id, request_id, kind, virtual_now, res, 0.0, repeat=True)
         return res
+    # Larkspur try 4 (consistency 5 of 12): the original copy of this case is still being worked: wait for its
+    # result within this copy's own deadline, instead of starting it again and answering "deferred"
+    orig = _case_req.get(ckey) if ckey else None
+    running = _tasks.get(orig) if orig and orig != request_id else None
+    if running is not None and not running[0].done():
+        try:
+            out = await asyncio.wait_for(asyncio.shield(running[0]), timeout=answer_budget(product_id, request_id))
+            st = out.get("status") if isinstance(out, dict) and out.get("status") in ("handled", "deferred", "rejected") else "deferred"
+            res = {"request_id": request_id, "status": st, "served_by_version": running[1],
+                   "summary": f"same case as an earlier delivery; its result: {(out or {}).get('summary', '')}"[:2000]}
+        except (asyncio.TimeoutError, Exception):   # noqa: BLE001 - the original goes on; this copy is answered now
+            res = {"request_id": request_id, "status": "deferred", "served_by_version": running[1],
+                   "summary": "same case as an earlier delivery, still being worked; it will be finished once"}
+        if res["status"] in FINAL:
+            store.put_delivery(key, product_id, request_id, res, res.get("served_by_version"))
+        _log(product_id, request_id, kind, virtual_now, res, 0.0, repeat=True)
+        return res
     if ckey:
         _cases[request_id] = ckey
+        _case_req.setdefault(ckey, request_id)
 
     _payloads[request_id] = payload
     fut: asyncio.Future = asyncio.get_running_loop().create_future()
@@ -170,6 +190,8 @@ async def _forward(product_id: str, request_id: str, kind: str, virtual_now: str
     body = {"request_id": request_id, "kind": kind, "virtual_now": virtual_now, "payload": payload}
     deploy.inflight[(product_id, version)] = deploy.inflight.get((product_id, version), 0) + 1
     task = asyncio.get_running_loop().create_task(_post(v["port"], body))
+    _tasks[request_id] = (task, version)
+    task.add_done_callback(lambda _t: _tasks.pop(request_id, None))
     try:
         app_res = await asyncio.wait_for(asyncio.shield(task), timeout=budget)
         status = app_res.get("status") if app_res.get("status") in ("handled", "deferred", "rejected") else "handled"

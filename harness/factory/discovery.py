@@ -24,12 +24,15 @@ ASK_RETRY_WAIT_S = 10.0
 # A new product's interview keeps going to at least MIN_QUESTIONS even if the planner says "done", with up to
 # MAX_NUDGES reminders to go through every rule for defaults, exceptions and exact numbers (Larkspur try 2: done
 # after 22 questions, 4 of 7 hidden requirements found).
+UNWRITTEN = ("4. For each rule in the brief or the policy pages, ask its owner once, plainly, whether anything about it "
+             "is not written down: an exception, a default when the customer leaves something out, or a case they always "
+             "handle differently.")
 MIN_QUESTIONS = int(config.env("HARNESS_MIN_QUESTIONS", "30"))
 MAX_NUDGES = 2
 NUDGE = ("\nNot done yet: go through every rule and policy page once more and ask its owner plainly about (1) the "
          "defaults when the customer names no remedy or leaves out a fact, (2) any exception or case they always "
          "handle differently, (3) any exact number, limit or time not yet given. Use different key words from the "
-         "questions already asked, or ask another person.")
+         "questions already asked, or ask another person. Ask what is not written down in the policy pages.")
 MAX_QUESTIONS = min(58, int(config.env("HARNESS_MAX_QUESTIONS", "55")))
 BATCH = 6                      # questions per adaptive round: each round sees every answer so far
 MAX_ROUNDS = 12
@@ -406,6 +409,7 @@ Plan the next {ask_n} questions. Priorities:
    limit, fee, exception, approval or hand-off without full detail.
 2. Then checklist items nobody has answered yet; make sure every person is asked about their own area.
 3. Never repeat a question already asked. One topic per question, under 400 characters, to the person who owns it.
+{UNWRITTEN}
 Set "done" to true only if nothing important is left to learn.{nudge}
 Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first else ''}"questions": [{{"persona_id": "...", "question": "..."}}], "done": false}}"""
         out = await _plan_round_retrying(prompt, product_id)
