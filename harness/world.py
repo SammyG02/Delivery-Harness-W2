@@ -44,6 +44,16 @@ def describe_error(e: BaseException) -> str:
     return "; ".join(leaves)
 
 
+def _without_channel_hash(args: dict[str, Any] | None, e: "WorldError") -> dict[str, Any] | None:
+    """The same arguments with '#' taken off the channel, when the world refused the channel and it began with '#'.
+    19 Dec, a friend's Larkspur run: team chat takes "accounts", and "#accounts" fails with channel_unknown. People
+    write channels with '#', so an app may pass one on. Nothing moved (the call was refused), so the same key is safe."""
+    ch = (args or {}).get("channel")
+    if e.transient or not isinstance(ch, str) or not ch.strip().startswith("#") or "channel" not in e.message.lower():
+        return None
+    return {**(args or {}), "channel": ch.strip().lstrip("#")}
+
+
 class WorldError(Exception):
     def __init__(self, tool: str, message: str, transient: bool = False):
         super().__init__(f"{tool}: {message}")
@@ -112,6 +122,17 @@ class World:
 
     async def call(self, tool: str, args: dict[str, Any] | None = None, *, retries: int = 4,
                    context: dict[str, Any] | None = None) -> Any:
+        """Call a world tool; a channel refused because it was written with '#' is tried once without it."""
+        try:
+            return await self._call(tool, args, retries=retries, context=context)
+        except WorldError as e:
+            plain = _without_channel_hash(args, e)
+            if plain is None:
+                raise
+            return await self._call(tool, plain, retries=retries, context=context)
+
+    async def _call(self, tool: str, args: dict[str, Any] | None = None, *, retries: int = 4,
+                    context: dict[str, Any] | None = None) -> Any:
         """Call a world tool. Transient errors (503 and the like) are retried with backoff.
         Safe to retry because every call that changes something carries a fixed idempotency_key."""
         args = normalize_args(args)

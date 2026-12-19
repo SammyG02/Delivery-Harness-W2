@@ -5,6 +5,7 @@ and decision carries its source (who said it) or is marked as a default with a r
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import re
@@ -16,6 +17,10 @@ from harness.core import config, records
 from harness.world import World, WorldError
 
 # Limits (the world allows "up to 60 questions per order", each up to 500 characters; brief line 86).
+# A question that fails for a temporary reason (Sim Hours 502s, timeouts) is tried again for up to ASK_RETRY_S
+# before it is logged unanswered (19 Dec: a friend's change interview got 5 answers in a 7-minute 502 window).
+ASK_RETRY_S = float(config.env("HARNESS_ASK_RETRY_S", "90"))
+ASK_RETRY_WAIT_S = 10.0
 MAX_QUESTIONS = min(58, int(config.env("HARNESS_MAX_QUESTIONS", "55")))
 BATCH = 6                      # questions per adaptive round: each round sees every answer so far
 MAX_ROUNDS = 12
@@ -55,12 +60,17 @@ class Conversation:
 
     async def ask(self, persona_id: str, question: str, round_no: int) -> str:
         question = question.strip()[:500]
-        try:
-            res = await self.world.call("ask_person", {"persona_id": persona_id, "question": question})
-            answer = _reply_text(res)
-            error = None
-        except WorldError as e:
-            answer, error = "", e.message
+        give_up = time.monotonic() + ASK_RETRY_S
+        while True:
+            try:
+                res = await self.world.call("ask_person", {"persona_id": persona_id, "question": question})
+                answer, error = _reply_text(res), None
+                break
+            except WorldError as e:
+                answer, error = "", e.message
+                if not e.transient or time.monotonic() + ASK_RETRY_WAIT_S > give_up:
+                    break
+                await asyncio.sleep(ASK_RETRY_WAIT_S)
         entry = {"at": records.now_iso(), "order_id": self.order_id, "round": round_no,
                  "persona_id": persona_id, "question": question, "answer": answer, "error": error}
         self.log.append(entry)
@@ -155,9 +165,11 @@ def accept(proposed: list[Any], conv: "Conversation", ids: set[str], limit: int,
            ) -> list[dict[str, str]]:
     """Keep only valid, new questions within the limits (enforced in code, not left to the model)."""
     # a repeat is the same question to the same person (asking two people the same thing is a valid cross-check)
-    seen = {(e["persona_id"], _norm(e["question"] or "")) for e in conv.log}
-    per = {pid: sum(1 for e in conv.log if e["persona_id"] == pid) for pid in ids}
-    words = {pid: [_words(e["question"] or "") for e in conv.log if e["persona_id"] == pid] for pid in ids}
+    # a question that failed (Sim Hours error, no answer) neither blocks asking it again nor uses up the person's cap
+    asked = [e for e in conv.log if not (e.get("error") and not e.get("answer"))]
+    seen = {(e["persona_id"], _norm(e["question"] or "")) for e in asked}
+    per = {pid: sum(1 for e in asked if e["persona_id"] == pid) for pid in ids}
+    words = {pid: [_words(e["question"] or "") for e in asked if e["persona_id"] == pid] for pid in ids}
     stale = _stale_people(conv)
     out: list[dict[str, str]] = []
     for q in proposed:
