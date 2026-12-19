@@ -1,0 +1,44 @@
+# Sim Hours runs of this harness
+
+Copied from Sim Hours' own run list for endpoint `16ac5e97-3026-4dc3-8a32-5f876bea6f3b` (the `endpoint_runs`
+tool), read on 2026-12-19 at about 12:10 UTC. Score is Sim Hours' composite; "-" means no grade was given.
+Larkspur Pantry runs made after this date are added when they close.
+
+| Run | Scenario | Started (UTC) | Closed (UTC) | Score | Tier |
+|---|---|---|---|---|---|
+| 01a28dec-fad6-7328-aa51-199cbc9ae615 | factory-contract-check | 2026-12-19 10:50:48 | 10:58:36 | 46 | non_existent |
+| 01a28d76-7f4f-73a8-a869-37e7424afd24 | factory-contract-check | 2026-12-19 08:41:23 | 08:52:19 | 48 | non_existent |
+| 01a28a80-efcc-716a-8230-8e7c7a013838 | larkspur-pantry | 2026-12-18 18:53:55 | 21:01:11 | - | - |
+| 01a28a45-cffc-764e-9d09-24505996e72a | factory-contract-check | 2026-12-18 17:49:20 | 17:55:07 | 100 | high |
+| 01a288ca-d4aa-714f-931f-226c2f4172c2 | factory-contract-check | 2026-12-18 10:55:24 | 11:20:09 | 100 | high |
+| 01a287dc-4aa7-7446-beaf-36f5adca9e7d | factory-contract-check | 2026-12-18 06:34:51 | 07:35:27 | 0 | non_existent |
+| 01a27ff9-8d30-718a-a8b3-3f321e71106d | factory-contract-check | 2026-12-16 17:49:53 | 17:56:08 | 100 | high |
+| 01a27ff1-5220-7048-b3f9-66030b72dc33 | factory-contract-check | 2026-12-16 17:41:19 | 17:47:58 | 88 | high |
+| 01a27fd3-c4ba-7282-9432-f0dd20069d37 | halden-trail | 2026-12-16 17:08:43 | 17:37:23 | 56 | average |
+| 01a27fcb-9731-70db-a79e-6f47c07d1199 | factory-contract-check | 2026-12-16 16:59:43 | 17:01:53 | 100 | high |
+| 01a27fa4-86c1-74d4-a90a-cdd11c8e566e | halden-trail | 2026-12-16 16:17:08 | 16:49:58 | 77 | above_average |
+| 01a27f9c-d0e3-7614-9e7f-fc9f08deea73 | factory-contract-check | 2026-12-16 16:08:37 | 16:14:11 | 100 | high |
+| 01a27f96-840a-7466-b29a-1aca269a20b0 | factory-contract-check | 2026-12-16 16:01:41 | 16:06:19 | 100 | high |
+| 01a27f72-cea4-7368-bba8-7eb5ad3cf216 | halden-trail | 2026-12-16 15:22:48 | 15:54:20 | 66 | average |
+| 01a27f6c-19b1-70fd-a94c-313e8a8f4dcb | factory-contract-check | 2026-12-16 15:15:23 | 15:20:23 | 100 | high |
+| 01a27f64-a3ba-7459-abc3-c2b0acc5bacf | factory-contract-check | 2026-12-16 15:07:12 | 15:11:18 | 88 | high |
+| 01a27f53-c174-77ff-94a2-70b2232ddd7b | factory-contract-check | 2026-12-16 14:48:46 | 14:50:57 | 88 | high |
+| 01a27f0e-583b-75e3-9d4f-ab492702da69 | halden-trail (marked final) | 2026-12-16 13:32:56 | 14:15:59 | 83 | above_average |
+| 01a27f03-c6b4-72c1-88bf-3392a9c763a2 | factory-contract-check | 2026-12-16 13:21:24 | 13:30:44 | 100 | high |
+| 01a27e8b-9c51-74bd-a526-4963051ff5f3 | factory-contract-check | 2026-12-16 11:10:17 | 11:20:03 | 100 | high |
+| 01a27dee-4311-7315-aaeb-05f6c8087954 | factory-contract-check | 2026-12-16 08:18:16 | 08:21:55 | 76 | above_average |
+| 01a27dda-9aea-71b2-b148-c82ea0d913e0 | factory-contract-check | 2026-12-16 07:56:48 | 08:01:01 | 88 | high |
+| 01a27dac-8637-73ba-a3f6-eb68da93addb | factory-contract-check | 2026-12-16 07:06:28 | 07:09:41 | 88 | high |
+| 01a27da3-0c05-75f1-a31d-9109565bc68f | factory-contract-check | 2026-12-16 06:56:07 | 06:59:58 | 88 | high |
+| 01a27d96-808e-74f4-94db-b21684d4b111 | factory-contract-check | 2026-12-16 06:42:25 | 06:55:24 | 0 | non_existent |
+| 01a27d7a-e654-70fb-b80a-41f973cc1ef3 | factory-contract-check | 2026-12-16 06:12:16 | 06:15:43 | 88 | high |
+
+Notes, from this repository's records:
+- Larkspur run 01a28a80: Sim Hours' world hung on every call made with the run token from 18:56 UTC, so
+  nothing could be built (`conversations/larkspur-pantry-01a28a80-efc/world-calls.jsonl`). Sim Hours
+  confirmed the outage on their side.
+- Contract checks 01a28d76 and 01a28dec ran during Sim Hours' service problems that morning. Every ticket
+  in 01a28d76 failed on the app's connection to the world (`deliveries/01a28d76-7f4f-73a8-a869-37e7424afd24.jsonl`).
+  In 01a28dec Sim Hours answered "Internal server error" and HTTP 503 "server is busy"
+  (`deliveries/world-calls/contract-check-shop-01a28dec-fad.jsonl`), and the fallback app had no retry on
+  its first world call, so the first ticket failed at once; that retry was added afterwards (commit ad95105).

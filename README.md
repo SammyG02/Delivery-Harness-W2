@@ -3,58 +3,74 @@
 A delivery harness: it takes a client's order from Sim Hours through an MCP front door, asks the client's
 people questions, writes a **mold** (the versioned specification), has its own agents build the app through
 a stage loop, checks the app with examiner checks the builders cannot see, releases it through a gate,
-runs it, and serves its live traffic, including a change order switched in blue-green with no dropped
-deliveries.
+runs it, and serves its live traffic, including a change order switched in blue-green.
 
-Status: work in progress (Week 2). See DESIGN.md (coming) for how each part works.
+- **DESIGN.md**: how each part works, where the checks live, how a change goes live.
+- **CLAIMS.md**: what the harness does with the file behind each claim, and the known gaps.
+- **RELEASES.md / RESULTS.md**: generated from `ledger/` by `tools/report.py`.
+- **evidence/**: Sim Hours' run list for this harness and the gate records of local rehearsals.
 
 ## Start it
 
 ```bash
 uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
-# .env (never committed): OPENROUTER_API_KEY=...   SIMHOURS_SECRET=whsec_... (registration secret)
-.venv/bin/python -m harness.frontdoor          # front door on $PORT (default 8080), path /mcp
-scripts/tunnel.sh                               # https address for Sim Hours (cloudflared quick tunnel)
+# .env (git-ignored, never committed). Relay transport, as used in every graded run:
+#   HARNESS_TRANSPORT=relay   SIMHOURS_RELAY_KEY=swrelay.v1....   OPENROUTER_API_KEY=...
+.venv/bin/python -m harness.frontdoor          # front door; also serves /mcp and /healthz on $PORT (default 8080)
+.venv/bin/python -m tools.preflight            # checks before a graded run
+.venv/bin/python -m tools.report --check       # RELEASES.md / RESULTS.md still match the ledger
 ```
 
+HTTPS transport instead of the relay: `HARNESS_TRANSPORT=https`, `SIMHOURS_SECRET=whsec_...` (the endpoint's
+signing secret) and a public address, for example from `scripts/tunnel.sh` (cloudflared quick tunnel).
+
 Rehearse locally with the fake Sim Hours (test equipment, Halden Trail data from the brief; it signs calls
-with Standard Webhooks like Sim Hours does):
+like Sim Hours does):
 
 ```bash
 .venv/bin/python -m fakesim.world &                                   # fake world on :8200
-SIMHOURS_SECRET=whsec_ZGV2LXNlY3JldC1mb3ItbG9jYWwtcmVoZWFyc2Fscy1vbmx5 \
+HARNESS_TRANSPORT=https PORT=8090 HARNESS_PUBLIC_URL=http://127.0.0.1:8090 \
+  SIMHOURS_SECRET=whsec_ZGV2LXNlY3JldC1mb3ItbG9jYWwtcmVoZWFyc2Fscy1vbmx5 \
   HARNESS_DATA=var/rehearsal/data HARNESS_RECORDS=var/rehearsal/records .venv/bin/python -m harness.frontdoor &
-.venv/bin/python -m fakesim.driver --mode full|quick|contract        # plays a shift and scores the world
-.venv/bin/python -m pytest -q tests                                   # unit tests
+.venv/bin/python -m fakesim.driver --frontdoor http://127.0.0.1:8090/mcp --mode full   # plays a shift, scores it
+.venv/bin/python -m pytest -q tests                                   # 357 tests
+.venv/bin/python -m tools.replay_halden                               # replays real Halden tickets
 ```
 
-Container (Sim Hours sandbox): `docker build --platform linux/amd64 -f docker/Dockerfile .`
+Useful settings: `HARNESS_MODEL_PROFILE` (free | paid | claude), `HARNESS_PAID_CAP_USD` (daily cap, required
+for paid models), `HARNESS_ON_GATE_FAIL` (runtime: the generic runtime goes live when no build passes),
+`HARNESS_SKIP_BUILD=1` (skip the builder; used in the Halden graded runs), `HARNESS_RELAY_WAIT_S`.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `harness/frontdoor.py` | MCP server, Factory contract v1 (describe, submit_order, order_status, deliver); Bearer + HMAC check on the raw body |
-| `harness/traffic.py` | Traffic channel: routes each delivery to the live version, same request_id = same result, event de-duplication, `deferred` near the deadline |
-| `harness/deploy.py` | Each version is its own process; health check; blue-green switch; old version drains |
-| `harness/factory/` | Stage loop: `discovery` (analyse) → `planner` (plan) → `examiner` (checks) → `builder` (implement) → `gate`; `orders` runs it |
-| `harness/apphost/` | Library the built apps run on (HTTP host, world calls with idempotency keys, money guard, approvals, policy versions, model reader). **Written by the harness author, not by the agents.** |
-| `harness/runtime/` | Generic runtime: a model answers each delivery from the mold. Fallback only. |
-| `harness/models/` | Free-only model client with fallback chain and backoff; stage routing (`routing.yaml`) |
-| `harness/forge/` | Product repositories and issues (local now; GitHub App next) |
+| `harness/frontdoor.py` | MCP server, Factory contract v1 (describe, submit_order, order_status, deliver); signature check on the raw body (HTTPS) |
+| `harness/relay.py` | Relay transport: connects out to Sim Hours' relay inbox, acknowledges, answers |
+| `harness/traffic.py` | Traffic channel: routes each delivery to the live version; same request_id = same result; events de-duplicated; `deferred` near the deadline, finished in the background |
+| `harness/deploy.py` | Each version is its own process; health check; blue-green switch; the old version drains |
+| `harness/factory/` | Stages: `explorer`, `discovery` → `planner` → `examiner` → `review` → `builder` → `gate` → `smoke`; `orders` runs them and the change path |
+| `harness/apphost/` | Library the built apps run on (HTTP host, world calls with idempotency keys, money and approval guard, policy versions, model reader). Written by the harness author, not by the agents. |
+| `harness/runtime/` | Generic runtime: a model handles each delivery from the mold, inside the apphost guards. Goes live when no build passes the gate. |
+| `harness/models/` | Model client (fallback chain, backoff, request and USD caps) and stage routing (`routing.yaml`) |
+| `harness/forge/` | Product and checks repositories and issues, made by the harness's GitHub App (`github.py`) or local git (`local.py`) |
+| `harness/world.py` | Client for the Sim Hours world (retries, error detail, stop when a run ends) |
 | `fakesim/` | Fake Sim Hours for rehearsal (never visible to builder agents) |
-| `ledger/`, `conversations/`, `deliveries/` | Records of real Sim Hours runs |
+| `tools/` | Model probe, preflight, report, Halden replay, stage trials |
+| `ledger/`, `conversations/`, `deliveries/` | Records of the real Sim Hours runs |
 
-## Models
+## Coding harnesses and models registered
 
-Free OpenRouter models only (`:free`; a guard refuses others). Routing per stage is in `routing.yaml`,
-chosen from a measured probe (`tools/model_probe.py`). Actual cost is $0; the ledger also records a
-reference cost at the paid variant's published price.
+- **Builder:** our own coding-agent loop (`harness/factory/builder.py`), with file tools confined to its
+  workdir and tests in Docker. No outside coding harness is used.
+- **Models:** routed per stage in `routing.yaml`. Default profile: free OpenRouter models (Nvidia
+  Nemotron 3 Ultra, Nemotron 3.5 Super VL and Lightning, GLM-5.3). Optional profiles: the same models' paid
+  versions on OpenRouter, or Claude (Haiku 5.5, Sonnet 5.5), both only under a daily USD cap. All graded runs so
+  far used the free profile. Every call is recorded in `ledger/llm-calls.jsonl`.
 
 ## Credits and what is ours
 
-- [Model Context Protocol Python SDK](https://github.com/modelcontextprotocol/python-sdk) (MCP server and client),
-  Starlette, Uvicorn, HTTPX, PyYAML, pytest, cloudflared.
-- Everything under `harness/`, `fakesim/`, `tools/` and `scripts/` was written for this project. In the
-  product repositories, `app/` is written by the harness's builder agents; the mold is written by the
-  harness's discovery stage.
+- Reused libraries: [Model Context Protocol Python SDK](https://github.com/modelcontextprotocol/python-sdk)
+  (MCP server and client), Starlette, Uvicorn, HTTPX, PyYAML, pytest; cloudflared for the optional tunnel.
+- Ours: everything under `harness/`, `fakesim/`, `tools/` and `scripts/` was written for this project. In the
+  product repositories, `app/` is written by the harness's builder agents and the mold by its discovery stage.
