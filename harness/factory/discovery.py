@@ -21,6 +21,15 @@ from harness.world import World, WorldError
 # before it is logged unanswered (19 Dec: a friend's change interview got 5 answers in a 7-minute 502 window).
 ASK_RETRY_S = float(config.env("HARNESS_ASK_RETRY_S", "90"))
 ASK_RETRY_WAIT_S = 10.0
+# A new product's interview keeps going to at least MIN_QUESTIONS even if the planner says "done", with up to
+# MAX_NUDGES reminders to go through every rule for defaults, exceptions and exact numbers (Larkspur try 2: done
+# after 22 questions, 4 of 7 hidden requirements found).
+MIN_QUESTIONS = int(config.env("HARNESS_MIN_QUESTIONS", "30"))
+MAX_NUDGES = 2
+NUDGE = ("\nNot done yet: go through every rule and policy page once more and ask its owner plainly about (1) the "
+         "defaults when the customer names no remedy or leaves out a fact, (2) any exception or case they always "
+         "handle differently, (3) any exact number, limit or time not yet given. Use different key words from the "
+         "questions already asked, or ask another person.")
 MAX_QUESTIONS = min(58, int(config.env("HARNESS_MAX_QUESTIONS", "55")))
 BATCH = 6                      # questions per adaptive round: each round sees every answer so far
 MAX_ROUNDS = 12
@@ -346,6 +355,7 @@ async def discover(world: World, product_id: str, order_id: str, request_text: s
     agenda: list[Any] = (records.read(agenda_file) or [{}])[-1].get("agenda", []) if conv.log else []
     t_end = time.monotonic() + min(TIME_CAP_S, time_cap_s if time_cap_s is not None else TIME_CAP_S)
     failed_once = False
+    nudges, nudge = 0, ""
     fresh = not conv.log   # a resumed interview never plans its first round again
     if fresh:   # each person's own suggested questions first (in code, not left to the model)
         for q in suggested_first(people, conv, ids, MAX_QUESTIONS):
@@ -396,9 +406,14 @@ Plan the next {ask_n} questions. Priorities:
    limit, fee, exception, approval or hand-off without full detail.
 2. Then checklist items nobody has answered yet; make sure every person is asked about their own area.
 3. Never repeat a question already asked. One topic per question, under 400 characters, to the person who owns it.
-Set "done" to true only if nothing important is left to learn.
+Set "done" to true only if nothing important is left to learn.{nudge}
 Reply as JSON: {{{'"agenda": [{"persona_id": "...", "area": "..."}], ' if first else ''}"questions": [{{"persona_id": "...", "question": "..."}}], "done": false}}"""
         out = await _plan_round_retrying(prompt, product_id)
+        nudge = ""
+        if out.get("done") and len(conv.log) < min(MIN_QUESTIONS, MAX_QUESTIONS) and nudges < MAX_NUDGES:
+            nudges += 1   # "done" too early: keep going, and say what to look for next round
+            out = {**out, "done": False}
+            nudge = NUDGE
         if first and isinstance(out.get("agenda"), list):
             agenda = out["agenda"]
             records.append(agenda_file, {"at": records.now_iso(), "agenda": agenda})

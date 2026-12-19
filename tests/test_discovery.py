@@ -28,6 +28,7 @@ def _loop_only(monkeypatch):
     """These tests check the planning loop; the topics opener (asked before it) has its own test."""
     from harness.factory import discovery as _d
     monkeypatch.setattr(_d, "ASK_TOPICS", False)
+    monkeypatch.setattr(_d, "MIN_QUESTIONS", 0)   # the minimum-question floor has its own tests
 
 def script(monkeypatch, rounds, prompts=None):
     """Scripted model: one reply per planning call, then a mold."""
