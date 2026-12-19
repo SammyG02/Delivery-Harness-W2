@@ -71,7 +71,7 @@ def test_paid_models_get_paid_limits_and_free_keeps_the_free_ones(monkeypatch):
         assert m.default_endpoint().rpm == 18 and m.SLOW_FAILURE_COOLDOWN_S == 600 and m.UPSTREAM_COOLDOWN_S == 300
         monkeypatch.setenv("HARNESS_MODEL_PROFILE", "paid")
         m = importlib.reload(llm)
-        assert m.default_endpoint().rpm == 120 and m.SLOW_FAILURE_COOLDOWN_S == 120 and m.UPSTREAM_COOLDOWN_S == 60
+        assert m.default_endpoint().rpm == 200 and m.SLOW_FAILURE_COOLDOWN_S == 120 and m.UPSTREAM_COOLDOWN_S == 60
         monkeypatch.setenv("HARNESS_RPM", "33")        # an explicit setting still wins
         assert importlib.reload(llm).default_endpoint().rpm == 33
     finally:

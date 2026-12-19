@@ -241,7 +241,7 @@ def default_endpoint() -> Endpoint:
                         config.env("ANTHROPIC_API_KEY"), free_only=False, rpm=int(config.env("HARNESS_RPM", "40")))
     return Endpoint("openrouter", OPENROUTER_BASE, config.env("OPENROUTER_API_KEY"),
                     free_only=config.env("HARNESS_FREE_ONLY", "1") == "1",
-                    rpm=int(config.env("HARNESS_RPM", _default("18", "120"))))
+                    rpm=int(config.env("HARNESS_RPM", _default("18", "200"))))
 
 
 def chain() -> list[str]:
