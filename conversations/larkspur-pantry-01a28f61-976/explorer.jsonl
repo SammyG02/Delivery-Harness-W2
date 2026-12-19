@@ -1,0 +1,17 @@
+{"at": "2026-12-19T17:38:07.877Z", "chars": 2069, "event": "brief", "sources": ["## view.scenario", "## tool policy_list", "## policy_read(allergens)", "## policy_read(changes)"]}
+{"at": "2026-12-19T17:44:50.077Z", "chars": 2069, "event": "brief", "sources": ["## view.scenario", "## tool policy_list", "## policy_read(allergens)", "## policy_read(changes)"]}
+{"args": {}, "at": "2026-12-19T17:49:55.016Z", "error": null, "event": "sample", "ok": true, "tool": "kitchen_get_cutoffs"}
+{"args": {}, "at": "2026-12-19T17:49:56.664Z", "error": null, "event": "sample", "ok": true, "tool": "policy_list"}
+{"at": "2026-12-19T17:50:17.407Z", "calls": [{"args": {"page_id": "allergens"}, "tool": "policy_read"}, {"args": {"page_id": "changes"}, "tool": "policy_read"}, {"args": {"query": "refund"}, "tool": "helpdesk_search"}, {"args": {"query": "allergens"}, "tool": "helpdesk_search"}], "event": "proposed", "round": 0}
+{"args": {"page_id": "allergens"}, "at": "2026-12-19T17:50:19.118Z", "error": null, "event": "sample", "ok": true, "tool": "policy_read"}
+{"args": {"page_id": "changes"}, "at": "2026-12-19T17:50:19.118Z", "event": "skipped", "tool": "policy_read", "why": "already sampled"}
+{"args": {"query": "refund"}, "at": "2026-12-19T17:50:20.930Z", "error": null, "event": "sample", "ok": true, "tool": "helpdesk_search"}
+{"args": {"query": "allergens"}, "at": "2026-12-19T17:50:20.930Z", "event": "skipped", "tool": "helpdesk_search", "why": "already sampled"}
+{"at": "2026-12-19T17:50:28.054Z", "calls": [{"args": {"ticket_id": "allergens"}, "tool": "helpdesk_get_ticket"}, {"args": {"order_id": "larkspur-pantry"}, "tool": "orders_get"}, {"args": {"subscription_id": "larkspur-pantry"}, "tool": "orders_get_subscription"}, {"args": {"customer": "Róisín"}, "tool": "orders_search"}, {"args": {"order_id": "larkspur-pantry"}, "tool": "payments_get"}, {"args": {"approval_id": "changes"}, "tool": "teamchat_get_approval"}], "event": "proposed", "round": 1}
+{"args": {"ticket_id": "allergens"}, "at": "2026-12-19T17:50:29.572Z", "error": "ticket_unknown", "event": "sample", "ok": false, "tool": "helpdesk_get_ticket"}
+{"args": {"order_id": "larkspur-pantry"}, "at": "2026-12-19T17:50:30.881Z", "error": "order_unknown", "event": "sample", "ok": false, "tool": "orders_get"}
+{"args": {"subscription_id": "larkspur-pantry"}, "at": "2026-12-19T17:50:32.571Z", "error": "subscription_unknown", "event": "sample", "ok": false, "tool": "orders_get_subscription"}
+{"args": {"customer": "Róisín"}, "at": "2026-12-19T17:50:34.457Z", "error": null, "event": "sample", "ok": true, "tool": "orders_search"}
+{"args": {"order_id": "larkspur-pantry"}, "at": "2026-12-19T17:50:35.652Z", "error": "order_unknown", "event": "sample", "ok": false, "tool": "payments_get"}
+{"args": {"approval_id": "changes"}, "at": "2026-12-19T17:50:38.612Z", "error": "approval_unknown", "event": "sample", "ok": false, "tool": "teamchat_get_approval"}
+{"at": "2026-12-19T17:50:38.612Z", "event": "samples_done", "read_only_tools": ["helpdesk_get_ticket", "helpdesk_search", "kitchen_get_cutoffs", "orders_get", "orders_get_subscription", "orders_search", "payments_get", "policy_list", "policy_read", "teamchat_get_approval"], "tools_sampled": ["helpdesk_search", "kitchen_get_cutoffs", "orders_search", "policy_list", "policy_read"], "world_calls": 10}

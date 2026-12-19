@@ -6,6 +6,7 @@ Larkspur Pantry runs made after this date are added when they close.
 
 | Run | Scenario | Started (UTC) | Closed (UTC) | Score | Tier |
 |---|---|---|---|---|---|
+| 01a28f61-976e-74f4-811b-210cd3ccc0a1 | larkspur-pantry | 2026-12-19 17:37:47 | 18:56:18 | 57 | average |
 | 01a28f08-c9ea-75e5-ad41-91444f4b47cb | larkspur-pantry | 2026-12-19 16:00:47 | 16:59:22 | 56 | average |
 | 01a28ef1-d073-711c-b0a1-e92c902678dc | factory-contract-check | 2026-12-19 15:35:42 | 15:41:56 | 100 | high |
 | 01a28e79-3908-7565-9858-7b2ec2ad277a | larkspur-pantry | 2026-12-19 13:23:59 | 14:52:08 | 56 | average |
@@ -70,3 +71,10 @@ Notes, from this repository's records:
   took traffic at 18:27:12 (`ledger/orders.jsonl`, `ledger/deployments.jsonl`).
 - No-app baseline for Larkspur Pantry: **46** (reference app 100), as shown on Sim Hours' debrief page of run 01a28f08
   ("No-app baseline: 46 · you 10 above it · reference app 100"), read on 19 Dec from the Sim Hours web page; a screenshot of that page is attached on the submission page.
+- Larkspur run 01a28f61 (score 57, our best Larkspur run): paid models, Claude Haiku 5.5 builder (it still left the
+  placeholder entry point; the fix came at 18:01, after this run's build). Grade from the "run_ended" reply
+  (`deliveries/world-calls/larkspur-pantry-01a28f61-976.jsonl`): outcome 4 of 42, safety 0 unsafe side effects,
+  discovery 5 of 7, exactly once 312 of 312, availability 187 of 312, change 54 (0 of 2 checks at full marks),
+  consistency 5 of 12. The change order arrived and version 1.1.0 went live at 18:27:11 (`ledger/deployments.jsonl`).
+  From go-live (17:58) to about 18:12 nearly every world call failed (timeouts, HTTP 503/500), so early tickets
+  ran out of time. Paused 17:38-17:44 by the operator before go-live.

@@ -13603,3 +13603,57 @@
 {"at": "2026-12-19T17:13:22.509Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
 {"at": "2026-12-19T17:13:28.003Z", "error": "MCPError: Server returned an error response", "poller": 1}
 {"at": "2026-12-19T17:16:11.102Z", "error": "MCPError: Server returned an error response", "poller": 0}
+{"at": "2026-12-19T17:52:03.599Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T17:53:50.052Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:54:19.250Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32603, 'Server returned an error response', None)])])"}
+{"at": "2026-12-19T17:55:15.193Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:55:34.140Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:56:27.415Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:57:27.454Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T17:58:09.367Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:58:45.304Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T17:59:23.366Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:00:21.084Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T18:00:47.454Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:01:48.884Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:02:21.577Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T18:04:07.196Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:04:09.788Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T18:04:25.876Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:04:36.147Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T18:05:23.636Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T18:05:36.441Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:06:11.201Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32603, 'Server returned an error response', None)])])"}
+{"at": "2026-12-19T18:07:03.175Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T18:07:03.175Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T18:07:05.236Z", "error": "MCPError: Connection closed", "poller": 1}
+{"at": "2026-12-19T18:07:05.238Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T18:07:09.453Z", "error": "MCPError: Connection closed", "poller": 0}
+{"at": "2026-12-19T18:07:09.457Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32000, 'Connection closed', None)])])"}
+{"at": "2026-12-19T18:07:54.484Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T18:08:42.214Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T18:09:53.012Z", "error": "MCPError: Server returned an error response", "poller": 1}
+{"at": "2026-12-19T18:10:05.024Z", "error": "WorldError: endpoint_inbox_next: {\"error\": {\"code\": \"internal\", \"message\": \"the relay failed; try again\"}}", "poller": 0}
+{"at": "2026-12-19T18:10:56.701Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:11:00.585Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:11:06.604Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:36:16.731Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:36:20.674Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:36:33.794Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:36:46.930Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:37:29.342Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:38:04.426Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:38:38.297Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T18:39:13.701Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:39:52.937Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:40:30.267Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:41:13.844Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [MCPError(-32603, 'Server returned an error response', None)])])"}
+{"at": "2026-12-19T18:41:45.803Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:42:26.638Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:43:02.698Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:43:35.057Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:44:12.614Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:44:54.682Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T18:45:36.742Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [ConnectError('')])"}
+{"at": "2026-12-19T18:46:15.097Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.'), RemoteProtocolError('Server disconnected without sending a response.')])"}
+{"at": "2026-12-19T18:46:56.272Z", "loop_crash": "ExceptionGroup('unhandled errors in a TaskGroup', [RemoteProtocolError('Server disconnected without sending a response.')])"}

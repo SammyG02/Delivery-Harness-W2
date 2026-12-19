@@ -2,7 +2,7 @@
 
 <!-- made by tools/report.py from the records; do not edit by hand -->
 
-Source: `ledger/releases.jsonl`. 50 releases.
+Source: `ledger/releases.jsonl`. 51 releases.
 
 | Product | Version | Commit | Time (UTC) | Sim Hours run | Order | Repository | Notes |
 |---|---|---|---|---|---|---|---|
@@ -56,3 +56,4 @@ Source: `ledger/releases.jsonl`. 50 releases.
 | contract-check-shop-01a28ef1-d07 | 1.1.0 | `1b3881a22e5ab620fa0ac9e126a12f2a26b45d75` | 2026-12-19T15:41:39.112Z | 01a28ef1-d073-711c-b0a1-e92c902678dc | check-change-1 | https://github.com/trp2-harness-samuel/contract-check-shop | change check-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
 | larkspur-pantry-01a28f08-c9e | 1.0.0 | `0baa068a0d014b17d96ab3d5b77b03bf681ce6a3` | 2026-12-19T16:16:05.792Z | 01a28f08-c9ea-75e5-ad41-91444f4b47cb | larkspur-order-1 | https://github.com/trp2-harness-samuel/larkspur-pantry | generic runtime fallback; gate 0/18; 55 questions; mold v1 |
 | larkspur-pantry-01a28f61-976 | 1.0.0 | `fc880643075c5b5d99348fa8878ef37c347ac962` | 2026-12-19T17:58:52.754Z | 01a28f61-976e-74f4-811b-210cd3ccc0a1 | larkspur-order-1 | https://github.com/trp2-harness-samuel/larkspur-pantry | generic runtime fallback; gate 0/18; 36 questions; mold v1 |
+| larkspur-pantry-01a28f61-976 | 1.1.0 | `0108d4c9b63f7695e61318ea3d1a6feed702da32` | 2026-12-19T18:27:16.800Z | 01a28f61-976e-74f4-811b-210cd3ccc0a1 | larkspur-change-1 | https://github.com/trp2-harness-samuel/larkspur-pantry | change larkspur-change-1 (logic); replaced 1.0.0; gate not gated (generic runtime) |
