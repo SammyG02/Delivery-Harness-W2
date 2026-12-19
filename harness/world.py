@@ -26,6 +26,24 @@ def is_transient(text: str) -> bool:
     return any(s in t for s in TRANSIENT) or bool(_STATUS.search(t))
 
 
+def describe_error(e: BaseException) -> str:
+    """The real reason inside an error. The MCP client wraps every failure in nested ExceptionGroups whose text
+    is only "unhandled errors in a TaskGroup"; open them and name the innermost errors instead."""
+    leaves: list[str] = []
+
+    def walk(x: BaseException) -> None:
+        if isinstance(x, BaseExceptionGroup):
+            for sub in x.exceptions:
+                walk(sub)
+            return
+        text = f"{type(x).__name__}: {x}".strip()
+        if text not in leaves:
+            leaves.append(text)
+
+    walk(e)
+    return "; ".join(leaves)
+
+
 class WorldError(Exception):
     def __init__(self, tool: str, message: str, transient: bool = False):
         super().__init__(f"{tool}: {message}")
@@ -42,14 +60,36 @@ class World:
         self.url, self.token, self.label, self.log_path = mcp_url, token, label, log_path
         self.transient_window_s = transient_window_s
         self._schemas: dict[str, dict[str, Any]] | None = None
+        self.last_http_error: str | None = None   # what Sim Hours answered the last refused request with
 
     def _client(self) -> Client:
         http = create_mcp_http_client(headers={"Authorization": f"Bearer {self.token}"})
+        http.event_hooks = {"request": [], "response": [self._on_response]}
         return Client(streamable_http_client(self.url, http_client=http), read_timeout_seconds=60)
 
+    async def _on_response(self, response: Any) -> None:
+        """Keep the status and the start of the body of any refused request: the MCP client turns them into
+        "Server returned an error response" and drops both (19 Dec, contract check 01a28d76)."""
+        if response.status_code < 400:
+            return
+        try:
+            body = (await response.aread()).decode("utf-8", "replace").strip()
+        except Exception as e:  # the body itself may fail to arrive
+            body = f"(body unreadable: {type(e).__name__})"
+        self.last_http_error = f"HTTP {response.status_code} {response.reason_phrase}: {body[:300]}".strip()
+
+    def _why(self, e: BaseException) -> str:
+        why = describe_error(e)
+        return f"{self.last_http_error} | {why}" if self.last_http_error else why
+
     async def list_tools(self) -> list[dict[str, Any]]:
-        async with self._client() as c:
-            res = await c.list_tools()
+        self.last_http_error = None
+        try:
+            async with self._client() as c:
+                res = await c.list_tools()
+        except Exception as e:
+            self._log("list_tools", {}, None, 0, self._why(e)[:1000])
+            raise
         tools = [{"name": t.name, "description": t.description or "", "inputSchema": t.input_schema,
                   "outputSchema": getattr(t, "output_schema", None)} for t in res.tools]
         self._schemas = {t["name"]: t["inputSchema"] for t in tools}
@@ -90,6 +130,7 @@ class World:
         while True:
             attempt += 1
             final = attempt >= retries and time.monotonic() + delay > until
+            self.last_http_error = None
             try:
                 async with self._client() as c:
                     res = await c.call_tool(tool, args)
@@ -114,7 +155,7 @@ class World:
                 if not e.transient or final:
                     raise
             except Exception as e:  # network or protocol errors: treat as transient
-                last = WorldError(tool, f"{type(e).__name__}: {e}"[:500], True)
+                last = WorldError(tool, self._why(e)[:500], True)
                 self._log(tool, args, None, attempt, last.message)
                 if final:
                     raise last from e
