@@ -163,6 +163,21 @@ def _force_stop(proc: subprocess.Popen) -> None:
             pass
 
 
+def _run_ended(expires_at: Any) -> bool:
+    """True when the run's tokens have expired (an expiry that is missing or unreadable counts as not ended)."""
+    from datetime import datetime, timezone
+    import time
+    if not expires_at:
+        return False
+    try:
+        t = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return t.timestamp() < time.time()
+
+
 async def restore() -> None:
     """After a harness restart, bring each product's live version back if it is not answering."""
     for p in store.all_products():
@@ -173,6 +188,8 @@ async def restore() -> None:
         data: dict[str, Any] = p.get("data") or {}
         if not v or not data.get("world_url"):
             continue
+        if _run_ended(data.get("expires_at")):
+            continue   # its run is over: the app would only call Sim Hours with an expired token (19 Dec advice)
         try:
             async with httpx.AsyncClient(timeout=2) as c:
                 if (await c.get(f"http://127.0.0.1:{v['port']}/health")).status_code == 200:

@@ -54,6 +54,11 @@ def _without_channel_hash(args: dict[str, Any] | None, e: "WorldError") -> dict[
     return {**(args or {}), "channel": ch.strip().lstrip("#")}
 
 
+# 19 Dec, Sim Hours after the outage: "once a run is closed or its token returns 401 or expired, stop polling and
+# calling with it". A 401 pauses all use of that token; a live run's token never gets one.
+TOKEN_REFUSED_PAUSE_S = 120.0
+
+
 class WorldError(Exception):
     def __init__(self, tool: str, message: str, transient: bool = False):
         super().__init__(f"{tool}: {message}")
@@ -71,6 +76,7 @@ class World:
         self.transient_window_s = transient_window_s
         self._schemas: dict[str, dict[str, Any]] | None = None
         self.last_http_error: str | None = None   # what Sim Hours answered the last refused request with
+        self.refused_until = 0.0   # after a 401 the token is not used again before this (time.monotonic())
 
     def _client(self) -> Client:
         http = create_mcp_http_client(headers={"Authorization": f"Bearer {self.token}"})
@@ -87,12 +93,20 @@ class World:
         except Exception as e:  # the body itself may fail to arrive
             body = f"(body unreadable: {type(e).__name__})"
         self.last_http_error = f"HTTP {response.status_code} {response.reason_phrase}: {body[:300]}".strip()
+        if response.status_code == 401:   # the token is expired or the run closed (Sim Hours, 19 Dec): stop using it
+            self.refused_until = time.monotonic() + TOKEN_REFUSED_PAUSE_S
+
+    def _refused(self, tool: str) -> None:
+        if time.monotonic() < self.refused_until:
+            raise WorldError(tool, f"not called: Sim Hours refused this token (401) less than "
+                                   f"{int(TOKEN_REFUSED_PAUSE_S)} s ago; the run is probably over", False)
 
     def _why(self, e: BaseException) -> str:
         why = describe_error(e)
         return f"{self.last_http_error} | {why}" if self.last_http_error else why
 
     async def list_tools(self) -> list[dict[str, Any]]:
+        self._refused("list_tools")
         self.last_http_error = None
         try:
             async with self._client() as c:
@@ -151,6 +165,7 @@ class World:
         while True:
             attempt += 1
             final = attempt >= retries and time.monotonic() + delay > until
+            self._refused(tool)
             self.last_http_error = None
             try:
                 async with self._client() as c:
