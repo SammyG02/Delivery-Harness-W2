@@ -129,6 +129,15 @@ def _only_product() -> str | None:
     return row[0] if row else None
 
 
+def note_item_deadline(item: dict[str, Any]) -> None:
+    """Tell the traffic channel when a delivery's answer is due (the relay item's deadline_ms)."""
+    from harness import traffic
+    name, args = parse_call(item)
+    dl = item.get("deadline_ms")
+    if name == "deliver" and isinstance(args, dict) and args.get("request_id") and isinstance(dl, (int, float)):
+        traffic.note_deadline(str(args["request_id"]), float(dl) / 1000.0)
+
+
 async def handle(item: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """(output, error) for one inbox item."""
     from harness import frontdoor, hooks
@@ -143,6 +152,10 @@ async def handle(item: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str,
             return None, {"code": "unknown_product" if env is not None else "bad_webhook"}
         return hooks.accept(pid, wid, env), None
     name, args = parse_call(item)
+    try:
+        note_item_deadline(item)
+    except Exception:   # never let a malformed deadline stop the delivery
+        pass
     tools = {"describe": frontdoor.describe, "submit_order": frontdoor.submit_order,
              "order_status": frontdoor.order_status, "deliver": frontdoor.deliver}
     if name not in tools:

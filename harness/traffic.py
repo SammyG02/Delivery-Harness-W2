@@ -29,6 +29,27 @@ def deadline_s(product_id: str) -> float:
     return max(10.0, d - 15.0)  # answer with margin for the tunnel and Sim Hours
 
 
+# 19 Dec, Larkspur try 2: on the relay a delivery can arrive with much less than its 60 s left, and the reply can take
+# many seconds to be accepted. The answer budget is the delivery's own deadline (when the relay gives it) minus room
+# for the reply trip, never the full budget from arrival (199 of 304 were on time).
+REPLY_MARGIN_S = float(config.env("HARNESS_REPLY_MARGIN_S", "20"))
+MIN_BUDGET_S = 3.0
+_deadlines: dict[str, float] = {}   # request_id -> wall-clock time its answer is due (from the relay item)
+
+
+def note_deadline(request_id: str, at: float) -> None:
+    _deadlines[str(request_id)] = float(at)
+
+
+def answer_budget(product_id: str, request_id: str) -> float:
+    """Seconds to wait for the app before answering "deferred"."""
+    b = deadline_s(product_id)
+    at = _deadlines.pop(str(request_id), None)
+    if at:
+        b = min(b, at - time.time() - REPLY_MARGIN_S)
+    return max(MIN_BUDGET_S, b)
+
+
 _last_vnow: dict[str, str] = {}   # product -> the latest virtual time a delivery carried (for webhooks)
 
 
@@ -82,7 +103,7 @@ async def deliver(product_id: str, request_id: str, kind: str, virtual_now: str,
     if eid:
         _inflight[f"{product_id}:event:{eid}"] = fut
     t0 = time.monotonic()
-    budget_end = time.monotonic() + deadline_s(product_id)   # one budget for the whole answer
+    budget_end = time.monotonic() + answer_budget(product_id, request_id)   # one budget for the whole answer
     try:
         res = await _forward(product_id, request_id, kind, virtual_now, payload, budget_end)
         # the version process could not be reached (e.g. it died): one more try on the current live version,
