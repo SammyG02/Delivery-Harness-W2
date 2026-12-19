@@ -64,3 +64,5 @@ Notes, from this repository's records:
   "handled" (`deliveries/01a28f08-c9ea-75e5-ad41-91444f4b47cb.jsonl`); fixed afterwards (commit b9bf177).
 - Larkspur run 01a28f61 started 17:37 UTC with Claude Haiku 5.5 as the builder; it was open when this file was
   written.
+- No-app baseline for Larkspur Pantry: **46** (reference app 100), as shown on Sim Hours' debrief page of run 01a28f08
+  ("No-app baseline: 46 · you 10 above it · reference app 100"), read on 19 Dec from the Sim Hours web page.

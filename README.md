@@ -33,7 +33,7 @@ HARNESS_TRANSPORT=https PORT=8090 HARNESS_PUBLIC_URL=http://127.0.0.1:8090 \
   SIMHOURS_SECRET=whsec_ZGV2LXNlY3JldC1mb3ItbG9jYWwtcmVoZWFyc2Fscy1vbmx5 \
   HARNESS_DATA=var/rehearsal/data HARNESS_RECORDS=var/rehearsal/records .venv/bin/python -m harness.frontdoor &
 .venv/bin/python -m fakesim.driver --frontdoor http://127.0.0.1:8090/mcp --mode full   # plays a shift, scores it
-.venv/bin/python -m pytest -q tests                                   # 357 tests
+.venv/bin/python -m pytest -q tests                                   # 378 tests
 .venv/bin/python -m tools.replay_halden                               # replays real Halden tickets
 ```
 

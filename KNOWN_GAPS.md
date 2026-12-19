@@ -1,6 +1,6 @@
-# Known gaps
+# Known gaps (history log, 14-17 Dec)
 
-Dated as found. Each one is either fixed (with the date) or carried into CLAIMS.md.
+Kept as the dated record of gaps found during the build. **The current list is CLAIMS.md ("Known gaps").** Rows below marked open or planned were later fixed or carried into CLAIMS.md; for example tools/report.py, DESIGN.md and CLAIMS.md now exist.
 
 | Found (UTC) | Gap | Status |
 |---|---|---|
