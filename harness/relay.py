@@ -26,7 +26,7 @@ import time
 from typing import Any
 
 from harness.core import config, records
-from harness.world import World, WorldError, _result_data
+from harness.world import World, WorldError, _result_data, next_wait
 
 # The relay allows at most 4 long-polls per endpoint, and a dropped session's polls stay counted for up to WAIT_S.
 # With 3 pollers a reconnect went over 4 ("relay_too_many_polls", 16 Dec) and each refusal triggered another
@@ -242,7 +242,7 @@ class Relay:
                 failures += 1
                 if failures >= 3:
                     raise   # the connection is broken: start_in_thread reconnects
-                await asyncio.sleep(2)
+                await asyncio.sleep(next_wait(2 ** failures))
                 continue
             item = res.get("item") if isinstance(res, dict) else None
             if not isinstance(item, dict):
@@ -258,15 +258,27 @@ class Relay:
             await asyncio.gather(*(self.poller(i) for i in range(POLLERS)))
 
 
+def crash_wait(crashes: int, ran_s: float) -> float:
+    """Seconds before reconnecting after the relay loop's `crashes`-th crash in a row: 2, 4, 8, 16, then 30, with
+    a little randomness (Sim Hours, 19 Dec: instant retry loops made the outage worse). A loop that had been
+    running for a minute or more was healthy, so it starts again from 2 s."""
+    n = 1 if ran_s >= 60 else max(1, crashes)
+    return next_wait(2 ** n)
+
+
 def start_in_thread(key: str) -> threading.Thread:
     """Run the relay loop on its own event loop thread (front-door tools hand work to the engine loop)."""
     def main() -> None:
+        crashes = 0
         while True:   # a crashed loop restarts: the relay must keep polling for the whole run
+            began = time.monotonic()
             try:
                 asyncio.run(Relay(key).run())
             except Exception as e:
+                ran = time.monotonic() - began
+                crashes = 1 if ran >= 60 else crashes + 1
                 records.append("ledger/relay-errors.jsonl", {"at": records.now_iso(), "loop_crash": repr(e)[:300]})
-                time.sleep(2)
+                time.sleep(crash_wait(crashes, ran))
     t = threading.Thread(target=main, name="relay", daemon=True)
     t.start()
     return t

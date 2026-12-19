@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 import re
 import time
 from typing import Any
@@ -59,6 +60,20 @@ def _without_channel_hash(args: dict[str, Any] | None, e: "WorldError") -> dict[
 TOKEN_REFUSED_PAUSE_S = 120.0
 
 
+MAX_WAIT_S = 30.0          # longest wait between retries (Sim Hours, 19 Dec: "up to about 30 s")
+MAX_RETRY_AFTER_S = 60.0   # a Retry-After is honoured, but never parks a call for minutes
+
+
+def next_wait(delay: float, retry_after: float | None = None) -> float:
+    """Seconds to wait before the next try: the growing delay (capped) plus up to 25% randomness, so many clients
+    do not retry in step; at least the server's Retry-After when it sent one."""
+    base = min(float(delay), MAX_WAIT_S)
+    wait = base * (1 + random.uniform(0, 0.25))
+    if retry_after:
+        wait = max(wait, min(float(retry_after), MAX_RETRY_AFTER_S))
+    return wait
+
+
 class WorldError(Exception):
     def __init__(self, tool: str, message: str, transient: bool = False):
         super().__init__(f"{tool}: {message}")
@@ -77,6 +92,7 @@ class World:
         self._schemas: dict[str, dict[str, Any]] | None = None
         self.last_http_error: str | None = None   # what Sim Hours answered the last refused request with
         self.refused_until = 0.0   # after a 401 the token is not used again before this (time.monotonic())
+        self.retry_after: float | None = None   # seconds, from the last refused response's Retry-After
 
     def _client(self) -> Client:
         http = create_mcp_http_client(headers={"Authorization": f"Bearer {self.token}"})
@@ -88,6 +104,11 @@ class World:
         "Server returned an error response" and drops both (19 Dec, contract check 01a28d76)."""
         if response.status_code < 400:
             return
+        try:
+            ra = response.headers.get("retry-after")
+            self.retry_after = float(ra) if ra else None
+        except ValueError:
+            self.retry_after = None
         try:
             body = (await response.aread()).decode("utf-8", "replace").strip()
         except Exception as e:  # the body itself may fail to arrive
@@ -195,8 +216,9 @@ class World:
                 self._log(tool, args, None, attempt, last.message)
                 if final:
                     raise last from e
-            await asyncio.sleep(delay)
-            delay = min(delay * 2, 8)
+            await asyncio.sleep(next_wait(delay, self.retry_after))
+            self.retry_after = None
+            delay = min(delay * 2, MAX_WAIT_S)
 
     def _log(self, tool: str, args: dict[str, Any], data: Any, attempt: int, error: str | None) -> None:
         if not self.log_path:
