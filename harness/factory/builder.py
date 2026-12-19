@@ -424,6 +424,13 @@ def _do(wd: Path, name: str, args: dict[str, Any], res: BuildResult) -> str:
             return stub if isinstance(stub, str) else try_delivery(wd, {"practice": args.get("case"),
                                                                         "reader_returns": stub})
         if name == "finish":
+            # Larkspur tries 3 and 4: logic was written in other files but app/handlers.py stayed the placeholder,
+            # so every check got "deferred: not built yet" (0 of 18 with three different models)
+            entry = wd / "app" / "handlers.py"
+            if not entry.exists() or "not built yet" in entry.read_text():
+                return ("REFUSED: app/handlers.py is still the placeholder that answers 'deferred: not built yet', so "
+                        "every delivery would do nothing. Rewrite handle(ctx) in app/handlers.py to dispatch each "
+                        "ctx.kind to your logic, run a delivery with try_delivery, then call finish again.")
             res.finished, res.summary = True, str(args.get("summary", ""))[:2000]
             return "ok"
         return f"unknown tool {name}"

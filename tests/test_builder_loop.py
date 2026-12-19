@@ -41,7 +41,7 @@ def test_the_same_trial_on_unchanged_code_stops_the_round(monkeypatch, tmp_path)
 
 
 def test_the_same_trial_runs_again_after_a_change(monkeypatch, tmp_path):
-    write = ("write_file", {"path": "app/x.py", "content": "x = 1\n"})
+    write = ("write_file", {"path": "app/handlers.py", "content": "from harness.apphost import Ctx\n\n\nasync def handle(ctx: Ctx) -> dict:\n    return ctx.result(\"handled\", \"ok\")\n"})
     res, ran = _build(monkeypatch, tmp_path, [("try_delivery", GOOD), write, ("try_delivery", GOOD),
                                               ("finish", {"summary": "done"})])
     assert len(ran) == 2 and res.finished
