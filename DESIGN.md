@@ -68,7 +68,7 @@ Larkspur tries 3 to 7 ran the paid profile, set per stage with `HARNESS_MODELS_<
 (`harness/models/llm.py`; the cap is `HARNESS_PAID_CAP_USD`). Every process shares one per-minute request window
 (a small SQLite file); the free profile keeps the free models' limits (18 a minute, long cooldowns), the paid
 profile gets 200 a minute and short cooldowns. Larkspur try 5 still had the free limits on paid models and lost
-159 tickets to "model unavailable"; try 7, with the paid limits, lost none. Paid calls use 10 Academy's key
+159 deliveries to "model unavailable"; try 7, with the paid limits, lost none. Paid calls use 10 Academy's key
 (`OPENROUTER_PAID_API_KEY`) first; when it answers 402, or 403 "key limit", every process moves to the user's own
 key through a shared marker file.
 
