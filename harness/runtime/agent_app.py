@@ -78,6 +78,10 @@ class State:
         with self.lock:
             return self.c.execute("INSERT OR IGNORE INTO kv VALUES (?,?)", (k, json.dumps(v))).rowcount == 1
 
+    def delete(self, k: str) -> None:
+        with self.lock:
+            self.c.execute("DELETE FROM kv WHERE k=?", (k,))
+
     def find(self, prefix: str) -> list[tuple[str, Any]]:
         with self.lock:
             rows = self.c.execute("SELECT k, v FROM kv WHERE k LIKE ?", (prefix + "%",)).fetchall()
@@ -937,6 +941,28 @@ def already_refunded(tool: str, args: dict[str, Any], pays: dict[str, dict[str, 
             "hand the case to a person.")
 
 
+def claim_order_money(tool: str, args: dict[str, Any], case: str | None) -> tuple[str | None, str | None]:
+    """(refusal, claim key). Before money moves on an order, this case claims the order in the state every version
+    shares (one atomic insert), so two tickets about one order can never both pay. Larkspur try 6: LK-15 and LK-16,
+    one complaint sent twice, were worked at the same time; both read "refunded 0" and both refunded 12.50, 9 s
+    apart. A payments read cannot stop that race; a claim taken before the call does. The same case may move money
+    on the order again (another line: second_payment decides); a person's approval does not lift it, since the
+    approval was asked for by the case that holds the claim."""
+    oid = str(args.get("order_id") or "")
+    if not oid or not case or tool not in set(GUARDS.get("money_tools") or []) or not _pays(tool, args):
+        return None, None
+    key = f"order-money:{oid}"
+    if STATE.put_if_absent(key, {"case": case, "tool": tool, "at": records.now_iso()}):
+        return None, key
+    holder = (STATE.get(key) or {}).get("case")
+    if holder == case:
+        return None, None
+    return (f"REFUSED by guard: money was already moved on order {oid} by another ticket (case {holder}). A second "
+            "ticket about the same order is a duplicate: find the other ticket, merge this one into it as the rules "
+            "say and reply. If it is really about something the other ticket did not cover, do not move money: hand "
+            "the case to a person."), None
+
+
 def refuse(tool: str, args: dict[str, Any], *, kind: str, payload: dict[str, Any],
            approval_ctx: dict[str, Any] | None, when: str, tickets: set[str], orders: set[str],
            tried: set[tuple[str, str, str]], customer: str | None, built_done: list[dict[str, Any]] | None,
@@ -1151,6 +1177,9 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                                  tickets=scope_tickets, orders=scope_orders, tried=tried, customer=ticket_customer,
                                  built_done=built_done, effects=case_effects(case), full=full, fees=fees, asked=asked, days=days,
                                  pays=pays)
+                claim = None
+                if not refusal:
+                    refusal, claim = claim_order_money(name, args, case)
                 if refusal:
                     out = refusal
                     failed = failed or (name if _turn_order(tc) == 1 else "")
@@ -1178,6 +1207,8 @@ async def handle(delivery: dict[str, Any]) -> dict[str, Any]:
                     except WorldError as e:
                         world_down = world_down or e.transient
                         out = f"ERROR: {e.message}"
+                        if claim and not e.transient:
+                            STATE.delete(claim)   # refused for sure: no money moved, the order is free again
                         failed = failed or (name if _turn_order(tc) == 1 else "")
             messages.append({"role": "tool", "tool_call_id": tc.get("id", name),
                              "content": out if isinstance(out, str) else mark_customer_text(json.dumps(out, default=str)[:6000])})

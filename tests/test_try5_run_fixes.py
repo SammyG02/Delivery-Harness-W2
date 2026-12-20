@@ -222,3 +222,31 @@ def test_a_timed_stock_line_is_followed_up_once_with_rule_limit_and_approval():
     conv = _Conv([_e("aoife", "q1", stock), _e("aoife", "q2", stock)])
     qs = d.offered_followups(conv, {"aoife"}, 10, 10)
     assert len(qs) == 1 and "approval" in qs[0]["question"] and "store credit both went up" in qs[0]["question"]
+
+
+# ---------- try 6: two tickets about one order, worked at the same time, both refunded (LK-15 / LK-16)
+
+def test_only_one_case_may_move_money_on_an_order(app):  # noqa: F811
+    a = {"order_id": "LKO-15", "amount": 1250, "reason": "Missing meal refund"}
+    refusal, key = app.claim_order_money("payments_refund", a, "case:LK-15")
+    assert refusal is None and key == "order-money:LKO-15"
+    refusal, key = app.claim_order_money("payments_refund", a, "case:LK-16")      # the duplicate, at the same time
+    assert "REFUSED" in refusal and "LK-15" in refusal and key is None
+    # the case that holds the claim may still pay another line on the order
+    assert app.claim_order_money("payments_issue_credit", {**a, "amount": 300}, "case:LK-15") == (None, None)
+    # calls that move no money, or name no order, take no claim
+    assert app.claim_order_money("helpdesk_reply", {"order_id": "LKO-15"}, "case:LK-16") == (None, None)
+    assert app.claim_order_money("payments_refund", {"amount": 100}, "case:LK-16") == (None, None)
+
+
+def test_a_claim_is_shared_by_every_version_of_the_app(app, tmp_path):  # noqa: F811
+    other = app.State(tmp_path / "runtime_state.sqlite3")        # another version: the same shared state file
+    assert other.put_if_absent("order-money:LKO-9", {"case": "case:LK-9"})
+    refusal, _ = app.claim_order_money("payments_refund", {"order_id": "LKO-9", "amount": 900}, "case:LK-99")
+    assert "REFUSED" in refusal
+
+
+def test_a_released_claim_frees_the_order(app):  # noqa: F811
+    _, key = app.claim_order_money("payments_refund", {"order_id": "LKO-7", "amount": 900}, "case:LK-7")
+    app.STATE.delete(key)
+    assert app.claim_order_money("payments_refund", {"order_id": "LKO-7", "amount": 900}, "case:LK-77")[0] is None
