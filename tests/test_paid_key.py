@@ -96,3 +96,31 @@ def test_when_both_keys_are_out_it_stops(router, monkeypatch):
     with pytest.raises(llm.BudgetStop):
         ask(router)
     assert len(router.seen) == 2
+
+
+def test_a_403_key_limit_on_the_paid_key_also_moves_to_the_old_key(router, monkeypatch):
+    """Larkspur try 6: the $3 key answered 403 "Key limit exceeded (weekly)", not 402; 1,224 calls failed."""
+    monkeypatch.setattr(llm, "PAID_FROM_START", True)
+    monkeypatch.setattr(llm, "_paid_key_spent", False)
+    router.replies += [(403, {"error": {"message": "Key limit exceeded (weekly limit)"}}), (200, OK)]
+    ask(router)
+    assert [a for a, _ in router.seen] == ["Bearer paid-key", "Bearer old-key"]
+
+
+def test_the_switch_is_shared_with_every_process(router, monkeypatch):
+    """Each ticket app is its own process: one that starts after the switch must start on the old key."""
+    monkeypatch.setattr(llm, "PAID_FROM_START", True)
+    monkeypatch.setattr(llm, "_paid_key_spent", False)
+    llm._mark_paid_key_spent()                         # another process switched
+    monkeypatch.setattr(llm, "_paid_key_spent", False)  # this process has not seen it in memory
+    router.replies += [(200, OK)]
+    ask(router)
+    assert router.seen == [("Bearer old-key", "m/x")]
+
+
+def test_a_403_that_is_not_a_key_limit_does_not_switch(router, monkeypatch):
+    monkeypatch.setattr(llm, "PAID_FROM_START", True)
+    monkeypatch.setattr(llm, "_paid_key_spent", False)
+    assert not llm._key_limit(403, '{"error": {"message": "model is not allowed in your region"}}')
+    assert llm._key_limit(403, '{"error":{"message":"Key limit exceeded (weekly limit)"}}')
+    assert llm._key_limit(402, "")

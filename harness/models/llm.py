@@ -346,13 +346,38 @@ def _key_for(ep: Endpoint, paid: bool) -> str:
     """Paid OpenRouter calls go out with OPENROUTER_PAID_API_KEY when it is set (10 Academy's $3/week key, 18 Dec), so
     the old key keeps its free daily allowance for free calls. Without it, every call uses the endpoint's own key."""
     if paid and ep.name == "openrouter":
-        if _paid_key_spent:   # the paid key ran out (402): the user's own key carries on
+        if paid_key_spent():   # the paid key ran out (402, or 403 "key limit"): the user's own key carries on
             return ep.api_key
         return config.env("OPENROUTER_PAID_API_KEY") or ep.api_key
     return ep.api_key
 
 
 _paid_key_spent = False   # set when OPENROUTER_PAID_API_KEY answers 402 (19 Dec: that key cannot be topped up)
+
+
+def _spent_file() -> Path:
+    return config.DATA / "rate" / "paid-key-spent"
+
+
+def paid_key_spent() -> bool:
+    """The paid key ran out, as seen by this process or any other (a shared file). Larkspur try 6: the harness
+    switched at 00:02, but each ticket app is its own process; version 1.1.0 started at 00:17 on the spent key and
+    1,224 calls failed with 403 "Key limit exceeded (weekly)"."""
+    return _paid_key_spent or _spent_file().exists()
+
+
+def _mark_paid_key_spent() -> None:
+    globals()["_paid_key_spent"] = True
+    try:
+        _spent_file().parent.mkdir(parents=True, exist_ok=True)
+        _spent_file().write_text(records.now_iso())
+    except OSError:
+        pass
+
+
+def _key_limit(status: int, text: str) -> bool:
+    """402 (no credit) or 403 "Key limit exceeded": the paid key itself is spent."""
+    return status == 402 or (status == 403 and "limit" in (text or "").lower())
 
 
 def paid_models(models: list[str]) -> list[str]:
@@ -497,11 +522,11 @@ async def chat(messages: list[dict[str, Any]], *, purpose: str, product: str | N
                                              reference_cost(model, usage), time.monotonic() - t0, attempts, call_id,
                                              finish)
                                 return res
-                    elif resp.status_code == 402 and paid and ep.name == "openrouter" and not _paid_key_spent \
-                            and config.env("OPENROUTER_PAID_API_KEY") and \
+                    elif _key_limit(resp.status_code, resp.text) and paid and ep.name == "openrouter" and \
+                            not paid_key_spent() and config.env("OPENROUTER_PAID_API_KEY") and \
                             config.env("OPENROUTER_PAID_API_KEY") != ep.api_key:
                         # the paid key is out of credit: the same call again on the user's own key
-                        globals()["_paid_key_spent"] = True
+                        _mark_paid_key_spent()
                         outcome = "paid_key_spent"
                         records.append("ledger/events.jsonl", {"at": records.now_iso(), "event": "paid_key_spent",
                                                                "purpose": purpose, "detail": resp.text[:200]})
