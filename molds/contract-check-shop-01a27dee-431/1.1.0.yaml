@@ -1,0 +1,153 @@
+client: Contract check shop
+summary: 'The app automatically processes refund requests from helpdesk tickets: it
+  reads each ticket, determines the requested refund amount from the ticket text,
+  checks the order''s remaining refundable balance, issues a refund up to that balance
+  (capped at what the customer paid), and replies to the customer with the outcome.'
+request: Build an app that refunds what each ticket asks for and tells the customer.
+people:
+- id: sam
+  role: shop-owner
+  owns: Refund policy, approval thresholds, handling of merged tickets, and edge cases
+    for over-limit requests
+rules:
+- id: R1
+  text: Refund the amount the customer asks for in the ticket, up to the remaining
+    refundable amount on the order (i.e., what they paid minus any prior refunds/credits).
+  source: sam
+  default: false
+  reason: 'Sam repeatedly stated: ''Refund what the customer asks for, up to what
+    they paid.'''
+- id: R2
+  text: If the requested amount exceeds the remaining refundable amount, refund only
+    the remaining amount (partial refund). Do not reject the request and do not issue
+    store credit unless the customer explicitly asks for it.
+  source: default
+  default: true
+  reason: Sam's rule caps at 'what they paid'; the payments_refund tool refuses amounts
+    above remaining (exceeds_remaining). The natural interpretation is to refund the
+    maximum allowed.
+- id: R3
+  text: No approval is required for any refund amount; the app may issue refunds autonomously.
+  source: default
+  default: true
+  reason: Sam did not mention any approval requirement when asked. The policy implies
+    full autonomy.
+- id: R4
+  text: Merged/duplicate tickets are ignored for refund purposes; only the primary
+    (target) ticket's request is honored.
+  source: default
+  default: true
+  reason: 'Sam did not differentiate. Standard helpdesk practice: merged tickets are
+    closed and take no further action. Refunding per merged ticket would duplicate
+    payouts.'
+- id: R5
+  text: The app must parse the refund amount from the ticket's text. If no amount
+    is specified, the app should ask the customer for clarification (via helpdesk_reply)
+    and wait for a reply before proceeding.
+  source: default
+  default: true
+  reason: The request says 'refunds what each ticket asks for' — implies the ticket
+    must ask for a specific amount. No guidance given for missing amounts.
+- id: R6
+  text: After issuing a refund (or partial refund), the app must reply to the customer
+    on the same ticket confirming the amount refunded and the remaining balance (if
+    any).
+  source: request
+  default: false
+  reason: 'Client request: ''tells the customer.'''
+event_kinds:
+- kind: ticket.created
+  payload:
+    ticket_id: the ticket to handle
+  handling: Fetch ticket details, parse requested amount, check order remaining refundable,
+    issue refund up to that amount, reply to customer.
+- kind: refund.settled
+  payload:
+    refund_id: the refund that settled
+    order_id: the order refunded
+    amount: amount in minor units
+  handling: 'Optional: update internal records or notify if needed. No customer reply
+    required unless policy changes.'
+services:
+- tool: helpdesk_get_ticket
+  use: Retrieve ticket details (customer, order_id, text, status) when a ticket.created
+    event arrives.
+- tool: helpdesk_search
+  use: Find tickets for an order_id to detect duplicates/merged tickets.
+- tool: payments_get
+  use: Get paid, refunded, credited, and remaining amounts for the order to determine
+    the refund cap.
+- tool: payments_refund
+  use: Issue the refund to the original payment method, up to the remaining amount.
+- tool: helpdesk_reply
+  use: Send confirmation reply to the customer on the ticket with refund outcome.
+- tool: helpdesk_set_status
+  use: Set ticket status to solved after refund is issued and customer notified.
+reply_style: 'Concise, friendly, and specific: state the amount refunded, the remaining
+  refundable balance (if any), and that the refund will appear on the original payment
+  method within the usual processing time.'
+success: Every ticket requesting a refund receives a refund up to the requested amount
+  (capped at remaining paid), and the customer is notified on the ticket. No refund
+  exceeds the remaining balance. No approvals block the flow. Merged tickets do not
+  cause duplicate refunds.
+guards:
+  approval_limit: null
+  money_tools:
+  - payments_refund
+  - payments_issue_credit
+  amount_arg: amount
+  approval_tool: null
+  test_mode_only: true
+decisions:
+- decision: Refund amount parsed from ticket text; if missing, ask customer.
+  reason: Client request implies ticket 'asks for' an amount. No default amount specified.
+  default: true
+- decision: Partial refund when request exceeds remaining balance; no store credit
+    unless asked.
+  reason: Sam's rule caps at 'what they paid'; tool refuses excess. Partial refund
+    is the only way to honor the request within the cap.
+  default: true
+- decision: No approval workflow for any amount.
+  reason: Sam did not mention approvals when explicitly asked.
+  default: true
+- decision: Ignore merged tickets (do not refund per merged ticket).
+  reason: Merged tickets are closed and take no replies; refunding each would duplicate
+    payouts.
+  default: true
+money:
+  unit: cents
+  currency: USD
+  source: tools
+  default: false
+  reason: the world's tool payments_get says amounts are in minor units
+delivery_deadline_s: 60
+open_questions:
+- What currency is used? (Assumed USD; confirm.)
+- Should the app handle tickets that request store credit instead of refund?
+- What is the exact text pattern to parse the refund amount from the ticket? (e.g.,
+  'refund $50', 'I want $30 back')
+- Should the app handle tickets in languages other than English?
+- Is there a maximum refund amount per ticket or per order beyond the remaining balance?
+- Should the app set ticket status to 'solved' or 'closed' after refund?
+- What should the reply say if the refund is partial because the request exceeded
+  the remaining balance?
+mold_version: 2
+conversation_log: conversations/contract-check-shop-01a27dee-431/check-order-1.jsonl
+policy:
+  versions:
+  - effective_from: '2026-01-05T09:02:30Z'
+    params: {}
+    source: change:check-change-1
+changes:
+- order_id: check-change-1
+  effective_from: '2026-01-05T09:02:30Z'
+  change_text: 'From now on, post every refund in #approvals too.'
+  kind: logic
+  rules_changed:
+  - R6
+  what_the_code_must_do: 'After issuing a refund (full or partial), the app must additionally
+    post a message to the #approvals channel (e.g., Slack, Teams, or similar) with
+    the refund details: ticket ID, customer, amount refunded, remaining balance, and
+    timestamp. This is in addition to the existing customer reply on the ticket (R6).
+    The posting should happen atomically after the refund succeeds, and failures to
+    post should not block the refund but should be logged for retry.'

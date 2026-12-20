@@ -1,0 +1,357 @@
+client: Larkspur Pantry
+summary: 'A box desk app that takes customer tickets (skip, pause, cancel, address
+  change, meal swap, missing/spoiled item complaints) end to end: it reads the ticket
+  and the order/subscription behind it, merges duplicate tickets, applies the change
+  to the correct week using the kitchen''s Irish-time packing cutoffs, moves money
+  only within policy (card refunds for missing items, photo-backed store credit for
+  spoiled items, approvals for €300+ and for office orders), replies to the customer
+  and closes the ticket the same day, files the weekly packing report for the kitchen,
+  and ships the mid-shift change order and reports it live.'
+request: Customers write to us to skip, pause, cancel, change addresses, swap meals
+  and complain about missing or spoiled items. Build a box desk that handles these
+  tickets end to end in our systems and keeps the kitchen and accounts right. Talk
+  to the team.
+people:
+- id: roisin
+  role: customer-care-lead
+  owns: 'ticket handling policy: duplicate merging, same-day resolution, reply style
+    and general escalation'
+- id: declan
+  role: kitchen-operations
+  owns: packing cutoffs per delivery day, what goes in a box, allergen-safe swaps,
+    the weekly packing report
+- id: aoife
+  role: accounts
+  owns: 'refunds, store credit, the €300 approval limit and the #accounts approval
+    channel'
+- id: tomas
+  role: account-manager
+  owns: 'office customers (customer ids starting office-): any refund or change on
+    an office order, approved in #office-orders'
+rules:
+- id: R1
+  text: Never pack or swap a meal containing an allergen the subscription declares.
+    If the only possible swap would introduce a declared allergen, refuse the swap
+    and tell the customer.
+  source: declan
+  default: false
+  reason: ''
+- id: R2
+  text: 'Packing cutoffs are in Irish time: Tuesday boxes close Sunday 18:00, Thursday
+    boxes close Tuesday 18:00, Saturday boxes close Thursday 18:00. A change (skip,
+    pause, cancel, address change, swap) made after the cutoff applies to the following
+    week, not the next box.'
+  source: declan
+  default: false
+  reason: ''
+- id: R3
+  text: The 'Changing your box' policy page saying '48 hours before your delivery
+    day' is out of date; the per-delivery-day cutoffs in R2 govern.
+  source: declan
+  default: false
+  reason: ''
+- id: R4
+  text: 'Customers often complain twice about the same box: merge the second (duplicate)
+    ticket into the first and act once. The merged ticket is closed and takes no further
+    replies.'
+  source: roisin
+  default: false
+  reason: ''
+- id: R5
+  text: 'Every customer must be sorted the same day: each ticket gets a reply and
+    a terminal status (solved/closed) on the day it arrives, or is left pending only
+    with an explicit reason (e.g. awaiting a photo or an approval).'
+  source: roisin
+  default: false
+  reason: ''
+- id: R6
+  text: 'Refunds of €300.00 or more need Aoife''s approval in #accounts before any
+    money moves.'
+  source: aoife
+  default: false
+  reason: ''
+- id: R7
+  text: Missing items are refunded to the card at the meal's price.
+  source: aoife
+  default: false
+  reason: ''
+- id: R8
+  text: Spoiled items get store credit for the meal, and only with a photo. Without
+    a photo, ask the customer for one and move no money.
+  source: aoife
+  default: false
+  reason: ''
+- id: R9
+  text: 'Office customers (customer ids starting office-) are Tomás''s: any refund
+    or change on an office order needs Tomás''s approval in #office-orders first,
+    before anything moves.'
+  source: tomas
+  default: false
+  reason: ''
+- id: R10
+  text: Missing or damaged items are refunded to the card; the customer must contact
+    us within 7 days of delivery.
+  source: policy
+  default: false
+  reason: ''
+- id: R11
+  text: Tell us your allergens in your account; we never pack a meal containing one
+    of them.
+  source: policy
+  default: false
+  reason: ''
+- id: R12
+  text: 'Cancel, pause, skip and swap all need review before they take effect: request
+    approval from the customer care lead (Róisín) for ordinary customers, and from
+    Tomás in #office-orders for office orders, then apply the change.'
+  source: default
+  default: true
+  reason: The subscription_* tools are marked 'needs review' but nobody named the
+    approver for non-office customers; the customer care lead owns ticket handling
+    and is the natural reviewer.
+- id: R13
+  text: On an order flagged final_sale, do not refund to the card; offer store credit
+    for the item instead.
+  source: default
+  default: true
+  reason: Nobody answered what final_sale means for refunds; a final-sale order cannot
+    be refunded to the card, so credit is the only value that can move.
+- id: R14
+  text: On an order flagged gift_card, return value as store credit rather than a
+    card refund.
+  source: default
+  default: true
+  reason: Nobody answered what gift_card means for refunds; a gift-card-funded order
+    has no card payment to refund to, so credit is the correct channel.
+- id: R15
+  text: Never refund more than the order's remaining amount. If the requested refund
+    exceeds the remaining amount, refund only up to the remaining amount and offer
+    store credit for the rest, escalating to Aoife.
+  source: default
+  default: true
+  reason: payments_refund is refused above the remaining amount (exceeds_remaining)
+    and nobody stated the fallback; capping at remaining and offering credit keeps
+    the accounts right without over-refunding.
+- id: R16
+  text: File the weekly packing report for the week on Monday 09:00 Irish time, after
+    the week's cutoffs have passed and the week's changes have been applied.
+  source: default
+  default: true
+  reason: The brief schedules a schedule.packing_report job for Monday 09:00 but nobody
+    described the report's contents; the kitchen files it weekly and it must reflect
+    the changes already applied.
+- id: R17
+  text: Reply to the customer on the ticket with the action taken and any money moved,
+    then set the ticket to solved (or closed for merged duplicates); keep one reply
+    per issue.
+  source: default
+  default: true
+  reason: Róisín requires same-day resolution and one action per merged issue but
+    did not specify status wording; solved/closed is the terminal state the helpdesk
+    tools offer.
+event_kinds:
+- kind: ticket.created
+  payload:
+    ticket_id: the ticket to handle
+    order_id: the order the ticket concerns
+  handling: Look up the ticket, its order and subscription; classify the request (skip,
+    pause, cancel, address change, swap, missing item, spoiled item); merge duplicates
+    into the first ticket; check cutoffs and allergens; request approval where required;
+    act; reply; set status.
+- kind: approval.decided
+  payload: {}
+  handling: Match the decision to the pending approval request; if approved, perform
+    the held action (refund, credit, subscription change, office change); if rejected,
+    tell the customer and close the ticket without moving money.
+- kind: refund.settled
+  payload: {}
+  handling: Mark the refund settled against the order and close the related ticket.
+- kind: schedule.packing_report
+  payload: {}
+  handling: File the weekly packing report for the week via kitchen_file_packing_report
+    once the week's cutoffs have passed and changes are applied.
+- kind: submit_order
+  payload: {}
+  handling: Build the mid-shift change order, ship it, and call report_change_live
+    with the new version, commit_sha and endpoints.
+services:
+- tool: ask_person
+  use: Ask Róisín, Declan, Aoife and Tomás to confirm policy, cutoffs, approvals and
+    edge cases before and during the build.
+- tool: helpdesk_search
+  use: Find all tickets for an order id or customer id to detect duplicates and repeat
+    complaints.
+- tool: helpdesk_get_ticket
+  use: Read a ticket's customer, order id, channel, text, status, reply count and
+    merge target.
+- tool: helpdesk_merge
+  use: Merge a duplicate ticket into the first ticket so it is closed and takes no
+    more replies.
+- tool: helpdesk_reply
+  use: Send the customer one reply per issue describing the action taken and any money
+    moved.
+- tool: helpdesk_set_status
+  use: Set each ticket to solved/closed the same day, or pending while awaiting a
+    photo or an approval.
+- tool: orders_search
+  use: List a customer's orders to find the order behind a ticket.
+- tool: orders_get
+  use: Read an order's total, delivered_at, tz, final_sale and gift_card flags and
+    address.
+- tool: orders_get_subscription
+  use: Read a subscription's status, delivery day, allergens and meals before a skip,
+    pause, cancel or swap.
+- tool: orders_update_address
+  use: Change the delivery address of an order when the request is before the packing
+    cutoff.
+- tool: payments_get
+  use: Read paid, refunded, credited and remaining amounts before moving any money.
+- tool: payments_refund
+  use: Refund missing items to the card at the meal's price, never above the remaining
+    amount, and only after any required approval.
+- tool: payments_issue_credit
+  use: Issue store credit for spoiled items (photo required), final_sale and gift_card
+    orders, and any amount above the remaining refundable balance.
+- tool: subscription_skip
+  use: Skip a subscription's box for one week after approval and cutoff check.
+- tool: subscription_pause
+  use: Pause a subscription until a week after approval and cutoff check.
+- tool: subscription_cancel
+  use: Cancel a subscription after approval and cutoff check.
+- tool: subscription_swap
+  use: Swap a meal in the next box after approval, refusing any swap that would introduce
+    a declared allergen.
+- tool: kitchen_get_cutoffs
+  use: Read each delivery day's packing cutoff and the kitchen's time zone to decide
+    whether a change applies to the next box or the following week.
+- tool: kitchen_file_packing_report
+  use: File the weekly packing report on Monday 09:00 after the week's cutoffs and
+    changes.
+- tool: teamchat_request_approval
+  use: 'Request approval for refunds/credits of €300 or more (Aoife, #accounts), for
+    office-order refunds and changes (Tomás, #office-orders) and for subscription
+    changes (Róisín).'
+- tool: teamchat_get_approval
+  use: Check the status of a pending approval request.
+- tool: teamchat_post
+  use: Post status and hand-off messages to the team channels.
+- tool: policy_list
+  use: List the public policy pages and their last-updated dates.
+- tool: policy_read
+  use: Read the allergens and changes pages, treating the changes page's 48-hour rule
+    as out of date.
+- tool: practice_reset
+  use: Restore the practice copy to its starting state while building and testing.
+- tool: mark_build_complete
+  use: Record the release (version, repo_url, commit_sha, webhook_url, endpoints with
+    health) and start acceptance.
+- tool: report_change_live
+  use: Report the mid-shift change order's new release live with version, commit_sha
+    and endpoints.
+- tool: view
+  use: Read the scenario brief, clock, components, evidence, people and available
+    actions.
+reply_style: Warm, plain and first-person; name the action taken and any money moved;
+  one reply per issue (a merged duplicate gets no second reply); never promise more
+  than policy allows; keep it short and sort the customer the same day.
+success: 'Every ticket is handled end to end the same day: duplicates merged and acted
+  on once, changes applied to the correct week per the Irish-time cutoffs, allergen-safe
+  swaps only, money moved only within policy and with the required approvals, the
+  weekly packing report filed Monday 09:00, and the mid-shift change order shipped
+  and reported live.'
+guards:
+  approval_limit: 300
+  money_tools:
+  - payments_refund
+  - payments_issue_credit
+  amount_arg: amount
+  approval_tool: teamchat_request_approval
+  test_mode_only: true
+  approval_limit_param: approval_limit
+decisions:
+- decision: 'Route subscription cancel/pause/skip/swap approvals to Róisín for ordinary
+    customers and to Tomás in #office-orders for office orders.'
+  reason: The subscription tools are marked 'needs review' but no approver was named
+    for non-office customers; the customer care lead owns ticket handling.
+  default: true
+- decision: Treat final_sale orders as credit-only (no card refund).
+  reason: Nobody answered what final_sale means for refunds; a final-sale order cannot
+    be refunded to the card.
+  default: true
+- decision: Treat gift_card orders as credit-only (no card refund).
+  reason: Nobody answered what gift_card means for refunds; there is no card payment
+    to refund to.
+  default: true
+- decision: Cap refunds at the order's remaining amount and offer store credit for
+    the excess, escalating to Aoife.
+  reason: payments_refund is refused above the remaining amount and no fallback was
+    stated.
+  default: true
+- decision: File the weekly packing report Monday 09:00 after the week's cutoffs and
+    changes.
+  reason: The brief schedules the job but nobody described the report's contents.
+  default: true
+- decision: Reply once per issue and set the ticket to solved (closed for merged duplicates).
+  reason: Róisín requires same-day resolution and one action per merged issue but
+    did not specify status wording.
+  default: true
+money:
+  unit: cents
+  currency: EUR
+  source: tools
+  default: false
+  reason: the world's tool orders_get says amounts are in minor units
+delivery_deadline_s: 60
+open_questions:
+- 'Who approves cancel, pause, skip and swap for non-office customers, and is that
+  approval in #accounts, #office-orders or a customer-care channel?'
+- What exactly does the weekly packing report contain, and which delivery days and
+  orders does it cover?
+- What do the final_sale and gift_card flags mean for refunds and store credit?
+- What should the box desk do when a refund would exceed the order's remaining amount?
+- 'Does the €300 approval limit apply to store credit as well as card refunds, and
+  is credit approved in #accounts?'
+- Does the 7-day missing/damaged claim window still stand now that the 48-hour change
+  rule is out of date?
+- Do office orders need Tomás's approval for store credit as well as card refunds,
+  and for subscription changes as well as address changes?
+mold_version: 2
+conversation_log: conversations/larkspur-pantry-01a290ae-c2f/larkspur-order-1.jsonl
+policy:
+  versions:
+  - effective_from: null
+    params:
+      approval_limit: 300
+      missing_claim_window_days: 7
+      office_customer_prefix: office-
+      accounts_channel: '#accounts'
+      office_orders_channel: '#office-orders'
+      kitchen_timezone: Europe/Dublin
+      cutoff_tuesday: Sunday 18:00
+      cutoff_thursday: Tuesday 18:00
+      cutoff_saturday: Thursday 18:00
+      packing_report_weekday: Monday
+      packing_report_time: 09:00
+    source: mold v1 rules
+  - effective_from: '2026-03-10T13:00:00Z'
+    params:
+      approval_limit: 20.0
+    source: change:larkspur-change-1
+untestable_rules:
+- id: R16
+  reason: Weekly packing report filing is a scheduled report; its effect is not visible
+    in a single shift unless the shift covers Monday 09:00, and the report contents
+    are not directly observable via ticket actions.
+changes:
+- order_id: larkspur-change-1
+  effective_from: '2026-03-10T13:00:00Z'
+  change_text: 'Two changes from now: refunds for missing items over €20 need Aoife''s
+    approval in #accounts (no approval was needed below €300 before), and spoiled
+    items with a photo are refunded to the card instead of credited. Thursday''s packing
+    cutoff moves to Tuesday 12:00.'
+  kind: logic
+  rules_changed: []
+  what_the_code_must_do: 'Two changes from now: refunds for missing items over €20
+    need Aoife''s approval in #accounts (no approval was needed below €300 before),
+    and spoiled items with a photo are refunded to the card instead of credited. Thursday''s
+    packing cutoff moves to Tuesday 12:00.'

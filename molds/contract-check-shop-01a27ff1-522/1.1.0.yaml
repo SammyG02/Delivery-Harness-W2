@@ -1,0 +1,232 @@
+client: Contract check shop
+summary: An app that processes helpdesk tickets requesting refunds, extracts the requested
+  amount from each ticket, refunds up to the amount the customer originally paid (via
+  the payments service), and replies to the customer confirming the refund. The app
+  handles ticket merges, partial refunds, and store credits by always respecting the
+  'up to what they paid' limit.
+request: Build an app that refunds what each ticket asks for and tells the customer.
+people:
+- id: sam
+  role: shop-owner
+  owns: Refund policy, approval thresholds, notification templates, retry/backoff
+    policy, scheduled job configuration, and all edge-case decisions not covered by
+    the core rule.
+rules:
+- id: R1
+  text: Refund the amount the customer asks for in the ticket, up to the remaining
+    paid amount on the order (total paid minus already refunded minus credited).
+  source: sam
+  default: false
+  reason: Stated repeatedly by Sam as the core policy.
+- id: R2
+  text: If a ticket is merged into another, only the primary (target) ticket is processed
+    for refund; the merged (duplicate) ticket is ignored.
+  source: sam
+  default: false
+  reason: Sam said 'Refund what the customer asks for, up to what they paid' when
+    asked about duplicate/merged tickets, implying the primary ticket governs.
+- id: R3
+  text: If an order already has partial refunds or store credits issued, refund only
+    up to the remaining paid amount (paid - refunded - credited).
+  source: sam
+  default: false
+  reason: Sam confirmed this when asked about partially refunded/credited orders.
+- id: R4
+  text: If a merged ticket (A) already received a refund and the primary ticket (B)
+    asks for more, refund B up to the remaining paid amount (do not block because
+    A was paid).
+  source: sam
+  default: false
+  reason: Sam confirmed this edge case.
+- id: R5
+  text: Approval is required for refunds above a threshold amount; the approver is
+    the shop owner (Sam) and requests are sent via teamchat.
+  source: sam
+  default: false
+  reason: Sam identified themselves as the owner who approves, but did not specify
+    the threshold amount.
+- id: R6
+  text: The refund amount is extracted from the ticket's free-text content (no structured
+    field or regex pattern was specified).
+  source: default
+  default: true
+  reason: Sam did not specify a structured field or regex; the app must parse natural
+    language. Default to parsing the first monetary amount mentioned in the ticket
+    text.
+- id: R7
+  text: 'Approval threshold: $250 (25000 cents). Refunds above this amount require
+    Sam''s approval via teamchat before processing.'
+  source: default
+  default: true
+  reason: No threshold given; $250 is a common small-business approval limit. Must
+    be confirmed with Sam.
+- id: R8
+  text: 'Customer notification: reply on the same helpdesk ticket (channel = ticket''s
+    channel) with a template confirming refund amount, order ID, ticket ID, and expected
+    settlement timeline (3-5 business days).'
+  source: default
+  default: true
+  reason: Sam did not specify channel, template, or required fields. Default to ticket
+    reply with standard confirmation details.
+- id: R9
+  text: 'Payments service brownout handling: retry refund calls with exponential backoff
+    (1s, 2s, 4s, 8s, 16s) up to 5 attempts; after max retries, mark ticket as pending
+    and alert via teamchat.'
+  source: default
+  default: true
+  reason: No retry policy given. Default to standard exponential backoff with alerting.
+- id: R10
+  text: 'Scheduled job: nightly batch at 02:00 UTC processes tickets with status ''pending''
+    (failed refunds) and retries refunds up to 3 times; also picks up new refund-request
+    tickets created in the last 24h.'
+  source: default
+  default: true
+  reason: Sam did not confirm scheduled jobs. Default to nightly retry batch for resilience.
+- id: R11
+  text: 'Store credit vs cash: if an order has store credit issued, refund remaining
+    cash amount only; do not convert credit to cash.'
+  source: default
+  default: true
+  reason: Sam did not specify. Default to cash refund only up to remaining paid (credits
+    are separate).
+- id: R12
+  text: 'Idempotency: each refund request uses an idempotency key of format ''refund-{ticket_id}-{attempt_number}''
+    to prevent duplicate refunds on retries.'
+  source: default
+  default: true
+  reason: Required for safe retries; not specified by client.
+event_kinds:
+- kind: ticket.created
+  payload:
+    ticket_id: the ticket to handle
+  handling: Extract refund amount from ticket text, look up order payment status,
+    check approval threshold, request approval if needed, then refund up to remaining
+    paid and reply to customer.
+- kind: approval.decided
+  payload:
+    approval_id: the approval request ID
+    decision: approved | rejected
+  handling: If approved, proceed with refund and reply; if rejected, reply to customer
+    that refund was declined and close ticket.
+- kind: schedule.nightly_retry
+  payload: {}
+  handling: Fetch tickets with status 'pending' (failed refunds) and new refund-request
+    tickets from last 24h; retry refunds up to 3 times with backoff.
+- kind: refund.settled
+  payload:
+    refund_id: the refund that settled
+    order_id: the order
+    amount: amount in cents
+  handling: Update ticket status to 'solved' and optionally send settlement confirmation
+    to customer.
+services:
+- tool: helpdesk_get_ticket
+  use: Fetch ticket details (customer, order_id, text, status, merged_into) when a
+    ticket.created event arrives.
+- tool: helpdesk_search
+  use: Find all tickets for an order_id to check for duplicates/merges and prior refund
+    requests.
+- tool: payments_get
+  use: Get paid, refunded, credited, and remaining amounts for the order to compute
+    the maximum refundable amount.
+- tool: teamchat_request_approval
+  use: Request Sam's approval when refund amount exceeds the approval threshold (default
+    $250).
+- tool: payments_refund
+  use: Issue the refund to the original payment method, up to the remaining paid amount,
+    with idempotency key.
+- tool: helpdesk_reply
+  use: Send confirmation reply to the customer on the ticket with refund amount, order
+    ID, ticket ID, and settlement timeline.
+- tool: helpdesk_set_status
+  use: Update ticket status to 'pending' (awaiting approval/retry), 'solved' (refund
+    issued), or 'closed' (rejected).
+- tool: helpdesk_merge
+  use: Merge duplicate tickets into the primary ticket when detected (optional, if
+    app handles merges proactively).
+- tool: teamchat_post
+  use: Alert the team when refund retries are exhausted or other operational issues
+    occur.
+- tool: view
+  use: Inspect the solver view for clock, components, evidence, people, and actions
+    during development and debugging.
+reply_style: 'Professional, concise, and reassuring. Include: refund amount (formatted
+  in currency), order ID, ticket ID, expected settlement date (3-5 business days),
+  and a reference number. Tone: helpful and transparent.'
+success: Every refund-request ticket receives a reply confirming the refund amount
+  (or denial reason) within 60 seconds of ticket creation (or approval decision).
+  Refunds never exceed the remaining paid amount. No duplicate refunds for merged
+  tickets. All approvals are recorded. Failed refunds are retried nightly until settled
+  or max retries reached.
+guards:
+  approval_limit: 25000
+  money_tools:
+  - payments_refund
+  - payments_issue_credit
+  amount_arg: amount
+  approval_tool: teamchat_request_approval
+  test_mode_only: true
+decisions:
+- decision: Refund amount parsed from free-text ticket content using first monetary
+    amount found.
+  reason: No structured field or regex provided by client.
+  default: true
+- decision: Approval threshold set to $250 (25000 cents).
+  reason: Common small-business limit; client did not specify.
+  default: true
+- decision: Customer notification via helpdesk reply on the same ticket.
+  reason: Client did not specify channel; ticket reply is the natural channel.
+  default: true
+- decision: Exponential backoff retry (1s, 2s, 4s, 8s, 16s) up to 5 attempts for payments
+    brownouts.
+  reason: Standard resilience pattern; client did not specify.
+  default: true
+- decision: Nightly retry batch at 02:00 UTC for failed refunds and new tickets.
+  reason: Client did not confirm scheduled jobs; nightly batch ensures eventual consistency.
+  default: true
+- decision: Store credit does not convert to cash; refund only remaining cash paid.
+  reason: Client did not specify; credits are separate liability.
+  default: true
+- decision: 'Idempotency key format: ''refund-{ticket_id}-{attempt_number}''.'
+  reason: Required for safe retries; not specified by client.
+  default: true
+money:
+  unit: cents
+  currency: USD
+  source: tools
+  default: false
+  reason: the world's tool payments_get says amounts are in minor units
+delivery_deadline_s: 60
+open_questions:
+- What is the exact approval threshold amount (in dollars/cents)?
+- What is the exact customer notification template text?
+- Should the app parse refund amounts from ticket text using a specific regex or NLP,
+  or is the first monetary amount sufficient?
+- What is the expected settlement timeline to communicate to customers (e.g., 3-5
+  business days, 5-7 days)?
+- Are there any other approval tiers (e.g., higher amounts require manager + owner)?
+- Should the app proactively merge duplicate tickets, or only handle merges that already
+  exist?
+- What is the timezone for the nightly scheduled job (currently defaulted to UTC)?
+- Are there any refund reason codes or categories that affect processing?
+- What should happen if a ticket requests a refund but the order is fully refunded
+  already (remaining = 0)?
+- Should the app handle partial refund requests (e.g., customer asks for $50 on a
+  $100 order) differently from full refund requests?
+mold_version: 2
+conversation_log: conversations/contract-check-shop-01a27ff1-522/check-order-1.jsonl
+policy:
+  versions:
+  - effective_from: '2026-01-05T09:02:30Z'
+    params:
+      additional_refund_channels:
+      - '#approvals'
+    source: change:check-change-1
+changes:
+- order_id: check-change-1
+  effective_from: '2026-01-05T09:02:30Z'
+  change_text: 'From now on, post every refund in #approvals too.'
+  kind: logic
+  rules_changed:
+  - R8
+  what_the_code_must_do: null

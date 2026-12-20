@@ -43,9 +43,11 @@ Two transports, chosen with `HARNESS_TRANSPORT`:
   reports, unwritten rules), and is asked to name each action together with the record fields it touches.
   Every question and answer goes to `conversations/<product>/<order>.jsonl`. Larkspur try 5 found 4 of 7 hidden
   requirements with 53 questions (40 ignored by Sim Hours as near-repeats); tries 6 and 7 found 6 of 7.
-- **The mold** (`mold/mold.yaml` in each product repository): the rules, each with its source (who said it)
-  or marked as a default with a reason; policy values kept as data with an `effective_from` per version
-  (`harness/factory/planner.py`).
+- **The mold** (`mold/mold.yaml` in each product repository, and copied into this repository under `molds/`): the
+  rules, each with its `source` (who said it) or marked `default: true` with a `reason`; every decision the harness
+  made itself, marked and with its reason; policy values kept as data with an `effective_from` per version
+  (`harness/factory/planner.py`). `tools/trace.py` writes MOLDS.md, which ties each rule to the interview line its
+  text came from and lists any rule with no source and no marked default (none today).
 
 ## 3. Stages and routing
 
@@ -64,6 +66,11 @@ call is in `ledger/llm-calls.jsonl` and every stage in `ledger/stages.jsonl`.
 
 Larkspur tries 3 to 7 ran the paid profile, set per stage with `HARNESS_MODELS_<STAGE>`: DeepSeek V4.1 Flash for interview, plan and tickets; gpt-oss-120b (another family) for writing and reviewing checks; Claude Haiku 5.5 for the builder from try 4. The reasons and the measured effect of each switch are in `ledger/routing.jsonl` and RESULTS.md.
 
+Reading a routing change: RESULTS.md gives, for each change, its effect on time and outcome next to the spend it
+added (for example free to paid: a ticket step from 13.2 s to 4.5 s and 7 to 13 cases correct, for about $1.10 a
+run). A change is worth keeping when the measured gain is on what the client is graded on; a change with no gain
+(the builder's switch to Claude Haiku 5.5: 0 of 18 checks either way) is recorded as such.
+
 `HARNESS_MODEL_PROFILE` switches to paid OpenRouter models or Claude, always under a daily USD cap
 (`harness/models/llm.py`; the cap is `HARNESS_PAID_CAP_USD`). Every process shares one per-minute request window
 (a small SQLite file); the free profile keeps the free models' limits (18 a minute, long cooldowns), the paid
@@ -71,6 +78,17 @@ profile gets 200 a minute and short cooldowns. Larkspur try 5 still had the free
 159 deliveries to "model unavailable"; try 7, with the paid limits, lost none. Paid calls use 10 Academy's key
 (`OPENROUTER_PAID_API_KEY`) first; when it answers 402, or 403 "key limit", every process moves to the user's own
 key through a shared marker file.
+
+## 3b. Tracing a release
+
+Every release commit is made in the product repository by the harness's GitHub App and authored
+`delivery-harness[bot]`; its message names the issues it closes, the Sim Hours run, the order, the version, the build
+and the gate result (`harness/factory/orders.py`). The same release is a line in `ledger/releases.jsonl`. A mismatch
+is caught by `tools/trace.py --check`, which reads each release's commit from the product repository and fails when
+the commit is missing, when the run or order it names differs from the ledger, or when the order is not in
+`ledger/orders.jsonl`; it also shows the models that ran each stage of the product (from `ledger/stages.jsonl`), so a
+commit leads to its routing. `tools/report.py --check` fails when RELEASES.md or RESULTS.md no longer match the ledger;
+both run on every push (`.github/workflows/report-check.yml`).
 
 ## 4. Checks, review and the gate: where the checks live and how builders are kept from them
 
@@ -92,6 +110,9 @@ key through a shared marker file.
   passes in all 3 of its runs and at least 90% of the other checks pass. Every decision is in
   `ledger/gate.jsonl`. A build that passes is also run on the practice world before release
   (`harness/factory/smoke.py`).
+- **Planted bugs:** `tools/planted_bugs.py` plants one bug at a time into the builder's best build (5 of 10 checks
+  at the gate), runs the same check runner against the same checks, and records which checks catch it
+  (PLANTED_BUGS.md): 5 of 6 caught; a refund when nothing is left was not.
 - **When no build passes:** a build that passed at least 80% with no wrong money may ship (`SHIP_BEST_MIN`);
   otherwise the generic runtime goes live (`harness/runtime/agent_app.py`: a model handles each delivery from
   the mold, inside the same code guards). This is disclosed in each release's notes. So far every release
@@ -106,6 +127,11 @@ key through a shared marker file.
   first result (stored, or the same in-flight task); events and webhooks are de-duplicated by id
   (`harness/hooks.py`); a delivery not finished before its deadline is answered `deferred` and finished in the
   background. Every delivery is recorded with the version that served it in `deliveries/<run_id>.jsonl`.
+- **A delivery during the switch:** the traffic channel reads the live version when the delivery arrives and counts
+  it in flight on that version (`traffic._forward`). A delivery that arrived just before the switch finishes on the
+  old version and is recorded as served by it; the next one goes to the new version; the old version is stopped only
+  when nothing is in flight on it, after a further 30 s grace (`deploy._drain_and_stop`;
+  `tests/test_delivery_during_switch.py`).
 - **Guards in code, shared by built apps and the runtime** (`harness/apphost/context.py`): idempotency keys
   built from case ids (a hand-made key is refused), the money and approval guard, and the world's money unit.
 - **The runtime's own guards** (`harness/runtime/agent_app.py`, `refuse` and `claim_order_money`), each run between

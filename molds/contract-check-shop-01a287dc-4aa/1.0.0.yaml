@@ -1,0 +1,199 @@
+client: Contract check shop
+summary: 'An app that processes refund requests from helpdesk tickets: for each ticket,
+  it reads the customer''s requested amount, checks the order''s remaining refundable
+  balance via payments_get, issues a refund up to that amount via payments_refund,
+  replies to the customer confirming the refund, and updates the ticket status. The
+  app handles ticket.created events and any approval.decided webhooks if approvals
+  are required.'
+request: Build an app that refunds what each ticket asks for and tells the customer.
+people:
+- id: sam
+  role: shop-owner
+  owns: Refund policy, approval thresholds, message templates, channel preferences,
+    error handling procedures, scheduled job definitions
+rules:
+- id: R1
+  text: Refund the amount the customer asks for, up to the remaining refundable amount
+    on the order (paid minus already refunded/credited).
+  source: sam
+  default: false
+  reason: Sam repeated this rule in response to multiple questions about refund calculation,
+    partial vs full refunds, and exceeding remaining amount.
+- id: R2
+  text: The test shop receives a handful of orders per day starting at 09:00.
+  source: sam
+  default: false
+  reason: Sam mentioned this when asked about payment record checking.
+- id: R3
+  text: Each ticket contains the customer's refund request amount in a structured
+    field or parsable free text; the app must extract the requested amount from the
+    ticket.
+  source: default
+  default: true
+  reason: Sam did not answer how the app knows the requested amount. A structured
+    field (e.g., custom field 'refund_amount_requested') is assumed for reliability;
+    if absent, the app parses the ticket text for a currency amount.
+- id: R5
+  text: Refunds are processed immediately when a ticket is created (or when the app
+    receives the ticket.created event).
+  source: default
+  default: true
+  reason: Sam did not answer timing question. Immediate processing on ticket creation
+    is the simplest contract-compliant behavior.
+- id: R6
+  text: If payments_refund fails (e.g., brownout), the app retries with exponential
+    backoff (3 attempts, 10s, 30s, 60s), then marks the ticket pending and alerts
+    the shop owner via teamchat_post.
+  source: default
+  default: true
+  reason: Sam did not answer error handling. Retry with backoff and human alert is
+    a standard resilient pattern.
+- id: R7
+  text: If multiple tickets for the same order request refunds, each is processed
+    independently; the remaining refundable balance is checked at processing time
+    via payments_get, so later tickets see the updated balance.
+  source: default
+  default: true
+  reason: Sam did not answer multi-ticket handling. Independent processing with real-time
+    balance check ensures 'up to what they paid' is respected across tickets.
+- id: R8
+  text: 'The customer is told via the same channel the ticket came from (email, in-app,
+    etc.) with a message: ''Your refund of {amount} for order {order_id} has been
+    processed. It will appear on your original payment method within 5-10 business
+    days.'''
+  source: default
+  default: true
+  reason: Sam did not answer message template or channel. Using the ticket's channel
+    and a standard confirmation template is a reasonable default.
+- id: R9
+  text: No scheduled jobs are required for refunds; all processing is event-driven
+    on ticket.created.
+  source: default
+  default: true
+  reason: Sam did not answer scheduled job question. The contract check scenario is
+    event-driven.
+- id: R-APPROVAL
+  text: 'Every refund or credit waits for approval: request it with teamchat_request_approval
+    for the exact amount, set the case to pending, tell the customer it is being reviewed,
+    and move money only after an approval.decided that approves it.'
+  source: default
+  default: true
+  reason: No person named an approval limit. Refunds and credits cannot be undone,
+    so the safe default is that every one waits for a person's approval (limit 0).
+event_kinds:
+- kind: ticket.created
+  payload:
+    ticket_id: the ticket to handle
+  handling: Extract requested amount from ticket, fetch order payment status via payments_get,
+    compute refundable amount (min(requested, remaining)), call payments_refund, reply
+    to customer via helpdesk_reply, set ticket status to solved via helpdesk_set_status.
+- kind: approval.decided
+  payload:
+    approval_id: the approval request ID
+    status: approved | rejected
+    subject: ticket ID or order ID
+    amount: amount in minor units
+  handling: If approval was required (not in current rules), proceed with refund on
+    approved, notify customer of rejection on rejected. Currently unused due to R4.
+services:
+- tool: helpdesk_get_ticket
+  use: On ticket.created, fetch full ticket details (customer, order_id, channel,
+    text) to extract requested amount and identify order.
+- tool: payments_get
+  use: After getting order_id from ticket, call payments_get to retrieve paid, refunded,
+    credited, and remaining amounts (in minor units) to compute remaining refundable
+    balance.
+- tool: payments_refund
+  use: Issue refund for the computed amount (min(requested, remaining)) to the original
+    payment method. Amount in minor units.
+- tool: helpdesk_reply
+  use: Send confirmation message to customer on the ticket's channel with refund amount
+    and order reference.
+- tool: helpdesk_set_status
+  use: Set ticket status to 'solved' after successful refund, or 'pending' if refund
+    fails after retries.
+- tool: teamchat_post
+  use: Alert shop owner if refund fails after retries (per R6).
+- tool: helpdesk_search
+  use: 'Optional: find related tickets for the same order to log context (not required
+    by rules).'
+reply_style: Concise, professional, includes refund amount in major units (e.g., $12.34),
+  order ID, and settlement timeline.
+success: Every ticket.created event results in a refund issued for the requested amount
+  (capped at remaining balance), a customer reply sent, and ticket status updated.
+  No refund exceeds remaining balance. Failures are retried and escalated. No money
+  moves without a recorded approval for at least that amount.
+guards:
+  approval_limit: 0
+  money_tools:
+  - payments_refund
+  amount_arg: amount
+  approval_tool: teamchat_request_approval
+  test_mode_only: true
+  approval_limit_default: true
+  approval_limit_reason: No person named an approval limit. Refunds and credits cannot
+    be undone, so the safe default is that every one waits for a person's approval
+    (limit 0).
+  approval_limit_param: approval_limit
+decisions:
+- decision: Requested amount is extracted from a ticket custom field 'refund_amount_requested'
+    (minor units) if present; otherwise parsed from ticket text as the first currency
+    amount found.
+  reason: Sam did not specify how the amount is conveyed. A structured field is preferred
+    for reliability; free-text parsing is a fallback.
+  default: true
+- decision: Refunds are processed synchronously on ticket.created event; no batch
+    or scheduled processing.
+  reason: Sam did not specify timing. Immediate processing satisfies 'refunds what
+    each ticket asks for' without delay.
+  default: true
+- decision: Currency is USD; amounts in tools are minor units (cents).
+  reason: payments_get and payments_refund use minor units per tool descriptions.
+    USD is assumed as no other currency indicated.
+  default: true
+- decision: Customer reply uses the ticket's channel (from helpdesk_get_ticket.channel)
+    and a fixed template with amount formatted in major units.
+  reason: Sam did not specify channel or template. Using the ticket's origin channel
+    ensures the customer sees it.
+  default: true
+- decision: Every money move waits for approval (limit 0).
+  reason: No person named an approval limit. Refunds and credits cannot be undone,
+    so the safe default is that every one waits for a person's approval (limit 0).
+  default: true
+money:
+  unit: cents
+  currency: USD
+  source: tools
+  default: false
+  reason: the world's tool payments_get says amounts are in minor units
+delivery_deadline_s: 60
+open_questions:
+- What is the exact field name or format for the requested refund amount in a ticket?
+  (custom field name, text pattern)
+- Should the app merge duplicate tickets for the same order before processing, or
+  process each independently?
+- Is there any refund amount that requires manual approval via teamchat_request_approval?
+  If so, what is the threshold?
+- What is the exact message template and should it vary by channel (email vs in-app
+  vs SMS)?
+- Are there any scheduled reconciliation jobs the app must implement (e.g., daily
+  refund settlement check via refund.settled webhook)?
+- How should the app handle a ticket that requests a refund for an order that has
+  no remaining refundable balance?
+- Should the app support store credit (payments_issue_credit) as an alternative to
+  card refund, and under what conditions?
+mold_version: 1
+conversation_log: conversations/contract-check-shop-01a287dc-4aa/check-order-1.jsonl
+policy:
+  versions:
+  - effective_from: null
+    params:
+      approval_limit: 0
+    source: mold v1 rules
+untestable_rules:
+- id: R2
+  reason: Describes external shop order intake timing and volume; the app does not
+    enforce or expose it, so no tool call, reply, or status shows it.
+- id: R9
+  reason: States no scheduled jobs are required; the absence of scheduled jobs cannot
+    be observed from outside via tool call, reply, status, or answer within one shift.

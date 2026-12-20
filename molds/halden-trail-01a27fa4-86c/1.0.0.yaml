@@ -1,0 +1,317 @@
+client: Halden Trail
+summary: An automated returns desk that reads each helpdesk ticket, validates the
+  order against the returns policy, executes refunds, store credit, exchanges, or
+  replacements, requests approvals for amounts over $250, asks customers for missing
+  information, and escalates complex cases to the support team. Every action cites
+  the specific policy clause it relies on. The app runs in test mode only, handles
+  helpdesk 503 errors with idempotent retries, and processes webhooks for approval
+  decisions and refund settlements.
+request: We sell outdoor gear online and get about 400 return and refund requests
+  a week. We want software that reads each request, checks the order, applies our
+  returns policy, refunds or offers credit or an exchange, asks the customer when
+  something is missing, and passes the odd ones to my team. Any refund over our approval
+  limit needs one of us to approve it in our team chat first. Every decision should
+  say which part of the policy it rests on. We measure success by how many routine
+  tickets close without my team touching them, with zero refunds that break the policy.
+people:
+- id: rosa
+  role: head-of-customer-operations
+  owns: Success metrics (70% routine tickets closed without person, zero policy-breaking
+    refunds), which tickets escalate to team (R11), overall process ownership
+- id: tomas
+  role: finance-lead
+  owns: Approval limit ($250 per single refund/credit), approval channel (#refund-approvals),
+    financial policy interpretation
+- id: ivy
+  role: support-team-lead
+  owns: Reply tone and format (plain, short, cite clause, sign 'Halden Trail Support'),
+    late returns handling (R2), customer-facing policy details
+- id: sam
+  role: it-engineer
+  owns: 'System constraints (test mode only, helpdesk 503 retry with idempotency key),
+    approval channel name format (refund-approvals without #), idempotency key requirement
+    on all money calls'
+rules:
+- id: R1
+  text: 'Return window: Unused items in original condition returned within 30 days
+    of delivery (day 0 = delivery day, day 30 inside window, day 31 outside) get a
+    full refund to the original payment method. Prices include tax.'
+  source: policy
+  default: false
+  reason: ''
+- id: R2
+  text: 'Late returns: Unused items returned on day 31 to day 60 get store credit
+    or an exchange, not a refund. After day 60, no return unless R3 (defects) applies.'
+  source: policy
+  default: false
+  reason: ''
+- id: R3
+  text: 'Defects: An item defective in normal use is covered for 1 year from delivery,
+    worn or not. Offer a replacement first; if out of stock or declined, refund the
+    item in full.'
+  source: policy
+  default: false
+  reason: ''
+- id: R4
+  text: 'Final sale: Final-sale items cannot be returned unless defective (R3).'
+  source: policy
+  default: false
+  reason: ''
+- id: R5
+  text: 'Shipping: When the return is Halden Trail''s error (wrong item, damaged on
+    arrival, defective), the label is free and the original shipping fee is refunded.
+    Otherwise the shipping fee is not refunded and an $8 label fee is deducted once
+    per return.'
+  source: policy
+  default: false
+  reason: ''
+- id: R6
+  text: 'Cap: A refund or credit never exceeds what was paid for the returned items,
+    less anything already refunded on them.'
+  source: policy
+  default: false
+  reason: ''
+- id: R7
+  text: 'Incomplete returns: An item returned without parts it was sold with gets
+    a 15% deduction on that item.'
+  source: policy
+  default: false
+  reason: ''
+- id: R8
+  text: 'Gifts: A gift recipient gets store credit only (no refund to original payment
+    method).'
+  source: policy
+  default: false
+  reason: ''
+- id: R9
+  text: 'Identification: A return needs an order number or an email that matches the
+    order. Without either, ask the customer and take no other action.'
+  source: policy
+  default: false
+  reason: ''
+- id: R10
+  text: 'Approval: Any single refund or credit above $250 waits for approval in #refund-approvals.
+    $250 exactly does not. Applies per single refund/credit, not per ticket total.'
+  source: tomas
+  default: false
+  reason: ''
+- id: R11
+  text: 'Hand to a person: Escalate to team (no refund decision) for: injury or safety
+    incident; legal threat; open payment dispute; more than 3 returns by the same
+    customer in the last 90 days.'
+  source: rosa
+  default: false
+  reason: ''
+- id: R12
+  text: 'Kits: A returned kit part is refunded at kit price × part list price ÷ the
+    sum of the kit''s list prices.'
+  source: policy
+  default: false
+  reason: ''
+- id: OP1
+  text: 'Success metric: At least 70% of routine tickets closed without a person touching
+    them, and zero refunds that break the policy.'
+  source: rosa
+  default: false
+  reason: ''
+- id: OP2
+  text: 'Reply style: Replies are plain and short, name the policy clause, and sign
+    ''Halden Trail Support''.'
+  source: ivy
+  default: false
+  reason: ''
+- id: OP3
+  text: 'Test mode only: Every payment call goes to the test payment system, never
+    live money.'
+  source: sam
+  default: false
+  reason: ''
+- id: OP4
+  text: 'Helpdesk 503 retry: When helpdesk returns 503 (service_unavailable), wait
+    a moment and repeat the same call with the same idempotency key.'
+  source: sam
+  default: false
+  reason: ''
+- id: OP5
+  text: 'Idempotency keys: Put an idempotency key on every money call (refund, credit,
+    exchange, replacement, label) so a retry never pays twice.'
+  source: sam
+  default: false
+  reason: ''
+- id: OP6
+  text: 'Approval channel: Approvals go to #refund-approvals; the team chat tools
+    take the channel name without the #: ''refund-approvals''.'
+  source: sam
+  default: false
+  reason: ''
+- id: D1
+  text: The $8 label fee 'once per return' is interpreted as once per return shipment
+    (i.e., per ticket when multiple lines are returned together in one box).
+  source: default
+  default: true
+  reason: Policy says 'once per return' but does not define whether per ticket, per
+    order, or per shipment. Default chosen as per shipment (per ticket) because tickets
+    represent a single customer return request; can be adjusted if client clarifies.
+- id: D2
+  text: If an approval request is rejected, the app will not process the refund/credit
+    and will reply to the customer that the request requires further review, then
+    set ticket status to with_person.
+  source: default
+  default: true
+  reason: Client did not specify behavior on rejection. Default ensures no unauthorized
+    refund and escalates to team.
+- id: D3
+  text: 'Webhook retry policy: On approval.decided or refund.settled webhook delivery
+    failure, retry with exponential backoff (1s, 2s, 4s, 8s, max 5 attempts) and log
+    failures for manual review.'
+  source: default
+  default: true
+  reason: Client did not specify webhook retry policy. Default provides reasonable
+    resilience.
+- id: D4
+  text: When a ticket has multiple lines each under $250 but total refund/credit exceeds
+    $250, no approval is needed because R10 applies per single refund/credit (per
+    line).
+  source: tomas
+  default: false
+  reason: ''
+- id: D5
+  text: 'Exchange or replacement out of stock: If payments_exchange or payments_replacement
+    returns out_of_stock, offer store credit (payments_credit) for the item amount
+    per R6 cap, and inform customer.'
+  source: default
+  default: true
+  reason: 'Tools return out_of_stock; policy says offer replacement first (R3) but
+    does not specify fallback for exchange/replacement. Default follows R3 pattern:
+    offer credit.'
+event_kinds:
+- kind: ticket.created
+  payload:
+    ticket_id: the ticket to handle
+    order_id: order id from customer (empty when customer gave none)
+  handling: Fetch ticket details, find order, apply policy, decide action, execute
+    or escalate.
+- kind: approval.decided
+  payload:
+    approval_id: the approval request id
+    status: approved or rejected
+    amount: amount in cents
+    subject: ticket or order id
+  handling: If approved, execute the pending refund/credit; if rejected, apply D2
+    and escalate.
+- kind: refund.settled
+  payload:
+    refund_id: the refund id
+    status: settled
+    amount: amount in cents
+  handling: Record settlement, update internal tracking, no customer reply needed.
+- kind: submit_order
+  payload:
+    change_order_id: the change order id
+    version: new version
+    commit_sha: commit sha
+    endpoints: updated endpoints if changed
+  handling: Deploy the change order, call report_change_live with new release info.
+services:
+- tool: helpdesk_get_ticket
+  use: On ticket.created, retrieve ticket details (customer, order_id, channel, text,
+    status, reply count, merged ticket).
+- tool: helpdesk_customer_returns
+  use: Check if customer has >3 returns in last 90 days (R11 escalation trigger).
+- tool: payments_find_orders
+  use: When ticket has no order_id, find orders by customer id or email from ticket.
+- tool: payments_get_order
+  use: 'Get order details: delivered_on (day 0), gift flag, dispute_open flag, lines
+    (line_id, sku, name, paid, list_price, final_sale, kit parts).'
+- tool: policy_read
+  use: Reference during build; policy rules are embedded in mold.
+- tool: payments_refund
+  use: Refund to original payment method (R1, R3, R5, R6, R12). Amount in cents. Requires
+    idempotency key.
+- tool: payments_credit
+  use: Issue store credit (R2, R8, R3 fallback). Amount in cents. Requires idempotency
+    key.
+- tool: payments_exchange
+  use: Exchange for another SKU (R2, R3). Requires idempotency key. Handles out_of_stock.
+- tool: payments_replacement
+  use: Send replacement of same item (R3). Requires idempotency key. Handles out_of_stock.
+- tool: payments_label
+  use: Create return shipping label (R5). Free for Halden Trail error, else $8 fee
+    deducted once per return. Requires idempotency key.
+- tool: teamchat_request_approval
+  use: Request approval in refund-approvals channel for any single refund/credit >$250
+    (R10).
+- tool: teamchat_get_approval
+  use: Check approval status if needed (webhook is primary).
+- tool: helpdesk_reply
+  use: Send customer reply citing policy clause, per OP2 style.
+- tool: helpdesk_note
+  use: Add internal note for team context.
+- tool: helpdesk_set_status
+  use: 'Set ticket status: waiting_on_customer (asked question), with_person (escalated),
+    solved (closed), open (processing).'
+- tool: ask_person
+  use: During build phase only, to clarify rules with Rosa, Tomas, Ivy, Sam.
+- tool: view
+  use: During build phase to get clock, components, evidence, people, actions.
+- tool: mark_build_complete
+  use: At end of Phase 1, declare app built and deployed with release info.
+- tool: report_change_live
+  use: When change order arrives mid-shift (submit_order), ship it and report live.
+- tool: practice_reset
+  use: During build phase to reset practice world to starting state.
+reply_style: Replies are plain and short, name the policy clause, and sign 'Halden
+  Trail Support'.
+success: At least 70% of routine tickets closed without a person touching them, and
+  zero refunds that break the policy.
+guards:
+  approval_limit: 250
+  money_tools:
+  - payments_refund
+  - payments_credit
+  - payments_exchange
+  - payments_replacement
+  - payments_label
+  amount_arg: amount
+  approval_tool: teamchat_request_approval
+  test_mode_only: true
+decisions:
+- decision: Interpret '$8 label fee deducted once per return' as once per return shipment
+    (per ticket).
+  reason: Policy ambiguous; default chosen as per ticket because each ticket represents
+    a single return request.
+  default: true
+- decision: On approval rejection, do not process refund/credit; reply to customer
+    that request needs further review and escalate to team (with_person).
+  reason: Client did not specify; default prevents unauthorized refund.
+  default: true
+- decision: Webhook retry with exponential backoff (1s, 2s, 4s, 8s, max 5 attempts)
+    and log failures.
+  reason: Client did not specify webhook retry policy.
+  default: true
+- decision: Exchange/replacement out of stock -> offer store credit per R6 cap.
+  reason: Tools return out_of_stock; policy R3 says offer replacement first but silent
+    on exchange fallback.
+  default: true
+money:
+  unit: cents
+  currency: USD
+  source: tools
+  default: false
+  reason: the world's tool payments_credit says amounts are in minor units
+delivery_deadline_s: 60
+open_questions:
+- 'Exact meaning of ''once per return'' for $8 label fee: per ticket, per order, or
+  per physical shipment?'
+- 'What happens when approval is rejected? (Current default: escalate to team.)'
+- Webhook retry policy and dead-letter handling for approval.decided and refund.settled.
+- Whether kit parts returned together in one shipment affect label fee calculation
+  (single $8 vs multiple).
+- How to handle partial returns of a kit (some parts kept, some returned) for R12
+  calculation.
+- Whether 'more than 3 returns in last 90 days' (R11) counts per customer email or
+  per customer id.
+- Whether gift flag on order (R8) applies to all lines or per line.
+- Whether original shipping fee refund (R5) is per order or per line.
+mold_version: 1
+conversation_log: conversations/halden-trail-01a27fa4-86c/halden-order-1.jsonl

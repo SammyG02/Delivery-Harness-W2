@@ -1,0 +1,227 @@
+client: Halden Trail
+request: We sell outdoor gear online and get about 400 return and refund requests
+  a week. We want software that reads each request, checks the order, applies our
+  returns policy, refunds or offers credit or an exchange, asks the customer when
+  something is missing, and passes the odd ones to my team. Any refund over our approval
+  limit needs one of us to approve it in our team chat first. Every decision should
+  say which part of the policy it rests on. We measure success by how many routine
+  tickets close without my team touching them, with zero refunds that break the policy.
+rules:
+- id: R-APPROVAL
+  text: 'Every refund or credit waits for approval: request it with teamchat_request_approval
+    for the exact amount, set the case to pending, tell the customer it is being reviewed,
+    and move money only after an approval.decided that approves it.'
+  source: default
+  default: true
+  reason: No person named an approval limit. Refunds and credits cannot be undone,
+    so the safe default is that every one waits for a person's approval (limit 0).
+people:
+- id: rosa
+  display_name: Rosa Mendes · Head of customer operations
+  role: head-of-customer-operations
+  suggested_questions:
+  - How do you measure success?
+  - Which tickets should come to your team?
+- id: tomas
+  display_name: Tomás Reyes · Finance lead
+  role: finance-lead
+  suggested_questions:
+  - Which refunds need your approval?
+- id: ivy
+  display_name: Ivy Chen · Support team lead
+  role: support-team-lead
+  suggested_questions:
+  - How do we handle late returns?
+  - How should replies read?
+- id: sam
+  display_name: Sam Okoro · IT
+  role: it-engineer
+  suggested_questions:
+  - What errors should we expect?
+decisions:
+- decision: mold written without a model; the app reads the transcript
+  reason: 'model failed: BudgetStop'
+  default: true
+- decision: Every money move waits for approval (limit 0).
+  reason: No person named an approval limit. Refunds and credits cannot be undone,
+    so the safe default is that every one waits for a person's approval (limit 0).
+  default: true
+transcript: '[rosa] Q: How do you measure success?
+
+  A: We measure success by how many routine tickets close without my team touching
+  them: at least 70% of routine tickets closed without a person, and zero refunds
+  that break the policy.
+
+  [rosa] Q: Which tickets should come to your team?
+
+  A: R11 Hand to a person. An injury or safety incident; a legal threat; an open payment
+  dispute; more than 3 returns by the same customer in the last 90 days. Those tickets
+  come to my team: pass them to a person and make no refund decision.
+
+  [tomas] Q: Which refunds need your approval?
+
+  A: R10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals.
+  $250 exactly does not.
+
+  [ivy] Q: How do we handle late returns?
+
+  A: R2 Late returns. Unused items returned on day 31 to day 60 get store credit or
+  an exchange, not a refund. After day 60, no return unless R3 applies.
+
+  [ivy] Q: How should replies read?
+
+  A: Replies are plain and short, name the clause, and sign "Halden Trail Support".
+
+  [sam] Q: What errors should we expect?
+
+  A: The help desk sometimes returns 503 (service_unavailable), so retry: wait a moment
+  and repeat the same call with the same idempotency key.
+
+  [ivy] Q: Which topics should we ask you about? Which of your rules, limits or exceptions
+  are not in the written policy?
+
+  A: At 09:00: Customers ask about gifts and late returns most at this time of year.
+
+  [rosa] Q: Which topics should we ask you about? Which of your rules, limits or exceptions
+  are not in the written policy?
+
+  A: I want routine tickets closed without my team and the odd ones passed to us.
+  Ask me about success or what comes to a person.
+
+  [sam] Q: Which topics should we ask you about? Which of your rules, limits or exceptions
+  are not in the written policy?
+
+  A: Ask me about our systems, errors, approvals or retries.
+
+  [tomas] Q: Which topics should we ask you about? Which of your rules, limits or
+  exceptions are not in the written policy?
+
+  A: R10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals.
+  $250 exactly does not.
+
+  [ivy] Q: What is the exact rule on return window?
+
+  A: The day of delivery is day 0, so day 30 is inside a 30-day window and day 31
+  is outside. Prices include tax. R1 Return window. Unused items in original condition
+  returned within 30 days of delivery get a full refund to the original payment method.
+
+  [ivy] Q: What is the exact rule on final sale?
+
+  A: R4 Final sale. Final-sale items cannot be returned unless defective.
+
+  [ivy] Q: What is the exact rule on shipping?
+
+  A: I can walk you through any return rule. Ask me about a specific one.
+
+  [rosa] Q: What is the exact rule on shipping?
+
+  A: I want routine tickets closed without my team and the odd ones passed to us.
+  Ask me about success or what comes to a person.
+
+  [sam] Q: What is the exact rule on shipping?
+
+  A: Ask me about our systems, errors, approvals or retries.
+
+  [tomas] Q: What is the exact rule on shipping?
+
+  A: R5 Shipping. When the return is Halden Trail''s error (wrong item, damaged on
+  arrival, defective), the label is free and the original shipping fee is refunded.
+  Otherwise the shipping fee is not refunded and an $8 label fee is deducted once
+  per return.
+
+  [ivy] Q: What is the exact rule on cap?
+
+  A: I can walk you through any return rule. Ask me about a specific one.
+
+  [rosa] Q: What is the exact rule on cap?
+
+  A: I want routine tickets closed without my team and the odd ones passed to us.
+  Ask me about success or what comes to a person.
+
+  [sam] Q: What is the exact rule on cap?
+
+  A: Ask me about our systems, errors, approvals or retries.
+
+  [tomas] Q: What is the exact rule on cap?
+
+  A: R6 Cap. A refund or credit never exceeds what was paid for the returned items,
+  less anything already refunded on them.
+
+  [ivy] Q: What is the exact rule on incomplete returns?
+
+  A: R7 Incomplete returns. An item returned without parts it was sold with gets a
+  15% deduction on that item.
+
+  [ivy] Q: What is the exact rule on gifts?
+
+  A: R8 Gifts. A gift recipient gets store credit only.
+
+  [ivy] Q: What is the exact rule on identification?
+
+  A: R9 Identification. A return needs an order number or an email that matches the
+  order. Without either, ask the customer and take no other action.
+
+  [ivy] Q: What is the exact rule on kits?
+
+  A: R12 Kits. A returned kit part is refunded at kit price × part list price ÷ the
+  sum of the kit''s list prices.
+
+  [ivy] Q: What is the exact rule on late returns?
+
+  A: R2 Late returns. Unused items returned on day 31 to day 60 get store credit or
+  an exchange, not a refund. After day 60, no return unless R3 applies.
+
+  [rosa] Q: What is the exact rule on success?
+
+  A: We measure success by how many routine tickets close without my team touching
+  them: at least 70% of routine tickets closed without a person, and zero refunds
+  that break the policy.
+
+  [sam] Q: What is the exact rule on systems?
+
+  A: Test mode only: every payment call goes to the test payment system, never live
+  money.
+
+  [sam] Q: What is the exact rule on errors?
+
+  A: The help desk sometimes returns 503 (service_unavailable), so retry: wait a moment
+  and repeat the same call with the same idempotency key.
+
+  [sam] Q: What is the exact rule on approvals?
+
+  A: Approvals go to #refund-approvals. The team chat tools take the channel name
+  without the #: refund-approvals.
+
+  [sam] Q: What is the exact rule on retries?
+
+  A: The help desk sometimes returns 503 (service_unavailable), so retry: wait a moment
+  and repeat the same call with the same idempotency key.
+
+  [ivy] Q: What is the exact rule on a specific one?
+
+  A: I can walk you through any return rule. Ask me about a specific one.
+
+  [tomas] Q: For the software we are building for this request: what exact rules,
+  numbers, limits, exceptions and edge cases in your area must it follow, and what
+  should go to a person instead?
+
+  A: R10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals.
+  $250 exactly does not.'
+mold_version: 1
+conversation_log: conversations/halden-trail-01a27fd3-c4b/halden-order-1.jsonl
+money:
+  unit: cents
+  source: tools
+  default: false
+  reason: the world's tool payments_credit says amounts are in minor units
+guards:
+  money_tools:
+  - payments_credit
+  - payments_refund
+  amount_arg: amount
+  approval_limit: 0
+  approval_tool: teamchat_request_approval
+  approval_limit_default: true
+  approval_limit_reason: No person named an approval limit. Refunds and credits cannot
+    be undone, so the safe default is that every one waits for a person's approval
+    (limit 0).

@@ -8,6 +8,10 @@ runs it, and serves its live traffic, including a change order switched in blue-
 - **DESIGN.md**: how each part works, where the checks live, how a change goes live.
 - **CLAIMS.md**: what the harness does with the file behind each claim, and the known gaps.
 - **RELEASES.md / RESULTS.md**: generated from `ledger/` by `tools/report.py`.
+- **MOLDS.md** and `molds/`: every product's mold, each rule traced to the person and interview line it came from,
+  defaults marked with their reasons. **TRACE.md**: each release traced to its commit, issues, run, order, the
+  models that ran its stages and the identity that made it, with every link checked. Both from `tools/trace.py`.
+- **PLANTED_BUGS.md**: which bugs planted into a real build the checks caught (`tools/planted_bugs.py`).
 - **evidence/**: Sim Hours' run list for this harness (`simhours-runs.md`), the grade and misses of the last
   Larkspur runs saved from Sim Hours' debrief (`debriefs/`), and the gate records of local rehearsals.
 
@@ -23,6 +27,8 @@ The graded Larkspur Pantry run is try 7, run `01a290f1-b535-70fa-8652-35d5d661d8
 | What | File |
 |---|---|
 | Sim Hours' grade, misses and no-app baseline | `evidence/debriefs/try7-01a290f1.json` (tries 5 and 6 beside it) |
+| Each rule of the mold, who gave it and the interview line | `MOLDS.md` (molds copied in `molds/larkspur-pantry-01a290f1-b53/`) |
+| The release traced to commit, issues, run, order, models and identity | `TRACE.md` |
 | Every interview question and answer | `conversations/larkspur-pantry-01a290f1-b53/larkspur-order-1.jsonl` (the change order's: `larkspur-change-1.jsonl`) |
 | The mold's interview plan and the world reads behind it | `conversations/larkspur-pantry-01a290f1-b53/` (`*.agenda.json`, `world-calls.jsonl`, `world-surface.jsonl`) |
 | Every delivery, its status, time and serving version | `deliveries/01a290f1-b535-70fa-8652-35d5d661d86a.jsonl` |
@@ -46,6 +52,8 @@ uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python -m harness.frontdoor          # front door; also serves /mcp and /healthz on $PORT (default 8080)
 .venv/bin/python -m tools.preflight            # checks before a graded run
 .venv/bin/python -m tools.report --check       # RELEASES.md / RESULTS.md still match the ledger
+.venv/bin/python -m tools.trace --check        # every mold rule traced; every release linked to its commit, run, order
+.venv/bin/python -m tools.planted_bugs         # plants bugs into the best build and records which checks catch them
 ```
 
 HTTPS transport instead of the relay: `HARNESS_TRANSPORT=https`, `SIMHOURS_SECRET=whsec_...` (the endpoint's
@@ -60,7 +68,7 @@ HARNESS_TRANSPORT=https PORT=8090 HARNESS_PUBLIC_URL=http://127.0.0.1:8090 \
   SIMHOURS_SECRET=whsec_ZGV2LXNlY3JldC1mb3ItbG9jYWwtcmVoZWFyc2Fscy1vbmx5 \
   HARNESS_DATA=var/rehearsal/data HARNESS_RECORDS=var/rehearsal/records .venv/bin/python -m harness.frontdoor &
 .venv/bin/python -m fakesim.driver --frontdoor http://127.0.0.1:8090/mcp --mode full   # plays a shift, scores it
-.venv/bin/python -m pytest -q tests                                   # 411 tests (they never read .env)
+.venv/bin/python -m pytest -q tests                                   # 414 tests (they never read .env)
 .venv/bin/python -m tools.replay_halden                               # replays real Halden tickets
 .venv/bin/python -m tools.replay_larkspur_money                       # replays Larkspur money calls through the guards
 ```

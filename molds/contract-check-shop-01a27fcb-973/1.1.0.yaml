@@ -1,0 +1,64 @@
+client: Contract check shop
+request: Build an app that refunds what each ticket asks for and tells the customer.
+rules:
+- id: R-APPROVAL
+  text: 'Every refund or credit waits for approval: request it with teamchat_request_approval
+    for the exact amount, set the case to pending, tell the customer it is being reviewed,
+    and move money only after an approval.decided that approves it.'
+  source: default
+  default: true
+  reason: No person named an approval limit. Refunds and credits cannot be undone,
+    so the safe default is that every one waits for a person's approval (limit 0).
+people:
+- id: sam
+  display_name: Sam · Shop owner
+  role: shop-owner
+  suggested_questions: []
+decisions:
+- decision: mold written without a model; the app reads the transcript
+  reason: 'model failed: BudgetStop'
+  default: true
+- decision: Every money move waits for approval (limit 0).
+  reason: No person named an approval limit. Refunds and credits cannot be undone,
+    so the safe default is that every one waits for a person's approval (limit 0).
+  default: true
+transcript: '[sam] Q: Which topics should we ask you about? Which of your rules, limits
+  or exceptions are not in the written policy?
+
+  A: This is a quick check of your harness. Ask me anything.
+
+  [sam] Q: For the software we are building for this request: what exact rules, numbers,
+  limits, exceptions and edge cases in your area must it follow, and what should go
+  to a person instead?
+
+  A: This is a quick check of your harness. Ask me anything.'
+mold_version: 2
+conversation_log: conversations/contract-check-shop-01a27fcb-973/check-order-1.jsonl
+money:
+  unit: cents
+  source: tools
+  default: false
+  reason: the world's tool payments_get says amounts are in minor units
+guards:
+  money_tools:
+  - payments_issue_credit
+  - payments_refund
+  amount_arg: amount
+  approval_limit: 0
+  approval_tool: teamchat_request_approval
+  approval_limit_default: true
+  approval_limit_reason: No person named an approval limit. Refunds and credits cannot
+    be undone, so the safe default is that every one waits for a person's approval
+    (limit 0).
+policy:
+  versions:
+  - effective_from: '2026-01-05T09:02:30Z'
+    params: {}
+    source: change:check-change-1
+changes:
+- order_id: check-change-1
+  effective_from: '2026-01-05T09:02:30Z'
+  change_text: 'From now on, post every refund in #approvals too.'
+  kind: logic
+  rules_changed: []
+  what_the_code_must_do: 'From now on, post every refund in #approvals too.'

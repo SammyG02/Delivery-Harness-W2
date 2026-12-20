@@ -1,0 +1,18 @@
+# On every push: RELEASES.md, RESULTS.md and MOLDS.md/TRACE.md must still match the records they are made from.
+name: report-check
+on: [push, pull_request]
+jobs:
+  report-check:
+    runs-on: ubuntu-latest
+    env:
+      HARNESS_NO_DOTENV: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: RELEASES.md and RESULTS.md match ledger/ and deliveries/
+        run: python -m tools.report --check
+      - name: MOLDS.md matches the molds copied into molds/ (release links need the product clones; checked locally with tools/trace.py --check)
+        run: python -m tools.trace --check-molds

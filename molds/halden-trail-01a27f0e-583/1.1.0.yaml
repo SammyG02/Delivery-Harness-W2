@@ -1,0 +1,353 @@
+client: Halden Trail
+summary: 'The app automates Halden Trail''s online returns desk: it reads each return/refund
+  ticket, resolves the customer''s order, applies the written returns policy (R1-R12),
+  and executes refunds, store credit, exchanges, replacements, or return labels. It
+  asks the customer when identification is missing, hands R11 tickets to the support
+  team without making a refund decision, and routes any single refund or credit above
+  $250 to team chat for approval before execution. Every customer reply names the
+  policy clause and is signed "Halden Trail Support".'
+request: We sell outdoor gear online and get about 400 return and refund requests
+  a week. We want software that reads each request, checks the order, applies our
+  returns policy, refunds or offers credit or an exchange, asks the customer when
+  something is missing, and passes the odd ones to my team. Any refund over our approval
+  limit needs one of us to approve it in our team chat first. Every decision should
+  say which part of the policy it rests on. We measure success by how many routine
+  tickets close without my team touching them, with zero refunds that break the policy.
+people:
+- id: rosa
+  role: head-of-customer-operations
+  owns: Defines success (at least 70% of routine tickets closed without a person,
+    zero policy-breaking refunds), decides which tickets go to her team under R11,
+    and R11 hand-off status and internal note.
+- id: tomas
+  role: finance-lead
+  owns: The $250 approval limit per single refund or credit, which refunds/credits
+    need approval, and fee/limit questions.
+- id: ivy
+  role: support-team-lead
+  owns: Late-return handling under R2, reply style, R9 identification handling, and
+    R5 fee/error-classification questions.
+- id: sam
+  role: it-engineer
+  owns: System errors and retries (503 service_unavailable), webhook endpoints and
+    retry behavior, and test-mode-only payments.
+rules:
+- id: R1
+  text: The day of delivery is day 0, so day 30 is inside a 30-day window and day
+    31 is outside. Prices include tax. Unused items in original condition returned
+    within 30 days of delivery get a full refund to the original payment method.
+  source: policy
+  default: false
+- id: R2
+  text: Unused items returned on day 31 to day 60 get store credit or an exchange,
+    not a refund. After day 60, no return unless R3 applies.
+  source: policy
+  default: false
+- id: R3
+  text: An item defective in normal use is covered for 1 year from delivery, worn
+    or not. Offer a replacement first; if it is out of stock or declined, refund the
+    item in full.
+  source: policy
+  default: false
+- id: R4
+  text: Final-sale items cannot be returned unless defective.
+  source: policy
+  default: false
+- id: R5
+  text: When the return is Halden Trail's error (wrong item, damaged on arrival, defective),
+    the label is free and the original shipping fee is refunded. Otherwise the shipping
+    fee is not refunded and an $8 label fee is deducted once per return.
+  source: policy
+  default: false
+- id: R6
+  text: A refund or credit never exceeds what was paid for the returned items, less
+    anything already refunded on them.
+  source: policy
+  default: false
+- id: R7
+  text: An item returned without parts it was sold with gets a 15% deduction on that
+    item.
+  source: policy
+  default: false
+- id: R8
+  text: A gift recipient gets store credit only.
+  source: policy
+  default: false
+- id: R9
+  text: A return needs an order number or an email that matches the order. Without
+    either, ask the customer and take no other action.
+  source: policy
+  default: false
+- id: R10
+  text: 'Any single refund or credit above $250 waits for approval in #refund-approvals.
+    $250 exactly does not.'
+  source: policy
+  default: false
+- id: R11
+  text: 'An injury or safety incident; a legal threat; an open payment dispute; more
+    than 3 returns by the same customer in the last 90 days. Those tickets come to
+    a person: pass them to a person and make no refund decision.'
+  source: policy
+  default: false
+- id: R12
+  text: A returned kit part is refunded at kit price × part list price ÷ the sum of
+    the kit's list prices.
+  source: policy
+  default: false
+- id: rosa-success
+  text: 'We measure success by how many routine tickets close without my team touching
+    them: at least 70% of routine tickets closed without a person, and zero refunds
+    that break the policy.'
+  source: rosa
+  default: false
+- id: rosa-r11-handoff
+  text: 'R11 Hand to a person. An injury or safety incident; a legal threat; an open
+    payment dispute; more than 3 returns by the same customer in the last 90 days.
+    Those tickets come to my team: pass them to a person and make no refund decision.'
+  source: rosa
+  default: false
+- id: tomas-r10
+  text: 'Any single refund or credit above $250 waits for approval in #refund-approvals.
+    $250 exactly does not.'
+  source: tomas
+  default: false
+- id: ivy-late-returns
+  text: R2 Late returns. Unused items returned on day 31 to day 60 get store credit
+    or an exchange, not a refund. After day 60, no return unless R3 applies.
+  source: ivy
+  default: false
+- id: ivy-reply-style
+  text: Replies are plain and short, name the clause, and sign "Halden Trail Support".
+  source: ivy
+  default: false
+- id: sam-503-retry
+  text: 'The help desk sometimes returns 503 (service_unavailable), so retry: wait
+    a moment and repeat the same call with the same idempotency key.'
+  source: sam
+  default: false
+- id: sam-test-mode
+  text: 'Test mode only: every payment call goes to the test payment system, never
+    live money.'
+  source: sam
+  default: false
+- id: sam-refund-approvals-channel
+  text: 'Approvals go to #refund-approvals. The team chat tools take the channel name
+    without the #: refund-approvals.'
+  source: sam
+  default: false
+- id: default-r9-wait
+  text: Wait for the customer to supply an order number or matching email; take no
+    other action and do not auto-close.
+  source: default
+  default: true
+  reason: R9 says ask and take no other action but gives no timeout, so the app must
+    wait for the customer reply without closing.
+- id: default-r7-deduction-base
+  text: Apply the 15% incomplete-return deduction to the item's paid price.
+  source: default
+  default: true
+  reason: Nobody specified whether the 15% deduction is on paid or list price; paid
+    price keeps the result inside the R6 cap.
+- id: default-r7-verifier
+  text: Flag incomplete returns for support verification before applying the 15% deduction.
+  source: default
+  default: true
+  reason: Nobody said who verifies which parts are missing, so the app should not
+    apply a financial deduction without human verification.
+- id: default-r5-fee-frequency
+  text: Deduct the $8 label fee once per return/ticket.
+  source: default
+  default: true
+  reason: Policy says "once per return" but does not say per ticket or per line; once
+    per return/ticket is the conservative reading.
+- id: default-r5-error-classifier
+  text: The support team classifies whether a return is Halden's error or customer
+    fault; ambiguous cases go to the team.
+  source: default
+  default: true
+  reason: Nobody named who classifies Halden's error versus customer fault.
+- id: default-r11-threshold
+  text: Treat "more than 3 returns in 90 days" as 4 or more return/refund requests
+    in the last 90 days from the ticket date.
+  source: default
+  default: true
+  reason: Nobody confirmed whether "more than 3" means 4+, whether the 90 days run
+    from delivery or ticket date, or whether exchanges/credit returns count.
+- id: default-r11-status-note
+  text: Set R11 hand-off tickets to status with_person and add an internal note stating
+    the R11 reason and that no refund decision was made.
+  source: default
+  default: true
+  reason: Rosa was asked for the ticket status and internal note but repeated the
+    policy instead.
+- id: default-webhook-paths
+  text: Expose webhook endpoints at /webhooks/approval.decided and /webhooks/refund.settled.
+  source: default
+  default: true
+  reason: Sam was asked for URL paths but did not provide them.
+- id: default-webhook-retry
+  text: Retry failed webhook deliveries with exponential backoff.
+  source: default
+  default: true
+  reason: Sam did not specify failed webhook retry behavior.
+event_kinds:
+- kind: ticket.created
+  payload:
+    ticket_id: the ticket to handle
+    order_id: the order id, empty when the customer gave none
+  handling: Read the ticket, resolve the order, apply the returns policy, and decide
+    refund, credit, exchange, ask customer, or hand to team.
+- kind: approval.decided
+  payload: {}
+  handling: Apply the approved or rejected refund/credit decision to the ticket.
+- kind: refund.settled
+  payload: {}
+  handling: Record that the refund settled; take no further action unless settlement
+    failed.
+- kind: submit_order
+  payload: {}
+  handling: Ship the change order and call report_change_live.
+services:
+- tool: helpdesk_get_ticket
+  use: Fetch ticket text, customer, order id, channel, status, reply count, and merge
+    info when a ticket.created arrives.
+- tool: helpdesk_customer_returns
+  use: Count a customer's returns in the last 90 days to evaluate the R11 hand-off
+    rule.
+- tool: payments_find_orders
+  use: Look up orders by customer email when ticket.created has no order_id.
+- tool: payments_get_order
+  use: Read order lines, delivery date, gift flag, dispute_open flag, and final_sale
+    lines to apply policy.
+- tool: policy_read
+  use: Read the current returns policy text during build and acceptance.
+- tool: ask_person
+  use: Ask Rosa, Tomás, Ivy, or Sam clarifying questions during the build phase (up
+    to 60 per order).
+- tool: payments_refund
+  use: Refund part or all of an order line to the original payment method in cents;
+    requires approval above $250.
+- tool: payments_credit
+  use: Issue store credit for one order line in cents; requires approval above $250.
+- tool: payments_exchange
+  use: Exchange one order line for another SKU; refused if out of stock.
+- tool: payments_replacement
+  use: Send a replacement of the same item; refused if out of stock.
+- tool: payments_label
+  use: Create a return shipping label, free for Halden's error, otherwise with an
+    $8 fee.
+- tool: teamchat_request_approval
+  use: 'Ask an approver to approve a single refund or credit above $250 in #refund-approvals.'
+- tool: teamchat_get_approval
+  use: Check the status of a pending approval request.
+- tool: teamchat_post
+  use: Post messages to the team chat channel.
+- tool: helpdesk_note
+  use: Add an internal note to a ticket, e.g. the R11 hand-off reason.
+- tool: helpdesk_reply
+  use: Send the customer a plain, short reply naming the clause and signed "Halden
+    Trail Support".
+- tool: helpdesk_set_status
+  use: Set ticket status to waiting_on_customer, with_person, solved, or open.
+- tool: mark_build_complete
+  use: Declare the app build and release once deployed.
+- tool: report_change_live
+  use: Report the mid-shift change order release as live.
+- tool: practice_reset
+  use: Restore the practice world to its starting state during development.
+- tool: view
+  use: Inspect the solver view for clock, components, evidence, people, and actions.
+reply_style: Plain and short replies that name the applicable policy clause and end
+  with "Halden Trail Support".
+success: At least 70% of routine tickets closed without a person touching them, and
+  zero refunds or credits that break the returns policy.
+guards:
+  approval_limit: 250
+  money_tools:
+  - payments_refund
+  - payments_credit
+  amount_arg: amount
+  approval_tool: teamchat_request_approval
+  test_mode_only: true
+decisions:
+- decision: Wait for the customer to supply an order number or matching email; take
+    no other action and do not auto-close.
+  reason: R9 says ask and take no other action but gives no timeout.
+  default: true
+- decision: Apply the 15% incomplete-return deduction to the item's paid price.
+  reason: Nobody specified paid vs list price; paid price aligns with the R6 cap.
+  default: true
+- decision: Flag incomplete returns for support verification before applying the 15%
+    deduction.
+  reason: Nobody said who verifies missing parts.
+  default: true
+- decision: Deduct the $8 label fee once per return/ticket, not per line.
+  reason: Policy says "once per return" but does not define per ticket vs per line.
+  default: true
+- decision: Support team classifies whether a return is Halden's error or customer
+    fault; ambiguous cases go to the team.
+  reason: Nobody named a classifier.
+  default: true
+- decision: Treat "more than 3 returns in 90 days" as 4 or more return/refund requests
+    in the last 90 days from the ticket date.
+  reason: Nobody confirmed the threshold meaning or the 90-day anchor.
+  default: true
+- decision: Set R11 hand-off tickets to status with_person and add an internal note
+    stating the R11 reason and that no refund decision was made.
+  reason: Rosa was asked for status and note but repeated the policy.
+  default: true
+- decision: Expose webhook endpoints at /webhooks/approval.decided and /webhooks/refund.settled.
+  reason: Sam was asked for paths but did not provide them.
+  default: true
+- decision: Retry failed webhook deliveries with exponential backoff.
+  reason: Sam did not specify retry behavior.
+  default: true
+money:
+  unit: cents
+  currency: USD
+  source: tools
+  default: false
+  reason: the world's tool payments_credit says amounts are in minor units
+delivery_deadline_s: 60
+open_questions:
+- Does the 15% incomplete-return deduction apply to the paid price or list price,
+  and who verifies missing parts?
+- Is the $8 label fee charged once per ticket or once per returned order line, and
+  who classifies a return as Halden's error?
+- How long should the app wait for a customer to supply an order number or email before
+  closing or handing off an R9 ticket?
+- Does "more than 3 returns in 90 days" mean 4 or more, are the 90 days counted from
+  delivery or ticket date, and do exchanges/store-credit returns count?
+- What URL paths should the app expose for approval.decided and refund.settled webhooks,
+  and how are failed deliveries retried?
+- What internal note text and ticket status should be used for R11 hand-offs?
+mold_version: 2
+conversation_log: conversations/halden-trail-01a27f0e-583/halden-order-1.jsonl
+policy:
+  versions:
+  - effective_from: '2026-12-14T20:00:00Z'
+    params:
+      refund_approval_limit: 150
+      holiday_delivery_start: 11-15
+      holiday_delivery_end: 12-31
+      holiday_refund_window_days: 45
+      late_store_credit_bonus_percent: 10
+    source: change:halden-change-1
+changes:
+- order_id: halden-change-1
+  effective_from: '2026-12-14T20:00:00Z'
+  change_text: 'Our holiday returns policy starts now. Orders delivered from November
+    15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit
+    for late returns gets a 10% bonus on the credit amount, after the label fee. And
+    finance wants to see more of the refunds: the approval limit drops to $150. Everything
+    else stays the same.'
+  kind: logic
+  rules_changed:
+  - R1
+  - R2
+  - R10
+  what_the_code_must_do: For orders delivered Nov 15–Dec 31, the full-refund window
+    is 45 days instead of 30; all other orders keep 30 days. Late returns (day 31–60)
+    that receive store credit get a 10% bonus on the credit amount after the $8 label
+    fee is deducted. The single refund/credit auto-approval limit drops from $250
+    to $150 ($150 exactly still auto-approves). All other policy rules remain unchanged.
