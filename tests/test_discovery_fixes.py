@@ -16,7 +16,7 @@ def test_written_clauses_leave_room_for_follow_up_questions(monkeypatch, tmp_pat
     """Every clause was asked of every person until stated: 8 clauses x 6 people could take 48 of 55 questions."""
     import asyncio
 
-    import test_friend_lessons as fl
+    import test_halden_lessons as fl
     people = [{"id": f"p{i}", "display_name": f"P{i}"} for i in range(6)]
     brief = " ".join(f"R{i} Rule number {chr(65 + i)} applies. Details follow." for i in range(1, 9))
     planned = [{"questions": [{"persona_id": f"p{n % 6}", "question": f"Follow-up {r}-{n}?"} for n in range(5)]}

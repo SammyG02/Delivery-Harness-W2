@@ -1,0 +1,5 @@
+{"at": "2026-12-19T21:08:31.096Z", "chars": 2069, "event": "brief", "sources": ["## view.scenario", "## tool policy_list", "## policy_read(allergens)", "## policy_read(changes)"]}
+{"args": {}, "at": "2026-12-19T21:13:25.027Z", "error": null, "event": "sample", "ok": true, "tool": "kitchen_get_cutoffs"}
+{"args": {}, "at": "2026-12-19T21:13:26.294Z", "error": null, "event": "sample", "ok": true, "tool": "policy_list"}
+{"args": null, "at": "2026-12-19T21:16:11.050Z", "event": "skipped", "tool": "-", "why": "planning failed: JSONDecodeError"}
+{"at": "2026-12-19T21:16:11.051Z", "event": "samples_done", "read_only_tools": ["helpdesk_get_ticket", "helpdesk_search", "kitchen_get_cutoffs", "orders_get", "orders_get_subscription", "orders_search", "payments_get", "policy_list", "policy_read", "teamchat_get_approval"], "tools_sampled": ["kitchen_get_cutoffs", "policy_list"], "world_calls": 2}

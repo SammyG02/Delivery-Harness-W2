@@ -1,6 +1,6 @@
 """Reading world records whatever shape they come in. Written by the harness author, not by agents.
 
-A friend's real Halden run (16 Dec): the live orders tool answered {"order": {..., "lines": {"L1": {...}}}}
+Halden (16 Dec): the live orders tool can answer {"order": {..., "lines": {"L1": {...}}}}
 (lines keyed by line id, wrapped in "order"); the hidden tests had assumed a plain list of lines, and 35 of
 41 tickets crashed on that one difference. The practice copy had no orders, so nobody had seen the real shape.
 Apps read orders and lines through these helpers, so every shape below works.

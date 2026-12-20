@@ -1,6 +1,6 @@
 """apphost: the harness library every built app runs on. Written by the harness author, not by agents.
 
-The agents write only the product's code (app/handlers.py and friends) against the small API below:
+The agents write only the product's code (app/handlers.py and the modules next to it) against the small API below:
 
     async def handle(ctx: Ctx) -> dict:        # in app/handlers.py, written by the builder agent
         ...

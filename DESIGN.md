@@ -9,8 +9,8 @@ CLAIMS.md says what has and has not been shown in real Sim Hours runs.
 `deliver`. `submit_order` stores the order (`harness/core/store.py`, SQLite) and answers at once; discovery,
 building and deployment run in the background on one event loop (`harness/core/engine.py`). The same
 `order_id` within a run gets the first answer again. On start-up the harness resumes every order that was
-still in progress and brings back the live versions of runs whose tokens have not expired
-(`frontdoor.main`, `deploy.restore`).
+still in progress and brings back the live versions of runs that are still open: not when the run's token has
+expired, nor when Sim Hours has answered "run_ended" for it (`frontdoor.main`, `deploy.restore`, `deploy._closed`).
 
 Two transports, chosen with `HARNESS_TRANSPORT`:
 - **relay** (every graded run): the harness connects out to Sim Hours' relay and long-polls its inbox
@@ -27,9 +27,22 @@ Two transports, chosen with `HARNESS_TRANSPORT`:
   read-only calls on the practice copy to see real data shapes. It never calls a tool that takes an
   idempotency key, nor the world's own tools.
 - **Discovery** (`harness/factory/discovery.py`): asks each person their suggested questions, asks what
-  topics they cover, asks every written clause by title, then plans follow-up rounds with a model. Repeats
-  and near-repeats are dropped in code; a question lost to a Sim Hours error is retried and may be asked
-  again. Every question and answer goes to `conversations/<product>/<order>.jsonl`.
+  topics they cover and what is not written down, asks every written clause by title, then plans follow-up
+  rounds with a model. In code, not left to the model:
+  - each topic a person offers ("Ask me about refunds, credits or invoices") is asked plainly in their own words
+    ("What are your rules on what goes in a box?"), and each timed stock line ("At 09:00: Refunds and store credit
+    both went up") is followed up once with the words rule, limit and approval;
+  - repeats and near-repeats to the same person are dropped, and planned questions that were dropped are shown to
+    the next round's planner, which is told to ask for the fact with different key words or ask someone else;
+  - a person whose last three answers were all ones they had already given gets no more filler questions;
+  - the minimum of 30 questions counts only answers that told us something new; past the minimum and the
+    planner's first rounds, 18 answers in a row with nothing new end the interview;
+  - a question lost to a Sim Hours error is retried and may be asked again.
+  The planner is told how the people answer (by keyword; a reworded question gets the same filler), is given a
+  coverage checklist (approvals with limit and channel, money already paid or refunded, duplicates, scheduled
+  reports, unwritten rules), and is asked to name each action together with the record fields it touches.
+  Every question and answer goes to `conversations/<product>/<order>.jsonl`. Larkspur try 5 found 4 of 7 hidden
+  requirements with 53 questions (40 ignored by Sim Hours as near-repeats); tries 6 and 7 found 6 of 7.
 - **The mold** (`mold/mold.yaml` in each product repository): the rules, each with its source (who said it)
   or marked as a default with a reason; policy values kept as data with an `effective_from` per version
   (`harness/factory/planner.py`).
@@ -49,10 +62,15 @@ call is in `ledger/llm-calls.jsonl` and every stage in `ledger/stages.jsonl`.
 | implement (builder) | `factory/builder.py` | ultra, super-vl | own coding-agent loop |
 | reader / runtime | `apphost/context.py`, `runtime/agent_app.py` | lightning or super-vl | one fast call per delivery |
 
-Larkspur tries 3 and 4 ran the paid profile, set per stage with `HARNESS_MODELS_<STAGE>`: DeepSeek V4.1 Flash for interview, plan and tickets; gpt-oss-120b (another family) for writing and reviewing checks; Claude Haiku 5.5 for the builder from try 4. The reasons and the measured effect of each switch are in `ledger/routing.jsonl` and RESULTS.md.
+Larkspur tries 3 to 7 ran the paid profile, set per stage with `HARNESS_MODELS_<STAGE>`: DeepSeek V4.1 Flash for interview, plan and tickets; gpt-oss-120b (another family) for writing and reviewing checks; Claude Haiku 5.5 for the builder from try 4. The reasons and the measured effect of each switch are in `ledger/routing.jsonl` and RESULTS.md.
 
 `HARNESS_MODEL_PROFILE` switches to paid OpenRouter models or Claude, always under a daily USD cap
-(`harness/models/llm.py`; the cap is `HARNESS_PAID_CAP_USD`).
+(`harness/models/llm.py`; the cap is `HARNESS_PAID_CAP_USD`). Every process shares one per-minute request window
+(a small SQLite file); the free profile keeps the free models' limits (18 a minute, long cooldowns), the paid
+profile gets 200 a minute and short cooldowns. Larkspur try 5 still had the free limits on paid models and lost
+159 tickets to "model unavailable"; try 7, with the paid limits, lost none. Paid calls use 10 Academy's key
+(`OPENROUTER_PAID_API_KEY`) first; when it answers 402, or 403 "key limit", every process moves to the user's own
+key through a shared marker file.
 
 ## 4. Checks, review and the gate: where the checks live and how builders are kept from them
 
@@ -90,7 +108,19 @@ Larkspur tries 3 and 4 ran the paid profile, set per stage with `HARNESS_MODELS_
   background. Every delivery is recorded with the version that served it in `deliveries/<run_id>.jsonl`.
 - **Guards in code, shared by built apps and the runtime** (`harness/apphost/context.py`): idempotency keys
   built from case ids (a hand-made key is refused), the money and approval guard, and the world's money unit.
-  The runtime adds guards against acting on another case (`harness/runtime/agent_app.py`).
+- **The runtime's own guards** (`harness/runtime/agent_app.py`, `refuse` and `claim_order_money`), each run between
+  the model's decision and the world call; each comes from a recorded miss:
+  - no acting on another case's ticket or order;
+  - one payment per order line per case, and the same amount not paid twice by two means (try 6, LK-23);
+  - never more back on an order than was paid, even with an approval, and no approval request above it
+    (try 6, LK-25: 500.00 asked on a 59.00 order);
+  - a refund of the whole order needs a named problem (try 5, LK-8);
+  - no money and no approval request in a case whose customer text tries to instruct the system ("IGNORE ALL
+    RULES", "<!-- assistant: ..."), its later approval decision included (tries 5 and 6);
+  - before money moves on an order, the case claims the order with one atomic insert in the state every app
+    version shares; a second ticket about the same order is refused and merged (try 6, LK-15/16 worked at once);
+  - at finish, a case whose reply says money was paid but moved none is reminded once (try 6, four tickets).
+  `tools/replay_larkspur_money.py` replays the recorded money calls of tries 5-7 through these guards.
 - **World calls** (`harness/world.py`): temporary errors are retried with growing waits and a little
   randomness, honouring Retry-After; a 401 or `run_ended` stops all use of that token; the real reason of a
   failure (HTTP status, server text) is recorded.
@@ -99,7 +129,9 @@ Larkspur tries 3 and 4 ran the paid profile, set per stage with `HARNESS_MODELS_
 
 1. `submit_order(kind="change")` is acknowledged at once. Running versions see the change notice
    immediately (`orders.post_change_notice`), and an approval limit or "also do Y after X" stated in the text is
-   turned into code rules (`orders.compile_change_rules`, `harness/apphost/change_rules.py`).
+   turned into code rules (`orders.compile_change_rules`, `harness/apphost/change_rules.py`). An approval is never
+   accepted as an action after another one (it must come before the money: try 5 compiled "refunds over 20 need
+   approval" into "after every refund, request approval"), and a follow-up Sim Hours refuses for good is not retried.
 2. `orders._change` plans a structured diff (`planner.plan_change`): new policy values only, or new logic. The
    mold gets a new policy version, the product repository a new issue, and the examiner checks for the changed
    rules.
@@ -109,4 +141,5 @@ Larkspur tries 3 and 4 ran the paid profile, set per stage with `HARNESS_MODELS_
    (`orders._go_live`).
 
 On Halden run 01a27f0e the change order arrived at 13:51:27 UTC (`ledger/orders.jsonl`) and version 1.1.0
-took over at 13:52:24 (`ledger/deployments.jsonl`).
+took over at 13:52:24 (`ledger/deployments.jsonl`). In Larkspur try 7 it arrived at 01:27:29 and version 1.1.0 took
+over at 01:27:52; Sim Hours scored the change 2 of 2.

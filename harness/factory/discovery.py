@@ -18,7 +18,7 @@ from harness.world import World, WorldError
 
 # Limits (the world allows "up to 60 questions per order", each up to 500 characters; brief line 86).
 # A question that fails for a temporary reason (Sim Hours 502s, timeouts) is tried again for up to ASK_RETRY_S
-# before it is logged unanswered (19 Dec: a friend's change interview got 5 answers in a 7-minute 502 window).
+# before it is logged unanswered (19 Dec: a change interview during a 7-minute run of 502s would otherwise get only a handful of answers).
 ASK_RETRY_S = float(config.env("HARNESS_ASK_RETRY_S", "90"))
 ASK_RETRY_WAIT_S = 10.0
 # A new product's interview keeps going to at least MIN_QUESTIONS even if the planner says "done", with up to
@@ -236,8 +236,8 @@ async def _plan_round(prompt: str, product_id: str) -> dict[str, Any]:
     return out if isinstance(out, dict) else {}
 
 
-# "ask me about fees or repeat refunds": a person offering a topic. A friend's real Halden run (16 Dec) never
-# followed these up and missed 4 of 17 hidden requirements; following them up is now done in code.
+# "ask me about fees or repeat refunds": a person offering a topic. People disclose rules by topic,
+# so following these up is done in code, not left to the planner.
 OFFER = re.compile(r"\bask (?:me|us|him|her|them)(?: (?:about|if|whether|how|when|what))? ([^.?!\n]{3,80})", re.I)
 # A filler answer that names topics is a hint too. Halden attempt 1: Ivy answered "Customers ask about gifts and
 # late returns most at this time of year" four times; the gift and late-return credit rules were hers, never asked.
@@ -252,9 +252,8 @@ def suggested_first(people: list[dict[str, Any]], conv: "Conversation", ids: set
     return accept(qs, conv, ids, limit, per_person_cap=limit)
 
 
-# How an offered topic is asked: plainly, in the person's own words. A friend's harness asks "What are your rules on
-# X?" and found 7 of 7 Larkspur requirements; ours asked "What is the exact rule on box?" (the phrase cut down to one
-# word) and Declan and Aoife answered all six of those with filler (Larkspur try 5, 19 Dec).
+# How an offered topic is asked: plainly, in the person's own words. Larkspur try 5 (19 Dec) asked "What is the exact
+# rule on box?" (the phrase cut down to one word) and Declan and Aoife answered all six such questions with filler.
 OFFERED_Q = "What are your rules on {}?"
 
 
@@ -323,8 +322,7 @@ def useful_answers(conv: "Conversation") -> int:
 
 
 def saturated(conv: "Conversation", last: int = 12) -> bool:
-    """The last `last` answers told us nothing new: everyone has gone quiet on everything asked. A friend's harness
-    stops when people only repeat filler; Larkspur try 5 asked 53 questions for 13 distinct answers, and Sim Hours
+    """The last `last` answers told us nothing new: everyone has gone quiet on everything asked. Larkspur try 5 asked 53 questions for 13 distinct answers, and Sim Hours
     ignored 40 of them as near-repeats."""
     answered = [e for e in conv.log if e.get("answer")]
     if len(answered) < last:

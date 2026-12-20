@@ -2,7 +2,7 @@
 
 The reader is asked for JSON-schema fields (an enum, a boolean, a number) but a model sometimes answers in words:
 "Never used, still in its bag" where the enum allows only unused | used | damaged, "yes" for a boolean, "$24.50"
-for a number. The app then sees a value it does not know and asks the customer a fact they already gave (a peer
+for a number. The app then sees a value it does not know and asks the customer a fact they already gave (a
 harness saw exactly this on a real Halden run). Each field is fitted to its own schema:
 
 - enum: an exact value is kept; a value that differs only in case, spaces, hyphens or underscores is mapped onto

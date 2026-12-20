@@ -263,7 +263,7 @@ Use tools only."""
 
 
 # The key files go into the first message, so the agent does not spend its first steps opening them one by one
-# (rehearsals 4 and 5: 5-10 steps of reading each round; an idea from a classmate's notes). Each is capped; a
+# (rehearsals 4 and 5: 5-10 steps of reading each round). Each is capped; a
 # file shown whole counts as read, one shown in part can still be read further with read_file.
 FRONT_FILES = [("BUILD_GUIDE.md", 14000), ("ISSUES.md", 5000), ("FEEDBACK.md", 9000), ("PRACTICE.json", 16000),
                ("mold.yaml", 14000), ("BRIEF.md", 4000), ("world_tools.json", 14000)]

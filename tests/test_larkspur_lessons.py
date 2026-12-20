@@ -1,5 +1,5 @@
-"""19 Dec, from a friend's graded Larkspur run (01a28d57, score 66):
-1. During a Sim Hours 502 window their change interview got 5 answers instead of several rounds. Ours gave a question
+"""19 Dec, Larkspur lessons:
+1. During a Sim Hours 502 window a change interview can get 5 answers instead of several rounds. Ours gave a question
    about 15 s of retries, then logged it unanswered: it counted against the person's cap and was never asked again.
 2. Larkspur's team chat takes channel names without '#' ("accounts", "office-orders"); "#accounts" fails with
    channel_unknown. People write "#accounts", so an app posting what they said would fail."""

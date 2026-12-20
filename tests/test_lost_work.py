@@ -53,7 +53,7 @@ def test_a_caller_that_goes_away_does_not_cancel_the_work():
 def test_a_broken_model_reply_tries_the_next_model(monkeypatch, tmp_path):
     import asyncio
 
-    from test_friend_lessons import _fake_openrouter
+    from test_halden_lessons import _fake_openrouter
     ok = {"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}], "usage": {}}
     llm, ep, sent = _fake_openrouter(monkeypatch, tmp_path, [(200, None), (200, {"choices": [{}]}), (200, ok)])
     real_post = llm.httpx.AsyncClient.post

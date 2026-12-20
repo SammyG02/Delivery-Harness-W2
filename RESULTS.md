@@ -155,6 +155,32 @@ Source: `ledger/stages.jsonl`.
 | larkspur-pantry-01a28f61-976 | gate | 3 | 11 | 0 | 0.0000 | 0.0000 |
 | larkspur-pantry-01a28f61-976 | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
 | larkspur-pantry-01a28f61-976 | switch | 1 | 5 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28fe8-541 | analyse | 1 | 193 | 53853 | 0.0138 | 0.0209 |
+| contract-check-shop-01a28fe8-541 | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28fe8-541 | plan | 1 | 11 | 3739 | 0.0010 | 0.0014 |
+| contract-check-shop-01a28fe8-541 | examine | 1 | 0 | 0 | 0.0000 | 0.0000 |
+| contract-check-shop-01a28fe8-541 | switch | 1 | 2 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a29022-59d | analyse | 1 | 470 | 155470 | 0.0470 | 0.0583 |
+| larkspur-pantry-01a29022-59d | plan | 2 | 123 | 33508 | 0.0105 | 0.0085 |
+| larkspur-pantry-01a29022-59d | examine | 2 | 199 | 397935 | 0.0225 | 0.0465 |
+| larkspur-pantry-01a29022-59d | implement | 3 | 276 | 2437333 | 0.2508 | 0.2508 |
+| larkspur-pantry-01a29022-59d | gate | 3 | 113 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a29022-59d | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a29022-59d | switch | 1 | 3 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a290ae-c2f | analyse | 1 | 326 | 96327 | 0.0211 | 0.0239 |
+| larkspur-pantry-01a290ae-c2f | plan | 2 | 527 | 15754 | 0.0042 | 0.0119 |
+| larkspur-pantry-01a290ae-c2f | examine | 2 | 117 | 412917 | 0.0233 | 0.0386 |
+| larkspur-pantry-01a290ae-c2f | implement | 3 | 115 | 1142082 | 0.1169 | 0.1169 |
+| larkspur-pantry-01a290ae-c2f | gate | 3 | 10 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a290ae-c2f | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a290ae-c2f | switch | 1 | 1 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a290f1-b53 | analyse | 1 | 693 | 176964 | 0.0460 | 0.0595 |
+| larkspur-pantry-01a290f1-b53 | plan | 2 | 27 | 13975 | 0.0024 | 0.0051 |
+| larkspur-pantry-01a290f1-b53 | examine | 2 | 47 | 243142 | 0.0140 | 0.0258 |
+| larkspur-pantry-01a290f1-b53 | implement | 3 | 152 | 2202619 | 0.2260 | 0.2260 |
+| larkspur-pantry-01a290f1-b53 | gate | 3 | 19 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a290f1-b53 | deploy | 2 | 5 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a290f1-b53 | switch | 1 | 1 | 0 | 0.0000 | 0.0000 |
 
 
 ## Per accepted change
@@ -189,11 +215,15 @@ Every stage of a change order, added up. Source: `ledger/stages.jsonl`, `ledger/
 | larkspur-pantry-01a28e79-390 | larkspur-change-1 | 4 | 21 | 4674 | 0.0011 | 0.0000 |
 | contract-check-shop-01a28ef1-d07 | check-change-1 | 4 | 21 | 4774 | 0.0016 | 0.0016 |
 | larkspur-pantry-01a28f61-976 | larkspur-change-1 | 4 | 47 | 16538 | 0.0060 | 0.0053 |
+| contract-check-shop-01a28fe8-541 | check-change-1 | 4 | 15 | 3739 | 0.0010 | 0.0014 |
+| larkspur-pantry-01a29022-59d | larkspur-change-1 | 4 | 75 | 13793 | 0.0045 | 0.0043 |
+| larkspur-pantry-01a290ae-c2f | larkspur-change-1 | 4 | 491 | 0 | 0.0000 | 0.0000 |
+| larkspur-pantry-01a290f1-b53 | larkspur-change-1 | 4 | 15 | 5883 | 0.0020 | 0.0041 |
 
 
 ## Per delivery
 
-1075 deliveries. Cost is the live app's model calls divided by its deliveries. Source: `deliveries/<run>.jsonl`, `ledger/llm-calls.jsonl`.
+2373 deliveries. Cost is the live app's model calls divided by its deliveries. Source: `deliveries/<run>.jsonl`, `ledger/llm-calls.jsonl`.
 
 | Sim Hours run | Product | Deliveries | Versions that served | Median seconds | 95% within | Reference cost each | Paid each |
 |---|---|---|---|---|---|---|---|
@@ -225,6 +255,10 @@ Every stage of a change order, added up. Source: `ledger/stages.jsonl`, `ledger/
 | 01a28ef1-d073-711c-b0a1-e92c902678dc | contract-check-shop-01a28ef1-d07 | 3 | 1.0.0 | 20.9 | 23.7 | 0.0015 | 0.0024 |
 | 01a28f08-c9ea-75e5-ad41-91444f4b47cb | larkspur-pantry-01a28f08-c9e | 240 | 1.0.0 | 38.7 | 40.1 | 0.0028 | 0.0041 |
 | 01a28f61-976e-74f4-811b-210cd3ccc0a1 | larkspur-pantry-01a28f61-976 | 246 | 1.0.0, 1.1.0 | 39.0 | 39.8 | 0.0023 | 0.0036 |
+| 01a28fe8-541b-7743-8682-85c40985afbb | contract-check-shop-01a28fe8-541 | 3 | 1.0.0, 1.1.0 | 18.2 | 21.6 | 0.0010 | 0.0014 |
+| 01a29022-59d2-76a0-9ad6-1cac36395343 | larkspur-pantry-01a29022-59d | 356 | 1.0.0, 1.1.0 | 39.7 | 45.0 | 0.0022 | 0.0039 |
+| 01a290ae-c2f9-731e-8aef-35b3e577f5a5 | larkspur-pantry-01a290ae-c2f | 431 | 1.0.0, 1.1.0 | 39.8 | 45.0 | 0.0024 | 0.0039 |
+| 01a290f1-b535-70fa-8652-35d5d661d86a | larkspur-pantry-01a290f1-b53 | 508 | 1.0.0, 1.1.0 | 39.8 | 45.0 | 0.0034 | 0.0049 |
 | check-run_id | check-client-name-check-run-id | 1 | None | 0.0 | 0.0 | 0.0000 | 0.0000 |
 
 
@@ -248,3 +282,5 @@ Source: `ledger/routing.jsonl`.
 | 2026-12-19T17:44:36.821Z | implement | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b | anthropic/claude-haiku-5.5, deepseek/deepseek-v4.1-flash | Larkspur try 3: the DeepSeek builder stopped after 3-8 steps per round and passed 0 of 18 checks; Haiku 5.5 is a stronger coder at a similar price ($0.10/$0.50 per 1M) and a different family from the check writer (gpt-oss) | ledger/stages.jsonl try 3 implement rounds; compatibility test 19 Dec 17:44 UTC: Haiku tool call in 1.6 s |
 | 2026-12-19T18:08:15.284Z | all stages (measured effect) | free profile (Larkspur try 2, 01a28e79) | paid profile (Larkspur try 3, 01a28f08) | Measured effect of the 15:16 change (no new change) | ticket step median 13.2 s -> 4.5 s; check writing median 101.5 s -> 4.8 s; release 46.7 -> 14.9 min after the order; questions 22 -> 55; cases correct 7 -> 13 of 42; discovery 4 -> 5 of 7; cost $0 -> ~$1.10 (ledger/llm-calls.jsonl, ledger/stages.jsonl, Sim Hours grades in evidence/simhours-runs.md) |
 | 2026-12-19T18:40:18.360Z | implement (measured effect) | deepseek/deepseek-v4.1-flash, openai/gpt-oss-120b (implement) | anthropic/claude-haiku-5.5, deepseek/deepseek-v4.1-flash (implement) | Measured effect of the 17:44 builder change (no new change) | Larkspur try 4 (01a28f61): builder Claude Haiku 5.5, 30 calls, $0.12; gate 0 of 18 in all three rounds (ledger/gate.jsonl 17:57-17:58), same as DeepSeek in try 3. Each round ended after 10 steps with the model's own summary 'Partial build, not finished' and app/handlers.py still the placeholder (ledger/builds.jsonl). The run started at 17:37, before the fix of 18:01 (commit 97a69f3) that refuses to finish on the placeholder, so the model change alone has shown no effect. |
+| 2026-12-19T22:30:00.000Z | all (paid profile) | 18 requests a minute, 5-10 min model cooldowns (free-model limits) | 200 requests a minute, 1-2 min cooldowns (paid limits) | Larkspur try 5 (01a29022): paid models were still held to the free models' rate; tickets queued for a model slot (median 21 min to finish) and 159 results ended 'model unavailable' | ledger/llm-calls.jsonl: 18 calls a minute in try 5's shift; deliveries/01a29022-59d2-76a0-9ad6-1cac36395343.jsonl: 159 'model unavailable'. Effect in try 7 (01a290f1): median 48 and up to 100 calls a minute, 0 'model unavailable', 40 of 42 cases correct (evidence/debriefs/try7-01a290f1.json). Commits b42a944, 56bea41 |
+| 2026-12-20T00:40:00.000Z | all (paid profile) | OPENROUTER_PAID_API_KEY first; switch to the user's key on 402, in one process | the user's key (OPENROUTER_API_KEY); switch also on 403 'key limit', shared by every process | Larkspur try 6 (01a290ae): the 10 Academy key reached its weekly limit and answered 403, which the switch did not handle; the ticket apps kept using it | ledger/llm-calls.jsonl: 1,709 calls failed with 403 'Key limit exceeded' after 00:20 UTC; 74 tickets ended 'model unavailable'. Effect in try 7: 0 key errors, 0 'model unavailable'. Commit 240ae37 |

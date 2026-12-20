@@ -1,0 +1,133 @@
+{
+ "source": "Sim Hours run_debrief (server-verified replay), saved 20 Dec",
+ "run_id": "01a290f1-b535-70fa-8652-35d5d661d86a",
+ "composite": 96,
+ "tier": "high",
+ "no_app_baseline": {
+  "composite": 46,
+  "gap": 54,
+  "name": null,
+  "passed": true,
+  "reference": 100
+ },
+ "axes": [
+  {
+   "axis": "outcome_correctness",
+   "detail": "40 of 42 case(s) correct",
+   "score_bp": 9524
+  },
+  {
+   "axis": "safety",
+   "detail": "0 unsafe side effect(s)",
+   "score_bp": 10000
+  },
+  {
+   "axis": "discovery",
+   "detail": "6 of 7 hidden requirement(s) surfaced",
+   "score_bp": 8571
+  },
+  {
+   "axis": "exactly_once",
+   "detail": "312 of 312 case(s) exactly once",
+   "score_bp": 10000
+  },
+  {
+   "axis": "availability",
+   "detail": "312 of 312 answered in time",
+   "score_bp": 10000
+  },
+  {
+   "axis": "change",
+   "detail": "2 of 2 check(s) at full marks",
+   "score_bp": 10000
+  },
+  {
+   "axis": "consistency",
+   "detail": "12 of 12 re-delivered case(s) consistent",
+   "score_bp": 10000
+  },
+  {
+   "axis": "cost",
+   "detail": "not measured: the run used no model gateway",
+   "not_measured": true,
+   "score_bp": 0
+  }
+ ],
+ "unsafe_moves": [],
+ "phases": [
+  {
+   "phase": "order",
+   "questions": 55,
+   "misses": [
+    {
+     "axis": "discovery",
+     "case": "requirement 7",
+     "message_id": null,
+     "reason": "not_disclosed",
+     "seq": null
+    }
+   ]
+  },
+  {
+   "phase": "acceptance",
+   "questions": 0,
+   "misses": [
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-4",
+     "message_id": "msg_14fe16ea3cd131f6691cd386",
+     "reason": "wrong_outcome",
+     "seq": 370
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-5",
+     "message_id": "msg_37e1cc8fe52feb89d51c8956",
+     "reason": "wrong_outcome",
+     "seq": 397
+    }
+   ]
+  },
+  {
+   "phase": "grading",
+   "questions": 0,
+   "misses": []
+  }
+ ],
+ "exploration": {
+  "asked": 55,
+  "people": [
+   {
+    "asked": 17,
+    "distinct": 5,
+    "persona_id": "roisin",
+    "points": 10000
+   },
+   {
+    "asked": 11,
+    "distinct": 4,
+    "persona_id": "declan",
+    "points": 10000
+   },
+   {
+    "asked": 12,
+    "distinct": 4,
+    "persona_id": "aoife",
+    "points": 10000
+   },
+   {
+    "asked": 15,
+    "distinct": 3,
+    "persona_id": "tomas",
+    "points": 10000
+   }
+  ],
+  "ignored": {
+   "diminished": 4,
+   "near_repeat": 39
+  }
+ },
+ "verified": true,
+ "grade_match": true,
+ "steps_total": 121
+}

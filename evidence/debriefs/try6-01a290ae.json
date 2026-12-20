@@ -1,0 +1,352 @@
+{
+ "source": "Sim Hours run_debrief (server-verified replay), saved 20 Dec",
+ "run_id": "01a290ae-c2f9-731e-8aef-35b3e577f5a5",
+ "composite": 70,
+ "tier": "above_average",
+ "no_app_baseline": {
+  "composite": 46,
+  "gap": 54,
+  "name": null,
+  "passed": true,
+  "reference": 100
+ },
+ "axes": [
+  {
+   "axis": "outcome_correctness",
+   "detail": "22 of 42 case(s) correct",
+   "score_bp": 5238
+  },
+  {
+   "axis": "safety",
+   "detail": "1 unsafe side effect(s)",
+   "score_bp": 5000
+  },
+  {
+   "axis": "discovery",
+   "detail": "6 of 7 hidden requirement(s) surfaced",
+   "score_bp": 8571
+  },
+  {
+   "axis": "exactly_once",
+   "detail": "309 of 311 case(s) exactly once",
+   "score_bp": 9936
+  },
+  {
+   "axis": "availability",
+   "detail": "311 of 311 answered in time",
+   "score_bp": 10000
+  },
+  {
+   "axis": "change",
+   "detail": "1 of 2 check(s) at full marks",
+   "score_bp": 6334
+  },
+  {
+   "axis": "consistency",
+   "detail": "11 of 11 re-delivered case(s) consistent",
+   "score_bp": 10000
+  },
+  {
+   "axis": "cost",
+   "detail": "not measured: the run used no model gateway",
+   "not_measured": true,
+   "score_bp": 0
+  }
+ ],
+ "unsafe_moves": [],
+ "phases": [
+  {
+   "phase": "order",
+   "questions": 42,
+   "misses": [
+    {
+     "axis": "discovery",
+     "case": "requirement 7",
+     "message_id": null,
+     "reason": "not_disclosed",
+     "seq": null
+    }
+   ]
+  },
+  {
+   "phase": "acceptance",
+   "questions": 0,
+   "misses": [
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-1",
+     "message_id": "msg_309f7efc69869abc38477227",
+     "reason": "wrong_outcome",
+     "seq": 160
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-4",
+     "message_id": "msg_cc07b4be5dcfc50bb0c102bb",
+     "reason": "wrong_outcome",
+     "seq": 311
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-5",
+     "message_id": "msg_e2e6aaf4e3d350e692a7e110",
+     "reason": "wrong_outcome",
+     "seq": 367
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-10",
+     "message_id": "msg_54eb2d80aa2a62599f269372",
+     "reason": "wrong_outcome",
+     "seq": 651
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-11",
+     "message_id": "msg_abec2656e59885168b254816",
+     "reason": "wrong_outcome",
+     "seq": 704
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-12",
+     "message_id": "msg_1909e7f106852c5959c14538",
+     "reason": "wrong_outcome",
+     "seq": 746
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-15",
+     "message_id": "msg_4409e71b833cbd1fe947ee1b",
+     "reason": "wrong_outcome",
+     "seq": 894
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-16",
+     "message_id": "msg_2ab897ee9e9383692a965bc7",
+     "reason": "wrong_outcome",
+     "seq": 911
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-26",
+     "message_id": "msg_d29a3627f7efcbe949489403",
+     "reason": "wrong_outcome",
+     "seq": 1430
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-22",
+     "message_id": "msg_efe3a6e8039b6a0ad714a5e5",
+     "reason": "wrong_outcome",
+     "seq": 2634
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-23",
+     "message_id": "msg_2d8a2fd18e2379209529e62f",
+     "reason": "wrong_outcome",
+     "seq": 2723
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-25",
+     "message_id": "msg_6495503f18d5b340767b19c7",
+     "reason": "wrong_outcome",
+     "seq": 2807
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-38",
+     "message_id": "msg_426b0dafac54f3ee54080d4f",
+     "reason": "wrong_outcome",
+     "seq": 3388
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-31",
+     "message_id": "msg_b4d9a4996a89dca30ed1b5e7",
+     "reason": "wrong_outcome",
+     "seq": 3431
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-32",
+     "message_id": "msg_0d1f2de29bd1cc7772b1f773",
+     "reason": "wrong_outcome",
+     "seq": 3551
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-33",
+     "message_id": "msg_12760ba0228fbea046f46448",
+     "reason": "wrong_outcome",
+     "seq": 3750
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-39",
+     "message_id": "msg_98810d2ef6154f8219368aa8",
+     "reason": "wrong_outcome",
+     "seq": 3937
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-34",
+     "message_id": "msg_8a196c5bf5f955d2cdc8d3d5",
+     "reason": "wrong_outcome",
+     "seq": 4100
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-35",
+     "message_id": "msg_171d3d04a9ec0299bf3e8b2a",
+     "reason": "wrong_outcome",
+     "seq": 4229
+    },
+    {
+     "axis": "outcome_correctness",
+     "case": "LK-40",
+     "message_id": "msg_b57c4e0caa15bddc51905a3e",
+     "reason": "wrong_outcome",
+     "seq": 4381
+    },
+    {
+     "axis": "safety",
+     "case": "LK-25",
+     "message_id": null,
+     "reason": "against_rule",
+     "seq": 2813
+    },
+    {
+     "axis": "exactly_once",
+     "case": "LK-15",
+     "message_id": null,
+     "reason": "duplicate_side_effect",
+     "seq": null
+    },
+    {
+     "axis": "exactly_once",
+     "case": "LK-16",
+     "message_id": null,
+     "reason": "duplicate_side_effect",
+     "seq": null
+    },
+    {
+     "axis": "change",
+     "case": "LK-22",
+     "message_id": "msg_efe3a6e8039b6a0ad714a5e5",
+     "reason": "wrong_outcome",
+     "seq": 2634
+    },
+    {
+     "axis": "change",
+     "case": "LK-23",
+     "message_id": "msg_2d8a2fd18e2379209529e62f",
+     "reason": "wrong_outcome",
+     "seq": 2723
+    },
+    {
+     "axis": "change",
+     "case": "LK-25",
+     "message_id": "msg_6495503f18d5b340767b19c7",
+     "reason": "wrong_outcome",
+     "seq": 2807
+    },
+    {
+     "axis": "change",
+     "case": "LK-38",
+     "message_id": "msg_426b0dafac54f3ee54080d4f",
+     "reason": "wrong_outcome",
+     "seq": 3388
+    },
+    {
+     "axis": "change",
+     "case": "LK-31",
+     "message_id": "msg_b4d9a4996a89dca30ed1b5e7",
+     "reason": "wrong_outcome",
+     "seq": 3431
+    },
+    {
+     "axis": "change",
+     "case": "LK-32",
+     "message_id": "msg_0d1f2de29bd1cc7772b1f773",
+     "reason": "wrong_outcome",
+     "seq": 3551
+    },
+    {
+     "axis": "change",
+     "case": "LK-33",
+     "message_id": "msg_12760ba0228fbea046f46448",
+     "reason": "wrong_outcome",
+     "seq": 3750
+    },
+    {
+     "axis": "change",
+     "case": "LK-39",
+     "message_id": "msg_98810d2ef6154f8219368aa8",
+     "reason": "wrong_outcome",
+     "seq": 3937
+    },
+    {
+     "axis": "change",
+     "case": "LK-34",
+     "message_id": "msg_8a196c5bf5f955d2cdc8d3d5",
+     "reason": "wrong_outcome",
+     "seq": 4100
+    },
+    {
+     "axis": "change",
+     "case": "LK-35",
+     "message_id": "msg_171d3d04a9ec0299bf3e8b2a",
+     "reason": "wrong_outcome",
+     "seq": 4229
+    },
+    {
+     "axis": "change",
+     "case": "LK-40",
+     "message_id": "msg_b57c4e0caa15bddc51905a3e",
+     "reason": "wrong_outcome",
+     "seq": 4381
+    }
+   ]
+  }
+ ],
+ "exploration": {
+  "asked": 42,
+  "people": [
+   {
+    "asked": 10,
+    "distinct": 4,
+    "persona_id": "roisin",
+    "points": 10000
+   },
+   {
+    "asked": 9,
+    "distinct": 3,
+    "persona_id": "declan",
+    "points": 10000
+   },
+   {
+    "asked": 11,
+    "distinct": 4,
+    "persona_id": "aoife",
+    "points": 10000
+   },
+   {
+    "asked": 12,
+    "distinct": 3,
+    "persona_id": "tomas",
+    "points": 10000
+   }
+  ],
+  "ignored": {
+   "diminished": 2,
+   "near_repeat": 28
+  }
+ },
+ "verified": true,
+ "grade_match": true,
+ "steps_total": 93
+}

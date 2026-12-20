@@ -509,7 +509,7 @@ def test_a_crashed_gate_on_a_values_change_still_ships_the_change(monkeypatch, t
 
 
 def test_a_slow_change_ships_the_live_code_with_new_values_at_the_time_cap(monkeypatch, tmp_path):
-    """A friend's real Halden run: the change took 27 min and missed the run. At the cap, the live built code goes
+    """A change that takes 27 min misses the run. At the cap, the live built code goes
     out with the change's new policy values (built app kept, not the generic runtime)."""
     orders, store, pid, order, reported = _built_app_live(monkeypatch, tmp_path, "ct")
 

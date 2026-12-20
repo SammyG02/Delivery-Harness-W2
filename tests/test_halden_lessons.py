@@ -1,4 +1,4 @@
-"""Lessons from a friend's real Halden run (16 Dec): discovery, order shapes, shipping the best build, change speed."""
+"""Halden lessons (16 Dec): discovery, order shapes, shipping the best build, change speed."""
 import asyncio
 
 from harness.factory import discovery

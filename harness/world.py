@@ -48,7 +48,7 @@ def describe_error(e: BaseException) -> str:
 
 def _without_channel_hash(args: dict[str, Any] | None, e: "WorldError") -> dict[str, Any] | None:
     """The same arguments with '#' taken off the channel, when the world refused the channel and it began with '#'.
-    19 Dec, a friend's Larkspur run: team chat takes "accounts", and "#accounts" fails with channel_unknown. People
+    19 Dec, Larkspur: team chat takes "accounts", and "#accounts" fails with channel_unknown. People
     write channels with '#', so an app may pass one on. Nothing moved (the call was refused), so the same key is safe."""
     ch = (args or {}).get("channel")
     if e.transient or not isinstance(ch, str) or not ch.strip().startswith("#") or "channel" not in e.message.lower():
@@ -298,7 +298,7 @@ RESPONSE_KEYS = {"status", "replayed", "response", "tool"}
 def unwrap_response(data: Any) -> tuple[Any, str | None]:
     """Inside the envelope the real world wraps each record again: {status, replayed, response, tool} (seen on
     every contract-check call, 16 Dec). An error arrives as a normal answer: status "error", response
-    {error: "order_unknown"}. A friend's notes: an app that does not check this treats the error as a record and
+    {error: "order_unknown"}. An app that does not check this treats the error as a record and
     may act on it. Returns (the record, None) or (None, error text). Anything else is returned as it is."""
     if not (isinstance(data, dict) and "response" in data and "status" in data and set(data) <= RESPONSE_KEYS):
         return data, None

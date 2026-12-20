@@ -8,7 +8,12 @@ runs it, and serves its live traffic, including a change order switched in blue-
 - **DESIGN.md**: how each part works, where the checks live, how a change goes live.
 - **CLAIMS.md**: what the harness does with the file behind each claim, and the known gaps.
 - **RELEASES.md / RESULTS.md**: generated from `ledger/` by `tools/report.py`.
-- **evidence/**: Sim Hours' run list for this harness and the gate records of local rehearsals.
+- **evidence/**: Sim Hours' run list for this harness (`simhours-runs.md`), the grade and misses of the last
+  Larkspur runs saved from Sim Hours' debrief (`debriefs/`), and the gate records of local rehearsals.
+
+Best result: Larkspur Pantry try 7 (run 01a290f1), **96** against 46 for no app, with 0 unsafe side effects, every
+delivery answered in time and exactly once, the change scored 2 of 2 and every re-sent case consistent
+(`evidence/debriefs/try7-01a290f1.json`). The app that served it is the generic runtime, not a built app (CLAIMS.md, G1).
 
 ## Start it
 
@@ -33,12 +38,14 @@ HARNESS_TRANSPORT=https PORT=8090 HARNESS_PUBLIC_URL=http://127.0.0.1:8090 \
   SIMHOURS_SECRET=whsec_ZGV2LXNlY3JldC1mb3ItbG9jYWwtcmVoZWFyc2Fscy1vbmx5 \
   HARNESS_DATA=var/rehearsal/data HARNESS_RECORDS=var/rehearsal/records .venv/bin/python -m harness.frontdoor &
 .venv/bin/python -m fakesim.driver --frontdoor http://127.0.0.1:8090/mcp --mode full   # plays a shift, scores it
-.venv/bin/python -m pytest -q tests                                   # 378 tests
+.venv/bin/python -m pytest -q tests                                   # 411 tests (they never read .env)
 .venv/bin/python -m tools.replay_halden                               # replays real Halden tickets
+.venv/bin/python -m tools.replay_larkspur_money                       # replays Larkspur money calls through the guards
 ```
 
 Useful settings: `HARNESS_MODEL_PROFILE` (free | paid | claude), `HARNESS_PAID_CAP_USD` (daily cap, required
-for paid models), `HARNESS_ON_GATE_FAIL` (runtime: the generic runtime goes live when no build passes),
+for paid models), `HARNESS_RPM` (model requests a minute; 18 free, 200 paid by default), `OPENROUTER_PAID_API_KEY`
+(used first for paid calls; the user's key takes over when it is spent), `HARNESS_ON_GATE_FAIL` (runtime: the generic runtime goes live when no build passes),
 `HARNESS_SKIP_BUILD=1` (skip the builder; used in the Halden graded runs), `HARNESS_RELAY_WAIT_S`.
 
 ## Layout
@@ -51,12 +58,12 @@ for paid models), `HARNESS_ON_GATE_FAIL` (runtime: the generic runtime goes live
 | `harness/deploy.py` | Each version is its own process; health check; blue-green switch; the old version drains |
 | `harness/factory/` | Stages: `explorer`, `discovery` → `planner` → `examiner` → `review` → `builder` → `gate` → `smoke`; `orders` runs them and the change path |
 | `harness/apphost/` | Library the built apps run on (HTTP host, world calls with idempotency keys, money and approval guard, policy versions, model reader). Written by the harness author, not by the agents. |
-| `harness/runtime/` | Generic runtime: a model handles each delivery from the mold, inside the apphost guards. Goes live when no build passes the gate. |
+| `harness/runtime/` | Generic runtime: a model handles each delivery from the mold, inside the apphost guards and its own money guards (over-payment, double payment, per-order claim, hidden instructions). Goes live when no build passes the gate. |
 | `harness/models/` | Model client (fallback chain, backoff, request and USD caps) and stage routing (`routing.yaml`) |
 | `harness/forge/` | Product and checks repositories and issues, made by the harness's GitHub App (`github.py`) or local git (`local.py`) |
 | `harness/world.py` | Client for the Sim Hours world (retries, error detail, stop when a run ends) |
 | `fakesim/` | Fake Sim Hours for rehearsal (never visible to builder agents) |
-| `tools/` | Model probe, preflight, report, Halden replay, stage trials |
+| `tools/` | Model probe, preflight, report, Halden replay, Larkspur money replay, stage trials |
 | `ledger/`, `conversations/`, `deliveries/` | Records of the real Sim Hours runs |
 
 ## Coding harnesses and models registered
@@ -65,7 +72,7 @@ for paid models), `HARNESS_ON_GATE_FAIL` (runtime: the generic runtime goes live
   workdir and tests in Docker. No outside coding harness is used.
 - **Models:** routed per stage in `routing.yaml`. Default profile: free OpenRouter models (Nvidia
   Nemotron 3 Ultra, Nemotron 3.5 Super VL and Lightning, GLM-5.3). Optional profiles: the same models' paid
-  versions on OpenRouter, or Claude (Haiku 5.5, Sonnet 5.5), both only under a daily USD cap. Larkspur tries 3 and 4 used the paid profile (DeepSeek V4.1 Flash for tickets, gpt-oss-120b for checks, Claude Haiku 5.5 for the builder in try 4); earlier runs used the free profile. Every call is recorded in `ledger/llm-calls.jsonl`.
+  versions on OpenRouter, or Claude (Haiku 5.5, Sonnet 5.5), both only under a daily USD cap. Larkspur tries 3 to 7 used the paid profile (DeepSeek V4.1 Flash for interview, plan and tickets, gpt-oss-120b for checks, Claude Haiku 5.5 for the builder from try 4); earlier runs used the free profile. Every call is recorded in `ledger/llm-calls.jsonl`.
 
 ## Credits and what is ours
 

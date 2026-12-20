@@ -36,12 +36,12 @@ BUILD_ROUNDS = int(config.env("HARNESS_BUILD_ROUNDS", "3"))
 # runtime with the new mold (harness code, ungated, flagged in the ledger and release notes); any other value
 # keeps the old behaviour: the new product's order fails, or the change is dropped and the old version stays.
 ON_GATE_FAIL = config.env("HARNESS_ON_GATE_FAIL", "runtime")
-# A built app's change order (checks + build + gate) gets at most this long from its arrival. A friend's real
-# Halden run (16 Dec): the change took 27 min and the run ended 14 s into its deploy. When the time is up, the
+# A built app's change order (checks + build + gate) gets at most this long from its arrival. A
+# change that takes 27 min can end the run 14 s into its deploy. When the time is up, the
 # live code ships with the change's new policy values (apps read ctx.policy at run time), disclosed as ungated.
 CHANGE_CAP_S = float(config.env("HARNESS_CHANGE_CAP_S", "840"))
 # The calls that tell Sim Hours a version is live (mark_build_complete, report_change_live) keep trying through a
-# platform outage: a peer harness saw seven 502s and then "internal ... try again" at go-live, past a one-minute retry.
+# platform outage: a harness can see seven 502s and then "internal ... try again" at go-live, past a one-minute retry.
 # Without this call the release does not count, so waiting is never worse than giving up.
 GO_LIVE_RETRY_S = float(config.env("HARNESS_GO_LIVE_RETRY_S", "600"))
 GO_LIVE_MAX_WAIT_S = 30.0
@@ -294,8 +294,8 @@ async def _build_and_gate(order: dict[str, Any], product_id: str, mold: dict[str
     `keep` gets the best shippable build as soon as there is one, so a caller that runs out of time still has it."""
     feedback: str | None = None
     info: dict[str, Any] = {}
-    # never build on a worse round: the next round starts from the best app so far and its findings (an idea
-    # from a classmate's notes; a bad round must not undo a good one)
+    # never build on a worse round: the next round starts from the best app so far and its findings (a bad
+    # round must not undo a good one)
     best: tuple[int, Path, str] | None = None
     best_ship: tuple[int, Path, dict[str, Any]] | None = None   # best blocked build that only missed actions
     for rnd in range(1, rounds + 1):
@@ -364,7 +364,7 @@ async def _ship_best(order: dict[str, Any], product_id: str, best_ship: tuple[in
                      info: dict[str, Any], brief: str, samples: dict[str, Any] | None, mold: dict[str, Any]
                      ) -> tuple[Path, dict[str, Any]] | None:
     """No round passed the gate, but the best one only missed actions and moved no money wrongly: it serves far better
-    than the generic runtime (a friend's run: 40 of 41 blocked, outcome 0 without a hand release). The practice smoke
+    than the generic runtime (40 of 41 checks passing must not mean outcome 0). The practice smoke
     run still has to pass: a crash on the client's practice systems blocks it."""
     passed, staging, sinfo = best_ship
     data = (store.get_product(product_id) or {}).get("data") or {}

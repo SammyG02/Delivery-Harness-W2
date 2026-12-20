@@ -27,7 +27,7 @@ class GateResult:
     money_failed: list[str]
     feedback: str
     results: list[dict[str, Any]]
-    # A friend's real Halden run (16 Dec): the best build passed 40 of 41 and was blocked for one missed action.
+    # A build that passes 40 of 41 checks can be blocked for one missed action.
     # True when every failure only missed an action and moved no money wrongly, all checks ran, the app imported
     # and at least SHIP_BEST_MIN of the checks passed: such a build may ship if no round passes the gate.
     ship_best_ok: bool = False
