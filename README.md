@@ -15,6 +15,28 @@ Best result: Larkspur Pantry try 7 (run 01a290f1), **96** against 46 for no app,
 delivery answered in time and exactly once, the change scored 2 of 2 and every re-sent case consistent
 (`evidence/debriefs/try7-01a290f1.json`). The app that served it is the generic runtime, not a built app (CLAIMS.md, G1).
 
+## Where the records are
+
+All on this branch (`week2-harness`, the only branch), written by the harness during the real Sim Hours runs.
+The graded Larkspur Pantry run is try 7, run `01a290f1-b535-70fa-8652-35d5d661d86a` (score 96):
+
+| What | File |
+|---|---|
+| Sim Hours' grade, misses and no-app baseline | `evidence/debriefs/try7-01a290f1.json` (tries 5 and 6 beside it) |
+| Every interview question and answer | `conversations/larkspur-pantry-01a290f1-b53/larkspur-order-1.jsonl` (the change order's: `larkspur-change-1.jsonl`) |
+| The mold's interview plan and the world reads behind it | `conversations/larkspur-pantry-01a290f1-b53/` (`*.agenda.json`, `world-calls.jsonl`, `world-surface.jsonl`) |
+| Every delivery, its status, time and serving version | `deliveries/01a290f1-b535-70fa-8652-35d5d661d86a.jsonl` |
+| Every call the app made to Sim Hours | `deliveries/world-calls/larkspur-pantry-01a290f1-b53.jsonl` |
+| Orders and change orders as received | `ledger/orders.jsonl` |
+| Stages, checks, gate decisions, builds | `ledger/stages.jsonl`, `ledger/gate.jsonl`, `ledger/builds.jsonl` |
+| Releases and version switches | `ledger/releases.jsonl`, `ledger/deployments.jsonl` (also `RELEASES.md`) |
+| Every model call, its model and cost | `ledger/llm-calls.jsonl` (also `RESULTS.md`) |
+| Model routing changes and why | `ledger/routing.jsonl` |
+| Relay traffic (messages, replies, errors) | `ledger/relay-items.jsonl`, `ledger/relay-replies.jsonl`, `ledger/relay-errors.jsonl` |
+
+Other runs follow the same layout: `conversations/<product>/`, `deliveries/<run id>.jsonl`; the list of all runs
+and scores is `evidence/simhours-runs.md`. Some ledger files are over 1 MB, so GitHub shows "View raw" for them.
+
 ## Start it
 
 ```bash
